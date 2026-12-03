@@ -1,0 +1,55 @@
+{# Macro reutilizable: logo del negocio (imagen subida o iniciales sobre el color de marca) #}
+{% macro logo_negocio(nombre, ruta, color, tam=40) %}
+{%- if ruta -%}
+<img src="{{ url_for('static', filename=ruta) }}" alt="Logo de {{ nombre }}" class="negocio-logo" style="width: {{ tam }}px; height: {{ tam }}px;" width="{{ tam }}" height="{{ tam }}" loading="lazy">
+{%- else -%}
+<span class="negocio-logo negocio-logo-ini" style="width: {{ tam }}px; height: {{ tam }}px; background: {{ color or '#0066EE' }}; font-size: {{ (tam * 0.4) | round | int }}px;" aria-hidden="true">{{ (nombre or '?')[:2] | upper }}</span>
+{%- endif -%}
+{% endmacro %}
+
+{# Campos reutilizables para crear/editar los datos básicos de un negocio #}
+{% macro campos_negocio(n, pref) %}
+    <div class="campo">
+        <label>Logo del negocio</label>
+        {% if n and n.logo %}
+        <div class="logo-actual-fila">
+            {{ logo_negocio(n.nombre, n.logo, n.color, 44) }}
+            <label class="casilla-pill" style="margin: 0;">
+                <input type="checkbox" name="quitar_logo" value="1">
+                <span>Quitar logo</span>
+            </label>
+        </div>
+        {% endif %}
+        <div class="subir-foto-wrap">
+            <label for="logo-{{ pref }}" class="btn-subir">{{ 'Cambiar logo' if n and n.logo else 'Subir logo' }}</label>
+            <input type="file" id="logo-{{ pref }}" name="logo" accept=".jpg,.jpeg,.png,.webp" class="input-oculto" onchange="mostrarNombreArchivo(this, 'lbl-logo-{{ pref }}')">
+            <span id="lbl-logo-{{ pref }}" class="texto-apoyo">{{ 'Sin cambios' if n and n.logo else 'Sin logo (se mostrarán tus iniciales)' }}</span>
+        </div>
+    </div>
+    <div class="campo">
+        <label for="nombre-{{ pref }}">Nombre del negocio</label>
+        <input type="text" id="nombre-{{ pref }}" name="nombre" maxlength="60" value="{{ n.nombre if n else '' }}" placeholder="Ej: Fútbol 7" required>
+    </div>
+    <div class="campo">
+        <label for="slogan-{{ pref }}">Slogan (opcional)</label>
+        <input type="text" id="slogan-{{ pref }}" name="slogan" maxlength="80" value="{{ n.slogan if n else '' }}" placeholder="Ej: Donde se juega de verdad">
+    </div>
+    <div class="campo">
+        <label for="dir-{{ pref }}">Dirección</label>
+        <input type="text" id="dir-{{ pref }}" name="direccion" maxlength="120" value="{{ n.direccion if n else '' }}" placeholder="Ej: Carrera 15 # 80-20" required>
+    </div>
+    <div class="fila-dos">
+        <div class="campo">
+            <label for="tel-{{ pref }}">Celular de contacto</label>
+            <input type="tel" id="tel-{{ pref }}" name="telefono" maxlength="15" value="{{ n.telefono if n else '' }}" placeholder="Ej: 3001234567">
+        </div>
+        <div class="campo">
+            <label for="color-{{ pref }}">Color de tu marca</label>
+            <input type="color" id="color-{{ pref }}" name="color" class="campo-color" value="{{ n.color if n else '#0066EE' }}">
+        </div>
+    </div>
+    <div class="campo">
+        <label for="desc-{{ pref }}">Descripción (opcional)</label>
+        <textarea id="desc-{{ pref }}" name="descripcion" maxlength="500" placeholder="Cuéntales a los jugadores qué hace especial tu negocio">{{ n.descripcion if n else '' }}</textarea>
+    </div>
+{% endmacro %}

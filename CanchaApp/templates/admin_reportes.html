@@ -1,0 +1,339 @@
+{% extends "base.html" %}
+
+{% block titulo %}Reportes - Ready Match{% endblock %}
+{% block encabezado_titulo %}Reportes{% endblock %}
+
+{% block contenido %}
+    <!-- Filtros de cancha y periodo -->
+    <form method="GET" action="/administrador/reportes" class="seccion-compacta" style="background: var(--surface); border-bottom: 1px solid var(--border);">
+        <input type="hidden" name="modo" value="{{ modo }}">
+
+        {% set segmentado_opciones = [
+            {"etiqueta": "Por mes", "url": url_for('admin.ver_reportes_admin', modo='mes', cancha_id=cancha_id_sel or None), "activo": modo == "mes", "contador": 0},
+            {"etiqueta": "Por día", "url": url_for('admin.ver_reportes_admin', modo='dia', cancha_id=cancha_id_sel or None), "activo": modo == "dia", "contador": 0}
+        ] %}
+        <div class="segmentado" role="tablist" style="margin-bottom: 10px;">
+            <div class="segmentado-pill" aria-hidden="true"></div>
+            {% for op in segmentado_opciones %}
+            <a href="{{ op.url }}" class="{% if op.activo %}activo{% endif %}" role="tab">{{ op.etiqueta }}</a>
+            {% endfor %}
+        </div>
+
+        <div class="fila-dos">
+            <div class="campo" style="margin-bottom: 0;">
+                <label for="rep_negocio">Negocio</label>
+                <select id="rep_negocio" name="negocio_id" onchange="this.form.submit()">
+                    <option value="">Todos mis negocios</option>
+                    {% for n in negocios %}
+                        <option value="{{ n.id }}" {% if negocio_id_sel == n.id %}selected{% endif %}>{{ n.nombre }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="campo" style="margin-bottom: 0;">
+                <label for="rep_rango">Período</label>
+                <select id="rep_rango" name="rango" onchange="this.form.submit()">
+                    <option value="mes" {% if rango == 'mes' %}selected{% endif %}>Este mes</option>
+                    <option value="3m" {% if rango == '3m' %}selected{% endif %}>Últimos 3 meses</option>
+                    <option value="personalizado" {% if rango == 'personalizado' %}selected{% endif %}>Personalizado</option>
+                </select>
+            </div>
+        </div>
+        <div class="fila-dos">
+            {% if mis_canchas | length > 1 %}
+            <div class="campo" style="margin-bottom: 0;">
+                <label for="rep_cancha">Cancha</label>
+                <select id="rep_cancha" name="cancha_id" onchange="this.form.submit()">
+                    <option value="">Todas mis canchas</option>
+                    {% for c in mis_canchas %}
+                        <option value="{{ c.id }}" {% if cancha_id_sel == c.id %}selected{% endif %}>{{ c.nombre }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            {% endif %}
+
+            <div class="campo" style="margin-bottom: 0;">
+                <label for="rep_periodo">{{ 'Día' if modo == 'dia' else 'Mes' }}</label>
+                <input
+                    type="{{ 'date' if modo == 'dia' else 'month' }}"
+                    id="rep_periodo"
+                    name="periodo"
+                    value="{{ periodo }}"
+                    onchange="this.form.submit()"
+                >
+            </div>
+        </div>
+    </form>
+
+    <!-- Tarjetas de resumen: Alquileres, Generado, Cobrado y Pendiente -->
+    <section class="grid-kpis-reporte">
+        <div class="kpi-box">
+            <span>Alquileres</span>
+            <strong>{{ reporte.total_alquileres }}</strong>
+        </div>
+        <div class="kpi-box">
+            <span>Total generado</span>
+            <strong>{{ reporte.total_ingresos | precio_cop }}</strong>
+        </div>
+        <div class="kpi-box cobrado">
+            <span>Cobrado</span>
+            <strong>{{ reporte.total_cobrado | precio_cop }}</strong>
+        </div>
+        <div class="kpi-box pendiente">
+            <span>Pendiente por cobrar</span>
+            <strong>{{ reporte.total_pendiente | precio_cop }}</strong>
+        </div>
+    </section>
+
+    {% if reporte.total_inasistencias %}
+    <div class="aviso-no-show-reporte">
+        ⚠ {{ reporte.total_inasistencias }} reserva{{ 's' if reporte.total_inasistencias != 1 else '' }} marcada{{ 's' if reporte.total_inasistencias != 1 else '' }} como "No asistió". Sus pagos retenidos se incluyen en el cierre de caja.
+    </div>
+    {% endif %}
+
+    <!-- Fase 4: cierre de caja por método de pago (movimientos reales de reserva_pagos) -->
+    <section class="seccion-compacta">
+        <div class="fila-registro">
+            <div class="fila-encabezado">
+                <h2 class="subtitulo">Cierre de caja por método de pago</h2>
+                <span class="texto-apoyo">Movimientos reales · Efectivo / Nequi / Daviplata / Transferencia</span>
+            </div>
+            <div class="desglose-metodos">
+                {% for item in reporte.desglose_metodos %}
+                <div class="metodo-item">
+                    <span>{{ item.metodo }}</span>
+                    <strong>{{ item.total | precio_cop }}</strong>
+                </div>
+                {% endfor %}
+            </div>
+            <p class="texto-apoyo" style="margin-top: 8px;">
+                Suma de movimientos: <strong>{{ reporte.total_cobrado | precio_cop }}</strong>. El histórico anterior a la Fase 4 se agrupa en "No especificado" para no inventar métodos.
+            </p>
+        </div>
+    </section>
+
+    <!-- Exportar Excel y PDF -->
+    <section class="seccion-compacta" style="padding-top: 2px;">
+        <div class="fila-botones" style="margin-top: 0;">
+            <a
+                href="{{ url_for('admin.exportar_reporte_excel', modo=modo, periodo=periodo, cancha_id=cancha_id_sel or None) }}"
+                class="btn btn-borde btn-sm"
+            >
+                Exportar Excel
+            </a>
+            <a
+                href="{{ url_for('admin.exportar_reporte_pdf', modo=modo, periodo=periodo, cancha_id=cancha_id_sel or None) }}"
+                class="btn btn-primario btn-sm"
+            >
+                Exportar PDF
+            </a>
+        </div>
+    </section>
+
+    <!-- Gráfica CSS pura de cobrado vs pendiente -->
+    <section class="seccion-compacta">
+        <div class="fila-registro">
+            <div class="fila-encabezado">
+                <h2 class="subtitulo">Ganancias ({{ 'por hora' if modo == 'dia' else 'por día' }})</h2>
+                <span class="texto-apoyo">Verde: cobrado · Naranja: pendiente</span>
+            </div>
+            {% if reporte.serie %}
+                {% for item in reporte.serie %}
+                <div class="barra-fila">
+                    <strong>{{ item.etiqueta }}</strong>
+                    <div class="barra-pista">
+                        <div class="barra-seg-cobrado" style="width: {{ item.pct_cobrado }}%;"></div>
+                        <div class="barra-seg-pendiente" style="width: {{ item.pct_pendiente }}%;"></div>
+                    </div>
+                    <span style="text-align: right; font-weight: 700;">{{ item.total | precio_cop }}</span>
+                </div>
+                {% endfor %}
+            {% else %}
+                <p class="texto-apoyo">Sin alquileres activos en este periodo.</p>
+            {% endif %}
+        </div>
+    </section>
+
+    <!-- Fase 6.3: Rendimiento y horas muertas por cancha individual -->
+    <section class="seccion" id="rendimiento-cancha">
+        <div class="fila-encabezado" style="margin-bottom: 10px;">
+            <h2 class="subtitulo">Rendimiento y horas muertas por cancha</h2>
+            <span class="texto-apoyo">{{ 'Día' if modo == 'dia' else 'Mes' }} · {{ periodo }}</span>
+        </div>
+
+        {% if analisis_canchas.tarjetas %}
+        <div class="selector-analisis-canchas" role="tablist" aria-label="Seleccionar cancha para analizar">
+            {% for item in analisis_canchas.tarjetas %}
+            <a
+                href="{{ url_for('admin.ver_reportes_admin', modo=modo, periodo=periodo, cancha_id=cancha_id_sel or None, negocio_id=negocio_id_sel or None, rango=rango, analisis_cancha=item.cancha.id) }}#rendimiento-cancha"
+                class="tarjeta-analisis-cancha{% if item.cancha.id == analisis_canchas.seleccionada_id %} activa{% endif %}"
+                role="tab"
+                aria-selected="{{ 'true' if item.cancha.id == analisis_canchas.seleccionada_id else 'false' }}"
+            >
+                <span class="tac-nombre">{{ item.cancha.nombre }}</span>
+                <span class="tac-meta">{{ item.cancha.deporte }} · {{ item.cancha.tipo_futbol }}</span>
+                <span class="tac-ocupacion">{{ item.ocupacion }}% ocupación</span>
+            </a>
+            {% endfor %}
+        </div>
+
+        {% set sel = analisis_canchas.seleccionada %}
+        {% set n_muertas = sel.horas_muertas | length %}
+        <div class="analisis-cancha-panel">
+            <div class="fila-encabezado" style="margin-bottom: 8px;">
+                <h3 class="subtitulo-analisis">{{ sel.cancha.nombre }}</h3>
+                <span class="texto-apoyo">
+                    {{ sel.horas_operativas }} franja{{ '' if sel.horas_operativas == 1 else 's' }} operativa{{ '' if sel.horas_operativas == 1 else 's' }}
+                    {% if modo == 'mes' %} · {{ sel.dias_periodo }} días{% endif %}
+                </span>
+            </div>
+
+            <div class="grid-kpis-reporte analisis-kpis">
+                <div class="kpi-box cobrado">
+                    <span>Recaudado en esta cancha</span>
+                    <strong>{{ sel.reporte.total_cobrado | precio_cop }}</strong>
+                </div>
+                <div class="kpi-box pendiente">
+                    <span>Por cobrar</span>
+                    <strong>{{ sel.reporte.total_pendiente | precio_cop }}</strong>
+                </div>
+                <div class="kpi-box">
+                    <span>Turnos jugados</span>
+                    <strong>{{ sel.reporte.total_alquileres }}</strong>
+                </div>
+                <div class="kpi-box ocupacion">
+                    <span>Ocupación</span>
+                    <strong>{{ sel.ocupacion }}%</strong>
+                </div>
+            </div>
+
+            <div class="bloque-actividad">
+                <div class="fila-encabezado" style="margin-bottom: 8px;">
+                    <h3 class="subtitulo-analisis">Actividad horaria</h3>
+                    <span class="texto-apoyo">Verde: vendida · Gris: libre / muerta{% if modo == 'dia' %} · Azul: bloqueada{% endif %}</span>
+                </div>
+                <div class="actividad-horaria">
+                    {% for a in sel.actividad %}
+                    <div class="franja-actividad {{ a.estado }}">
+                        <span class="fa-hora">{{ a.hora | formato_12h }}</span>
+                        <span class="fa-estado">
+                            {% if a.estado == 'vendida' %}{{ a.vendidas }} vendida{{ '' if a.vendidas == 1 else 's' }}
+                            {% elif a.estado == 'bloqueada' %}Bloqueada
+                            {% else %}Libre{% endif %}
+                        </span>
+                        <span class="fa-barra"><span style="width: {{ a.pct }}%;"></span></span>
+                        <span class="fa-pct">{{ a.pct }}%</span>
+                    </div>
+                    {% else %}
+                    <p class="texto-apoyo">Esta cancha no tiene franjas operativas configuradas.</p>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div class="bloque-horas-muertas">
+                <div class="fila-encabezado" style="margin-bottom: 6px;">
+                    <h3 class="subtitulo-analisis">Horas muertas para promocionar</h3>
+                    <span class="texto-apoyo">{{ n_muertas }} franja{{ '' if n_muertas == 1 else 's' }}</span>
+                </div>
+                {% if sel.horas_muertas %}
+                <div class="chips-lista">
+                    {% for a in sel.horas_muertas %}
+                    <span class="chip-item chip-muerta">{{ a.hora | formato_12h }}</span>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <p class="texto-apoyo">¡Sin horas muertas! Todas las franjas operativas registran ventas en el periodo.</p>
+                {% endif %}
+            </div>
+        </div>
+        {% else %}
+        <div class="estado-vacio estado-vacio-compacto">
+            <strong>No hay canchas para analizar</strong>
+            <p>Crea o activa una cancha para ver su rendimiento y sus horas muertas.</p>
+        </div>
+        {% endif %}
+    </section>
+<!-- Ocupación por Franja Horaria (Horas Pico vs Horas Valle) -->
+    <section class="seccion">
+        <h2 class="subtitulo">Ocupación por franja horaria</h2>
+        <p class="texto-apoyo" style="margin-bottom: 10px;">Cuántas veces se reservó cada hora y cuánto facturó. Ordenado por horas pico.</p>
+        {% if ocupacion_franja %}
+        <div class="lista-tarjetas-app">
+            {% for f in ocupacion_franja %}
+            <article class="fila-registro">
+                <div class="fila-encabezado">
+                    <strong>{{ f.hora | formato_12h }}</strong>
+                    <span class="etiqueta etiqueta-azul">{{ f.reservas }} reserva{{ '' if f.reservas == 1 else 's' }}</span>
+                </div>
+                <p class="precio-destacado" style="margin-top: 4px;">{{ f.ingresos | precio_cop }}</p>
+            </article>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="estado-vacio estado-vacio-compacto"><strong>Sin datos en el período</strong></div>
+        {% endif %}
+    </section>
+
+<!-- Historial de Canchas y Turnos -->
+    <section class="seccion">
+        <h2 class="subtitulo">Historial de canchas y turnos</h2>
+        <form method="GET" action="/administrador/reportes" class="fila-dos" style="margin-bottom: 10px; gap: 8px;">
+            <input type="hidden" name="modo" value="{{ modo }}">
+            <input type="hidden" name="periodo" value="{{ periodo }}">
+            <input type="hidden" name="cancha_id" value="{{ cancha_id_sel or '' }}">
+            <div class="campo" style="margin-bottom:0;">
+                <label for="hist_cancha">Cancha</label>
+                <select id="hist_cancha" name="hist_cancha">
+                    <option value="">Todas</option>
+                    {% for c in mis_canchas %}
+                        <option value="{{ c.id }}" {% if hist_cancha_id == c.id %}selected{% endif %}>{{ c.nombre }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="campo" style="margin-bottom:0;">
+                <label for="hist_rango">Período</label>
+                <select id="hist_rango" name="hist_rango" onchange="this.form.submit()">
+                    <option value="hoy" {% if hist_rango=='hoy' %}selected{% endif %}>Hoy</option>
+                    <option value="ultima_semana" {% if hist_rango=='ultima_semana' %}selected{% endif %}>Última semana</option>
+                    <option value="semana" {% if hist_rango=='semana' %}selected{% endif %}>Por semana</option>
+                    <option value="dia" {% if hist_rango=='dia' %}selected{% endif %}>Día específico</option>
+                </select>
+            </div>
+            {% if hist_rango == 'semana' %}
+            <div class="campo" style="margin-bottom:0;">
+                <label for="hist_semana">Semana</label>
+                <input type="week" id="hist_semana" name="hist_semana" value="{{ hist_semana }}" onchange="this.form.submit()">
+            </div>
+            {% endif %}
+            {% if hist_rango == 'dia' %}
+            <div class="campo" style="margin-bottom:0;">
+                <label for="hist_dia">Día</label>
+                <input type="date" id="hist_dia" name="hist_dia" value="{{ hist_dia }}" onchange="this.form.submit()">
+            </div>
+            {% endif %}
+            <div class="campo" style="margin-bottom:0;align-self:end;"><button type="submit" class="btn btn-borde btn-sm">Filtrar</button></div>
+        </form>
+        <p class="texto-apoyo" style="margin-bottom:10px;">{{ hist_desde }}{% if hist_hasta != hist_desde %} al {{ hist_hasta }}{% endif %}</p>
+
+        <div class="nd-metricas" style="padding:0;margin-bottom:12px;">
+            <div class="nd-metrica"><span class="nd-metrica-num">{{ historial.total_turnos }}</span><span class="nd-metrica-lbl">Turnos</span></div>
+            <div class="nd-metrica"><span class="nd-metrica-num">{{ historial.horas_ocupadas }}</span><span class="nd-metrica-lbl">Horas ocupadas</span></div>
+            <div class="nd-metrica"><span class="nd-metrica-num">{{ historial.ingresos | precio_cop }}</span><span class="nd-metrica-lbl">Ingresos</span></div>
+        </div>
+
+        {% if historial.turnos %}
+        <div class="lista-tarjetas-app">
+            {% for it in historial.turnos %}
+            <article class="fila-registro">
+                <div class="fila-encabezado"><strong>{{ it.fecha }} · {{ it.hora | formato_12h }}</strong><span class="etiqueta etiqueta-azul">{{ it.estado_pago }}</span></div>
+                <p class="fila-cancha-titulo" style="margin:4px 0;">{{ it.cancha }}</p>
+                <p class="fila-cancha-meta">{{ it.cliente or 'Cliente' }} · {{ it.estado }}</p>
+                <p class="precio-destacado" style="margin-top:4px;">{{ it.precio_aplicado | precio_cop }}</p>
+            </article>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="estado-vacio estado-vacio-compacto"><strong>Sin turnos en este período</strong></div>
+        {% endif %}
+    </section>
+
+{% endblock %}

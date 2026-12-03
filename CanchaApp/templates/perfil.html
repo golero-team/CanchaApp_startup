@@ -1,0 +1,409 @@
+{% extends "base.html" %}
+
+{% block titulo %}Perfil - Ready Match{% endblock %}
+{% block encabezado_titulo %}Perfil{% endblock %}
+
+{% block contenido %}
+    {% set fd = form_datos if form_datos is defined and form_datos else {} %}
+    {% set error_actual = error_campo if error_campo is defined and error_campo else '' %}
+    <!-- Cabecera con banner azul y avatar con anillo naranja -->
+    <section class="perfil-banner">
+        {% if usuario.foto %}
+            <img src="{{ url_for('static', filename=usuario.foto) }}" alt="{{ usuario.nombre }}" class="avatar-perfil" width="112" height="112">
+        {% else %}
+            <div class="avatar-inicial">{{ usuario.nombre[0] | upper }}</div>
+        {% endif %}
+        <div style="min-width: 0;">
+            <h1>{{ usuario.nombre }}</h1>
+            <p>{{ usuario.correo }}</p>
+            {% if usuario.telefono %}
+                <p style="margin-top: 1px;">Cel: {{ usuario.telefono }}</p>
+            {% endif %}
+            <span class="etiqueta" style="background: rgba(255, 255, 255, 0.16); color: #FFFFFF; margin-top: 6px;">
+                {{ 'Administrador' if usuario.tipo_usuario == 'administrador' else 'Jugador' }}
+            </span>
+        </div>
+    </section>
+
+    {% if suscripcion %}
+    <div class="aviso-beta">
+        <span>
+            {% if suscripcion.estado == 'beta' %}
+                Plan Beta, gratis hasta {{ suscripcion.fecha_fin }}
+            {% elif suscripcion.estado == 'activa' %}
+                Plan Activo hasta {{ suscripcion.fecha_fin }}
+            {% else %}
+                Plan vencido ({{ suscripcion.fecha_fin }})
+            {% endif %}
+        </span>
+        <span class="etiqueta etiqueta-azul">{{ suscripcion.estado | capitalize }}</span>
+    </div>
+    {% endif %}
+
+    {% if usuario.tipo_usuario == "administrador" %}
+    <a href="{{ url_for('perfil.cambiar_modo_vista', modo='jugador') }}" class="btn btn-primario btn-ancho" style="margin: 4px 16px 12px;">Cambiar a Vista de Jugador / Comprador</a>
+    {% endif %}
+
+    <!-- Lista de ajustes con iconos en círculos de tonos suaves -->
+    <div class="lista-ajustes">
+        <button type="button" class="ajuste-item" onclick="abrirSheet('sheetDatosPersonales')">
+            <span class="ajuste-izq">
+                <span class="ajuste-icono azul">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                        <circle cx="12" cy="8" r="3.5"/>
+                        <path d="M5 20c0-3.8 3.1-6.5 7-6.5s7 2.7 7 6.5"/>
+                    </svg>
+                </span>
+                <span>
+                    <span class="ajuste-titulo">Datos personales y foto</span>
+                    <span class="ajuste-sub">Edita tu nombre y fotografía</span>
+                </span>
+            </span>
+            <span class="texto-apoyo">&rsaquo;</span>
+        </button>
+
+        {% if usuario.tipo_usuario == "jugador" %}
+        {% if total_equipos == 0 %}
+        <a href="{{ url_for('perfil.ver_equipos', crear=1) }}" class="ajuste-item">
+            <span class="ajuste-izq">
+                <span class="ajuste-icono naranja">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                        <circle cx="12" cy="12" r="8.5"/>
+                        <line x1="12" y1="8.5" x2="12" y2="15.5"/>
+                        <line x1="8.5" y1="12" x2="15.5" y2="12"/>
+                    </svg>
+                </span>
+                <span>
+                    <span class="ajuste-titulo">Crear equipo</span>
+                    <span class="ajuste-sub">Arma tu equipo para retar rivales</span>
+                </span>
+            </span>
+            <span class="texto-apoyo">&rsaquo;</span>
+        </a>
+        {% endif %}
+        <a href="/equipos" class="ajuste-item">
+            <span class="ajuste-izq">
+                <span class="ajuste-icono celeste">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                        <circle cx="9" cy="8" r="3"/>
+                        <path d="M3 19c0-3 2.7-5 6-5s6 2 6 5"/>
+                        <circle cx="17" cy="9" r="2.3"/>
+                        <path d="M15.5 19c.2-2.2 1.7-3.8 3.8-4.2 1.4.3 2.7 1.7 2.7 4.2"/>
+                    </svg>
+                </span>
+                <span>
+                    <span class="ajuste-titulo">Mis equipos</span>
+                    <span class="ajuste-sub">
+                        {% if total_equipos == 1 %}1 equipo registrado{% elif total_equipos > 1 %}{{ total_equipos }} equipos registrados{% else %}Ver y administrar tus equipos{% endif %}
+                    </span>
+                </span>
+            </span>
+            <span class="texto-apoyo">&rsaquo;</span>
+        </a>
+        {% endif %}
+
+        <button type="button" class="ajuste-item" onclick="abrirSheet('sheetDeportesFavoritos')">
+            <span class="ajuste-izq">
+                <span class="ajuste-icono celeste">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                        <circle cx="12" cy="12" r="9"/>
+                        <path d="M3.6 9h16.8M3.6 15h16.8"/>
+                    </svg>
+                </span>
+                <span>
+                    <span class="ajuste-titulo">Deportes favoritos</span>
+                    <span class="ajuste-sub">
+                        {{ deportes_favoritos | join(', ') if deportes_favoritos else 'Selecciona tus disciplinas' }}
+                    </span>
+                </span>
+            </span>
+            <span class="texto-apoyo">&rsaquo;</span>
+        </button>
+
+        <button type="button" class="ajuste-item" onclick="abrirSheet('sheetConfiguracion')">
+            <span class="ajuste-izq">
+                <span class="ajuste-icono gris">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                        <circle cx="12" cy="12" r="3"/>
+                        <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>
+                    </svg>
+                </span>
+                <span>
+                    <span class="ajuste-titulo">Configuración</span>
+                    <span class="ajuste-sub">Notificaciones y contraseña</span>
+                </span>
+            </span>
+            <span class="texto-apoyo">&rsaquo;</span>
+        </button>
+
+        <a
+            href="/cerrar_sesion"
+            class="ajuste-item peligro"
+            onclick="return confirm('¿Deseas cerrar tu sesión?');"
+        >
+            <span class="ajuste-izq">
+                <span class="ajuste-icono rojo">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+                        <polyline points="16 17 21 12 16 7"/>
+                        <line x1="21" y1="12" x2="9" y2="12"/>
+                    </svg>
+                </span>
+                <span class="ajuste-titulo">Cerrar sesión</span>
+            </span>
+            <span class="texto-apoyo">&rsaquo;</span>
+        </a>
+    </div>
+
+    <!-- Bottom sheet: Datos personales y foto -->
+    <div id="sheetDatosPersonales" class="sheet-backdrop" role="dialog" aria-modal="true" aria-label="Datos personales">
+        <div class="sheet-panel">
+            <div class="sheet-manija"></div>
+            <div class="sheet-header">
+                <h2>Datos personales</h2>
+                <button type="button" class="btn-icono-barra" onclick="cerrarSheet('sheetDatosPersonales')" aria-label="Cerrar">&times;</button>
+            </div>
+            <div class="sheet-body">
+                <form method="POST" action="/perfil" enctype="multipart/form-data" id="formDatosPerfil" novalidate>
+                    {{ csrf_input() }}
+                    <input type="hidden" name="seccion" value="datos">
+                    <div class="campo{% if error_actual == 'nombre' %} campo-con-error{% endif %}">
+                        <label for="nombre">Nombre completo</label>
+                        <input type="text" id="nombre" name="nombre" value="{{ fd.get('nombre', usuario.nombre) }}" minlength="2" autocomplete="name" required
+                               aria-invalid="{{ 'true' if error_actual == 'nombre' else 'false' }}" aria-describedby="error-nombre-perfil">
+                        <p class="campo-error" id="error-nombre-perfil" role="alert"{% if error_actual != 'nombre' %} hidden{% endif %}>{{ error_mensaje if error_actual == 'nombre' else '' }}</p>
+                    </div>
+                    <div class="campo{% if error_actual == 'correo' %} campo-con-error{% endif %}">
+                        <label for="correo_perfil">Correo electrónico</label>
+                        <input type="email" id="correo_perfil" name="correo" value="{{ fd.get('correo', usuario.correo) }}" autocomplete="email"
+                               aria-invalid="{{ 'true' if error_actual == 'correo' else 'false' }}" aria-describedby="error-correo-perfil">
+                        <p class="campo-error" id="error-correo-perfil" role="alert"{% if error_actual != 'correo' %} hidden{% endif %}>{{ error_mensaje if error_actual == 'correo' else '' }}</p>
+                    </div>
+                    <div class="campo{% if error_actual == 'telefono' %} campo-con-error{% endif %}">
+                        <label for="telefono_perfil">Celular (Colombia, 10 dígitos)</label>
+                        <input type="tel" id="telefono_perfil" name="telefono" value="{{ fd.get('telefono', usuario.telefono or '') }}" placeholder="Ej: 3001234567" maxlength="15" inputmode="tel" autocomplete="tel"
+                               aria-invalid="{{ 'true' if error_actual == 'telefono' else 'false' }}" aria-describedby="error-telefono-perfil">
+                        <p class="campo-error" id="error-telefono-perfil" role="alert"{% if error_actual != 'telefono' %} hidden{% endif %}>{{ error_mensaje if error_actual == 'telefono' else '' }}</p>
+                    </div>
+                    <div class="campo{% if error_actual == 'foto' %} campo-con-error{% endif %}">
+                        <label>Foto de perfil (JPG, PNG o WEBP)</label>
+                        <div class="subir-foto-wrap">
+                            <label for="foto" class="btn-subir">Elegir foto</label>
+                            <input
+                                type="file"
+                                id="foto"
+                                name="foto"
+                                accept=".jpg,.jpeg,.png,.webp"
+                                class="input-oculto"
+                                onchange="mostrarNombreArchivo(this, 'nombre-foto-perfil')"
+                                aria-describedby="error-foto-perfil"
+                            >
+                            <span id="nombre-foto-perfil" class="texto-apoyo">Ninguna imagen</span>
+                        </div>
+                        <p class="campo-error" id="error-foto-perfil" role="alert"{% if error_actual != 'foto' %} hidden{% endif %}>{{ error_mensaje if error_actual == 'foto' else '' }}</p>
+                    </div>
+                    <button type="submit" class="btn btn-primario btn-ancho">Guardar datos</button>
+                </form>
+
+                {% if usuario.foto %}
+                <form method="POST" action="/perfil/quitar_foto" onsubmit="return confirm('¿Quitar foto actual?');" style="margin-top: 10px;">
+                    {{ csrf_input() }}
+                    <button type="submit" class="btn btn-borde btn-sm btn-ancho">Quitar foto actual</button>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Bottom sheet: Deportes favoritos -->
+    <div id="sheetDeportesFavoritos" class="sheet-backdrop" role="dialog" aria-modal="true" aria-label="Deportes favoritos">
+        <div class="sheet-panel">
+            <div class="sheet-manija"></div>
+            <div class="sheet-header">
+                <h2>Deportes favoritos</h2>
+                <button type="button" class="btn-icono-barra" onclick="cerrarSheet('sheetDeportesFavoritos')" aria-label="Cerrar">&times;</button>
+            </div>
+            <div class="sheet-body">
+                <form method="POST" action="/perfil">
+                    {{ csrf_input() }}
+                    <input type="hidden" name="seccion" value="deportes">
+                    <div class="casillas-grid" style="margin-bottom: 16px;">
+                        {% for dep in deportes_catalogo %}
+                        <label class="casilla-pill">
+                            <input type="checkbox" name="deportes_favoritos" value="{{ dep.nombre }}" {% if dep.nombre in deportes_favoritos %}checked{% endif %}>
+                            <span>{{ dep.nombre }}</span>
+                        </label>
+                        {% endfor %}
+                    </div>
+                    <button type="submit" class="btn btn-primario btn-ancho">Guardar preferencias</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bottom sheet: Configuración (notificaciones y contraseña) -->
+    <div id="sheetConfiguracion" class="sheet-backdrop" role="dialog" aria-modal="true" aria-label="Configuración">
+        <div class="sheet-panel">
+            <div class="sheet-manija"></div>
+            <div class="sheet-header">
+                <h2>Configuración</h2>
+                <button type="button" class="btn-icono-barra" onclick="cerrarSheet('sheetConfiguracion')" aria-label="Cerrar">&times;</button>
+            </div>
+            <div class="sheet-body">
+                <div style="margin-bottom: 16px;">
+                    <h3 class="subtitulo" style="margin-bottom: 6px;">Notificaciones</h3>
+                    <p class="texto-apoyo" style="margin-bottom: 10px;">Gestiona los avisos emergentes de reservas y partidos.</p>
+                    <div class="fila-botones" style="margin-top: 0;">
+                        <button type="button" class="btn btn-borde btn-sm" onclick="cerrarSheet('sheetConfiguracion'); abrirNotificaciones();">
+                            Abrir notificaciones
+                        </button>
+                        <button type="button" id="btnInstalarApp" class="btn btn-borde btn-sm" style="display: none;">
+                            Instalar app
+                        </button>
+                    </div>
+                </div>
+
+                <hr class="divisor" style="margin: 14px 0;">
+
+                <h3 class="subtitulo" style="margin-bottom: 10px;">Cambiar contraseña</h3>
+                <form method="POST" action="/perfil/contrasena" id="formCambiarContrasena" novalidate>
+                    {{ csrf_input() }}
+                    <div class="campo{% if error_actual == 'contrasena_actual' %} campo-con-error{% endif %}">
+                        <label for="c_actual">Contraseña actual</label>
+                        <input type="password" id="c_actual" name="contrasena_actual" autocomplete="current-password" required
+                               aria-invalid="{{ 'true' if error_actual == 'contrasena_actual' else 'false' }}" aria-describedby="error-c-actual">
+                        <p class="campo-error" id="error-c-actual" role="alert"{% if error_actual != 'contrasena_actual' %} hidden{% endif %}>{{ error_mensaje if error_actual == 'contrasena_actual' else '' }}</p>
+                    </div>
+                    <div class="campo{% if error_actual == 'nueva_contrasena' %} campo-con-error{% endif %}">
+                        <label for="c_nueva">Nueva contraseña</label>
+                        <input type="password" id="c_nueva" name="nueva_contrasena" minlength="6" placeholder="Mínimo 6 caracteres" autocomplete="new-password" required
+                               aria-invalid="{{ 'true' if error_actual == 'nueva_contrasena' else 'false' }}" aria-describedby="error-c-nueva">
+                        <p class="campo-error" id="error-c-nueva" role="alert"{% if error_actual != 'nueva_contrasena' %} hidden{% endif %}>{{ error_mensaje if error_actual == 'nueva_contrasena' else '' }}</p>
+                    </div>
+                    <div class="campo{% if error_actual == 'confirmar_contrasena' %} campo-con-error{% endif %}">
+                        <label for="c_conf">Confirmar nueva contraseña</label>
+                        <input type="password" id="c_conf" name="confirmar_contrasena" minlength="6" autocomplete="new-password" required
+                               aria-invalid="{{ 'true' if error_actual == 'confirmar_contrasena' else 'false' }}" aria-describedby="error-c-conf">
+                        <p class="campo-error" id="error-c-conf" role="alert"{% if error_actual != 'confirmar_contrasena' %} hidden{% endif %}>{{ error_mensaje if error_actual == 'confirmar_contrasena' else '' }}</p>
+                    </div>
+                    <button type="submit" class="btn btn-primario btn-ancho">Actualizar contraseña</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function mostrarErrorPerfil(campoId, avisoId, mensaje) {
+            var campo = document.getElementById(campoId);
+            var aviso = document.getElementById(avisoId);
+            var caja = campo ? campo.closest(".campo") : null;
+            if (caja) caja.classList.add("campo-con-error");
+            if (campo) {
+                campo.setAttribute("aria-invalid", "true");
+                try { campo.focus(); } catch (e) {}
+            }
+            if (aviso) {
+                aviso.textContent = mensaje || "";
+                aviso.hidden = false;
+            }
+        }
+
+        function limpiarErrorPerfil(campoId, avisoId) {
+            var campo = document.getElementById(campoId);
+            var aviso = document.getElementById(avisoId);
+            var caja = campo ? campo.closest(".campo") : null;
+            if (caja) caja.classList.remove("campo-con-error");
+            if (campo) campo.setAttribute("aria-invalid", "false");
+            if (aviso) {
+                aviso.textContent = "";
+                aviso.hidden = true;
+            }
+        }
+
+        document.addEventListener("DOMContentLoaded", function () {
+            var formDatos = document.getElementById("formDatosPerfil");
+            if (formDatos) {
+                formDatos.addEventListener("submit", function (evento) {
+                    var nombre = document.getElementById("nombre");
+                    var correo = document.getElementById("correo_perfil");
+                    var telefono = document.getElementById("telefono_perfil");
+                    if (nombre && nombre.value.trim().length < 2) {
+                        evento.preventDefault();
+                        mostrarErrorPerfil("nombre", "error-nombre-perfil", "Escribe un nombre válido (mínimo 2 caracteres).");
+                        return false;
+                    }
+                    if (correo && correo.value.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo.value.trim())) {
+                        evento.preventDefault();
+                        mostrarErrorPerfil("correo_perfil", "error-correo-perfil", "Ingresa un correo electrónico válido.");
+                        return false;
+                    }
+                    if (telefono) {
+                        var digitos = telefono.value.replace(/\D/g, "");
+                        if (telefono.value.trim() && !/^3\d{9}$/.test(digitos)) {
+                            evento.preventDefault();
+                            mostrarErrorPerfil("telefono_perfil", "error-telefono-perfil", "Ingresa un celular colombiano válido (10 dígitos, empieza por 3).");
+                            return false;
+                        }
+                    }
+                    return true;
+                });
+                [["nombre", "error-nombre-perfil"], ["correo_perfil", "error-correo-perfil"], ["telefono_perfil", "error-telefono-perfil"]].forEach(function (par) {
+                    var campo = document.getElementById(par[0]);
+                    if (campo) campo.addEventListener("input", function () { limpiarErrorPerfil(par[0], par[1]); });
+                });
+            }
+
+            var formClave = document.getElementById("formCambiarContrasena");
+            if (formClave) {
+                formClave.addEventListener("submit", function (evento) {
+                    var actual = document.getElementById("c_actual");
+                    var nueva = document.getElementById("c_nueva");
+                    var confirmar = document.getElementById("c_conf");
+                    if (!actual || !actual.value) {
+                        evento.preventDefault();
+                        mostrarErrorPerfil("c_actual", "error-c-actual", "Ingresa tu contraseña actual.");
+                        return false;
+                    }
+                    if (!nueva || nueva.value.length < 6) {
+                        evento.preventDefault();
+                        mostrarErrorPerfil("c_nueva", "error-c-nueva", "La nueva contraseña debe tener al menos 6 caracteres.");
+                        return false;
+                    }
+                    if (!confirmar || confirmar.value !== nueva.value) {
+                        evento.preventDefault();
+                        mostrarErrorPerfil("c_conf", "error-c-conf", "Las contraseñas nuevas no coinciden.");
+                        return false;
+                    }
+                    return true;
+                });
+                [["c_actual", "error-c-actual"], ["c_nueva", "error-c-nueva"], ["c_conf", "error-c-conf"]].forEach(function (par) {
+                    var campo = document.getElementById(par[0]);
+                    if (campo) campo.addEventListener("input", function () { limpiarErrorPerfil(par[0], par[1]); });
+                });
+            }
+
+            var abrir = {{ (abrir_sheet if abrir_sheet is defined and abrir_sheet else '') | tojson }};
+            if (abrir && typeof abrirSheet === "function") {
+                abrirSheet(abrir);
+            }
+
+            var mapaError = {
+                nombre: "nombre",
+                correo: "correo_perfil",
+                telefono: "telefono_perfil",
+                foto: "foto",
+                contrasena_actual: "c_actual",
+                nueva_contrasena: "c_nueva",
+                confirmar_contrasena: "c_conf"
+            };
+            var errorServidor = {{ (error_campo if error_campo is defined and error_campo else '') | tojson }};
+            if (errorServidor && mapaError[errorServidor]) {
+                var campoError = document.getElementById(mapaError[errorServidor]);
+                if (campoError) {
+                    try { campoError.focus(); } catch (e) {}
+                    if (campoError.scrollIntoView) campoError.scrollIntoView({ behavior: "smooth", block: "center" });
+                }
+            }
+        });
+    </script>
+{% endblock %}

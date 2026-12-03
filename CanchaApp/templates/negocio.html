@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% from "partials/negocio_macros.html" import logo_negocio %}
+
+{% block titulo %}{{ negocio.nombre }} - Ready Match{% endblock %}
+
+{% block volver %}
+    <a href="/canchas" class="btn-icono-barra" aria-label="Volver a canchas">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true">
+            <polyline points="15 18 9 12 15 6"/>
+        </svg>
+    </a>
+{% endblock %}
+
+{% block encabezado_titulo %}{{ negocio.nombre }}{% endblock %}
+
+{% block contenido %}
+    <section class="negocio-hero negocio-hero-publica" style="--marca: {{ negocio.color }};">
+        {# Portada pública: banner del negocio + logo superpuesto #}
+        <div class="nd-portada-wrap">
+            {% if negocio.portada %}
+            <div class="nd-portada" style="background-image: url('{{ url_for('static', filename=negocio.portada) }}');" role="img" aria-label="Portada de {{ negocio.nombre }}"></div>
+            {% else %}
+            <div class="nd-portada nd-portada-default" role="img" aria-label="Portada por defecto"></div>
+            {% endif %}
+            <div class="nd-logo-wrap">{{ logo_negocio(negocio.nombre, negocio.logo, negocio.color, 84) }}</div>
+        </div>
+        <div style="margin-top: 52px;">
+        <div class="negocio-cabecera">
+            <div class="negocio-datos">
+                <h1 class="negocio-hero-nombre">{{ negocio.nombre }}</h1>
+                {% if negocio.slogan %}<p class="negocio-slogan">{{ negocio.slogan }}</p>{% endif %}
+            </div>
+        </div>
+        {% if negocio.descripcion %}
+            <p style="margin-top: 12px;">{{ negocio.descripcion }}</p>
+        {% endif %}
+        <p class="texto-apoyo" style="margin-top: 10px;">
+            {{ negocio.direccion }}{% if negocio.ciudad %}, {{ negocio.ciudad }}{% endif %}
+            {% if negocio.telefono %} · Cel: {{ negocio.telefono }}{% endif %}
+            {% if negocio.hora_apertura or negocio.hora_cierre %} · {{ negocio.hora_apertura | formato_12h }}{% if negocio.hora_cierre %}–{{ negocio.hora_cierre | formato_12h }}{% endif %}{% endif %}
+        </p>
+        <div class="negocio-acciones">
+            <a class="btn btn-borde btn-sm" target="_blank" rel="noopener" href="{{ negocio.maps_url or ('https://www.google.com/maps/search/?api=1&query=' ~ ((negocio.nombre ~ ' ' ~ negocio.direccion ~ ' ' ~ (negocio.ciudad or '')) | urlencode)) }}">Ver en Google Maps</a>
+            {% if whatsapp %}
+                <a class="btn btn-primario btn-sm" target="_blank" rel="noopener" href="https://wa.me/{{ whatsapp }}">WhatsApp</a>
+            {% endif %}
+        </div>
+        </div>
+    </section>
+
+    {% for deporte, lista in grupos %}
+        <div class="negocio-seccion">
+            <span class="etiqueta etiqueta-{{ deporte | clase_deporte }}">{{ deporte }}</span>
+            <span class="texto-apoyo">{{ lista | length }} cancha{{ '' if lista | length == 1 else 's' }}</span>
+        </div>
+        <div class="lista-tarjetas-app lista-stagger">
+            {% for cancha in lista %}
+                {% include "partials/fila_cancha.html" %}
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="estado-vacio">
+            <strong>Este negocio aún no publica canchas</strong>
+            <p>Vuelve pronto: pronto verás aquí sus canchas y horarios.</p>
+        </div>
+    {% endfor %}
+{% endblock %}

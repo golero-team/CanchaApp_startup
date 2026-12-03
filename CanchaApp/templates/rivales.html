@@ -1,0 +1,363 @@
+{% extends "base.html" %}
+
+{% block titulo %}Partidos - Ready Match{% endblock %}
+{% block encabezado_titulo %}Partidos{% endblock %}
+
+{% block header_accion %}
+    {% if session.get("usuario_id") and session.get("tipo_usuario") == "jugador" and mis_equipos %}
+        <button type="button" class="btn-texto-barra naranja" onclick="abrirSheet('sheetPublicarPartido')">
+            + Publicar
+        </button>
+    {% elif session.get("usuario_id") and session.get("tipo_usuario") == "jugador" %}
+        <a href="/equipos" class="btn-texto-barra naranja">+ Equipo</a>
+    {% else %}
+        <a href="/login" class="btn-texto-barra">Entrar</a>
+    {% endif %}
+{% endblock %}
+
+{% block contenido %}
+    {% set segmentado_opciones = [
+        {"etiqueta": "Explorar", "url": "/rivales?tab=explorar", "activo": tab_activo == "explorar", "contador": 0},
+        {"etiqueta": "Mis partidos", "url": "/rivales?tab=mis_partidos", "activo": tab_activo == "mis_partidos", "contador": 0},
+        {"etiqueta": "Solicitudes", "url": "/rivales?tab=solicitudes", "activo": tab_activo == "solicitudes", "contador": pendientes_sol}
+    ] %}
+    {% include "partials/segmentado.html" %}
+
+    {% if tab_activo == "explorar" %}
+        <!-- Búsqueda y botón Filtros (abre bottom sheet) -->
+        <form action="/rivales" method="GET" class="barra-busqueda-filtros" style="padding-top: 4px;">
+            <input type="hidden" name="tab" value="explorar">
+            {% if deporte_seleccionado %}<input type="hidden" name="deporte" value="{{ deporte_seleccionado }}">{% endif %}
+            {% if tipo_seleccionado %}<input type="hidden" name="tipo" value="{{ tipo_seleccionado }}">{% endif %}
+            {% if categoria_seleccionada %}<input type="hidden" name="categoria" value="{{ categoria_seleccionada }}">{% endif %}
+            {% if nivel_seleccionado %}<input type="hidden" name="nivel" value="{{ nivel_seleccionado }}">{% endif %}
+            {% if fecha_seleccionada %}<input type="hidden" name="fecha" value="{{ fecha_seleccionada }}">{% endif %}
+
+            <div class="input-busqueda-wrap">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <circle cx="11" cy="11" r="7"/>
+                    <line x1="16.5" y1="16.5" x2="21" y2="21"/>
+                </svg>
+                <input type="search" name="q" value="{{ busqueda or '' }}" placeholder="Lugar, equipo, creador u hora..." class="input-busqueda" aria-label="Buscar partidos">
+            </div>
+
+            <button
+                type="button"
+                class="btn-filtro-sheet {% if filtros_activos > 0 %}activo{% endif %}"
+                onclick="abrirSheet('sheetFiltrosPartidos')"
+            >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <line x1="4" y1="7" x2="20" y2="7"/>
+                    <line x1="7" y1="12" x2="17" y2="12"/>
+                    <line x1="10" y1="17" x2="14" y2="17"/>
+                </svg>
+                <span>Filtros{% if filtros_activos > 0 %} ({{ filtros_activos }}){% endif %}</span>
+            </button>
+        </form>
+
+        {% if partidos_explorar %}
+            <div class="lista-tarjetas-app lista-stagger">
+                {% set permitir_retar = true %}
+                {% for item in partidos_explorar %}
+                    {% include "partials/fila_partido.html" %}
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="estado-vacio">
+                <svg class="vacio-ilustracion" viewBox="0 0 64 64" fill="none" stroke="var(--blue)" stroke-width="2" aria-hidden="true">
+                    <circle cx="24" cy="24" r="10" fill="var(--blue-soft)"/>
+                    <path d="M10 48c0-7.5 6.3-13 14-13s14 5.5 14 13"/>
+                    <circle cx="44" cy="26" r="7" stroke="var(--orange)" fill="var(--orange-soft)"/>
+                    <path d="M38 48c.5-5.5 4.2-9.5 9.5-10.2 3.5.7 6.5 4.2 6.5 10.2" stroke="var(--orange)"/>
+                </svg>
+                <strong>No hay partidos disponibles</strong>
+                <p>Prueba quitando filtros o publica el próximo partido de tu equipo.</p>
+                {% if filtros_activos > 0 %}
+                <div style="margin-top: 12px;">
+                    <a href="/rivales?tab=explorar" class="btn btn-borde btn-sm">Limpiar filtros</a>
+                </div>
+                {% endif %}
+            </div>
+        {% endif %}
+
+    {% elif tab_activo == "mis_partidos" %}
+        {% if not session.get("usuario_id") %}
+            <div class="estado-vacio">
+                <svg class="vacio-ilustracion" viewBox="0 0 64 64" fill="none" stroke="var(--blue)" stroke-width="2" aria-hidden="true">
+                    <circle cx="32" cy="24" r="10" fill="var(--blue-soft)"/>
+                    <path d="M16 50c0-8.5 7.2-14 16-14s16 5.5 16 14" stroke="var(--orange)"/>
+                </svg>
+                <strong>Inicia sesión</strong>
+                <p>Entra a tu cuenta para ver y publicar los partidos de tus equipos.</p>
+                <div style="margin-top: 12px;">
+                    <a href="/login" class="btn btn-primario btn-sm">Entrar</a>
+                </div>
+            </div>
+        {% elif mis_partidos %}
+            <div class="lista-tarjetas-app lista-stagger">
+                {% set permitir_retar = false %}
+                {% for item in mis_partidos %}
+                    {% include "partials/fila_partido.html" %}
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="estado-vacio">
+                <svg class="vacio-ilustracion" viewBox="0 0 64 64" fill="none" stroke="var(--blue)" stroke-width="2" aria-hidden="true">
+                    <circle cx="32" cy="32" r="22" fill="var(--blue-soft)"/>
+                    <polygon points="32 20 42 27 38 39 26 39 22 27" stroke="var(--orange)" fill="#FFFFFF"/>
+                </svg>
+                <strong>Aún no has publicado partidos</strong>
+                <p>Toca <strong>+ Publicar</strong> en el encabezado para buscar equipo rival.</p>
+            </div>
+        {% endif %}
+
+    {% else %}
+        {% if not session.get("usuario_id") %}
+            <div class="estado-vacio">
+                <svg class="vacio-ilustracion" viewBox="0 0 64 64" fill="none" stroke="var(--blue)" stroke-width="2" aria-hidden="true">
+                    <rect x="10" y="16" width="44" height="32" rx="6" fill="var(--blue-soft)"/>
+                    <polyline points="12 20 32 35 52 20" stroke="var(--orange)" stroke-width="2.4"/>
+                </svg>
+                <strong>Inicia sesión</strong>
+                <p>Aquí verás las solicitudes enviadas y recibidas de tus equipos.</p>
+                <div style="margin-top: 12px;">
+                    <a href="/login" class="btn btn-primario btn-sm">Entrar</a>
+                </div>
+            </div>
+        {% else %}
+            <div class="seccion-compacta" style="padding-bottom: 2px;">
+                <h2 class="subtitulo">Recibidas</h2>
+            </div>
+            {% if solicitudes_recibidas %}
+                <div class="lista-tarjetas-app lista-stagger">
+                    {% for sol in solicitudes_recibidas %}
+                    <article class="fila-registro">
+                        <div class="fila-registro-top">
+                            <div>
+                                <span class="fila-registro-titulo">{{ sol.equipo_retador }}</span>
+                                <p class="texto-apoyo">Contra {{ sol.mi_equipo }} · {{ sol.fecha }} · {{ sol.hora | formato_12h }}</p>
+                                <p class="texto-apoyo">{{ sol.lugar }}</p>
+                            </div>
+                            {% if sol.estado == 'no_disponible_cruce' %}
+                            <span class="etiqueta estado-no-disponible-cruce">No disponible (cruce de horario)</span>
+                            {% else %}
+                            <span class="etiqueta estado-{{ sol.estado }}">{{ sol.estado | capitalize }}</span>
+                            {% endif %}
+                        </div>
+                        {% if sol.estado == "pendiente" %}
+                        <div class="fila-botones">
+                            <form method="POST" action="/rivales/solicitud/{{ sol.id }}">
+                                {{ csrf_input() }}
+                                <input type="hidden" name="accion" value="aceptar">
+                                <button type="submit" class="btn btn-primario btn-sm btn-ancho">Aceptar</button>
+                            </form>
+                            <form method="POST" action="/rivales/solicitud/{{ sol.id }}">
+                                {{ csrf_input() }}
+                                <input type="hidden" name="accion" value="rechazar">
+                                <button type="submit" class="btn btn-borde btn-sm btn-ancho">Rechazar</button>
+                            </form>
+                        </div>
+                        {% endif %}
+                    </article>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <p class="texto-apoyo seccion-compacta">No has recibido solicitudes todavía.</p>
+            {% endif %}
+
+            <div class="seccion-compacta" style="padding-bottom: 2px;">
+                <h2 class="subtitulo">Enviadas</h2>
+            </div>
+            {% if solicitudes_enviadas %}
+                <div class="lista-tarjetas-app lista-stagger">
+                    {% for sol in solicitudes_enviadas %}
+                    <article class="fila-registro">
+                        <div class="fila-registro-top">
+                            <div>
+                                <span class="fila-registro-titulo">{{ sol.mi_equipo }} vs {{ sol.equipo_publicador }}</span>
+                                <p class="texto-apoyo">{{ sol.fecha }} · {{ sol.hora | formato_12h }} — {{ sol.lugar }}</p>
+                            </div>
+                            {% if sol.estado == 'no_disponible_cruce' %}
+                            <span class="etiqueta estado-no-disponible-cruce">No disponible (cruce de horario)</span>
+                            {% else %}
+                            <span class="etiqueta estado-{{ sol.estado }}">{{ sol.estado | capitalize }}</span>
+                            {% endif %}
+                        </div>
+                    </article>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <p class="texto-apoyo seccion-compacta">No has enviado solicitudes todavía.</p>
+            {% endif %}
+        {% endif %}
+    {% endif %}
+
+    <!-- Bottom sheet: Publicar partido -->
+    {% if session.get("usuario_id") and session.get("tipo_usuario") == "jugador" and mis_equipos %}
+    <div id="sheetPublicarPartido" class="sheet-backdrop" role="dialog" aria-modal="true" aria-label="Publicar partido">
+        <div class="sheet-panel">
+            <div class="sheet-manija"></div>
+            <div class="sheet-header">
+                <h2>Publicar partido</h2>
+                <button type="button" class="btn-icono-barra" onclick="cerrarSheet('sheetPublicarPartido')" aria-label="Cerrar">&times;</button>
+            </div>
+            <div class="sheet-body">
+                <form method="POST" action="/rivales/publicar">
+                    {{ csrf_input() }}
+                    <div class="campo">
+                        <label for="p_equipo">Equipo</label>
+                        <select id="p_equipo" name="equipo_id" required>
+                            {% for eq in mis_equipos %}
+                                <option value="{{ eq.id }}">{{ eq.nombre }} ({{ eq.deporte or 'Fútbol' }} · {{ eq.tipo_futbol }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="fila-dos">
+                        <div class="campo">
+                            <label for="p_fecha">Fecha</label>
+                            <input type="date" id="p_fecha" name="fecha" min="{{ fecha_hoy }}" required>
+                        </div>
+                        <div class="campo">
+                            <label for="p_hora">Hora</label>
+                            <select id="p_hora" name="hora" required>
+                                {% for h in horas_disponibles %}
+                                    <option value="{{ h }}">{{ h | formato_12h }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    <div class="campo">
+                        <label for="p_nivel">Nivel</label>
+                        <select id="p_nivel" name="nivel" required>
+                            {% for niv in niveles_juego %}
+                                <option value="{{ niv }}" {% if niv == 'Partido serio' %}selected{% endif %}>{{ niv }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="campo">
+                        <label for="p_cancha_id">Ubicación / Cancha</label>
+                        <select id="p_cancha_id" name="cancha_id" onchange="alternarLugarManualPartido()" required>
+                            <option value="" disabled selected>Selecciona una cancha o lugar</option>
+                            {% for c in canchas_sistema or [] %}
+                            <option value="{{ c.id }}">{{ c.nombre_completo }}{% if c.direccion %} · {{ c.direccion }}{% endif %}</option>
+                            {% endfor %}
+                            <option value="otro">Cancha diferente / Otro lugar</option>
+                        </select>
+                    </div>
+                    <div class="campo" id="grupoLugarManualPartido" style="display:none;">
+                        <label for="p_lugar_manual">Nombre o dirección del lugar</label>
+                        <input type="text" id="p_lugar_manual" name="lugar_manual" placeholder="Ej: Parque central, cancha del barrio" maxlength="120">
+                    </div>
+                    <div class="campo">
+                        <label for="p_desc">Detalles</label>
+                        <textarea id="p_desc" name="descripcion" placeholder="Ej: Amistoso, dividimos el alquiler." required></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-primario btn-ancho">Publicar partido</button>
+                </form>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Bottom sheet: Filtros de partidos -->
+    <div id="sheetFiltrosPartidos" class="sheet-backdrop" role="dialog" aria-modal="true" aria-label="Filtros de partidos">
+        <div class="sheet-panel">
+            <div class="sheet-manija"></div>
+            <div class="sheet-header">
+                <h2>Filtros de partidos</h2>
+                <button type="button" class="btn-icono-barra" onclick="cerrarSheet('sheetFiltrosPartidos')" aria-label="Cerrar">&times;</button>
+            </div>
+            <div class="sheet-body">
+                <form action="/rivales" method="GET">
+                    <input type="hidden" name="tab" value="explorar">
+                    {% if busqueda %}<input type="hidden" name="q" value="{{ busqueda }}">{% endif %}
+
+                    <div class="campo">
+                        <label for="fp_deporte">Deporte</label>
+                        <select id="fp_deporte" name="deporte" onchange="sincronizarModsPartido()">
+                            <option value="">Todos</option>
+                            {% for dep in deportes %}
+                                <option value="{{ dep.nombre }}" {% if deporte_seleccionado == dep.nombre %}selected{% endif %}>{{ dep.nombre }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="campo" id="grupoModPartido" {% if not deporte_seleccionado %}style="display: none;"{% endif %}>
+                        <label for="fp_modalidad">Modalidad</label>
+                        <select id="fp_modalidad" name="tipo">
+                            <option value="">Todas</option>
+                            {% for mod in modalidades_disponibles %}
+                                <option value="{{ mod }}" {% if tipo_seleccionado == mod %}selected{% endif %}>{{ mod }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="fila-dos">
+                        <div class="campo">
+                            <label for="fp_cat">Categoría</label>
+                            <select id="fp_cat" name="categoria">
+                                <option value="">Todas</option>
+                                {% for cat in categorias %}
+                                    <option value="{{ cat }}" {% if categoria_seleccionada == cat %}selected{% endif %}>{{ cat }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="campo">
+                            <label for="fp_nivel">Nivel</label>
+                            <select id="fp_nivel" name="nivel">
+                                <option value="">Todos</option>
+                                {% for niv in niveles_juego %}
+                                    <option value="{{ niv }}" {% if nivel_seleccionado == niv %}selected{% endif %}>{{ niv }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="campo">
+                        <label for="fp_fecha">Fecha</label>
+                        <input type="date" id="fp_fecha" name="fecha" min="{{ fecha_hoy }}" value="{{ fecha_seleccionada or '' }}">
+                    </div>
+
+                    <div class="fila-botones">
+                        <a href="/rivales?tab=explorar" class="btn btn-borde">Limpiar</a>
+                        <button type="submit" class="btn btn-primario">Aplicar</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        var MODS_PARTIDO = {{ modalidades_por_deporte | tojson }};
+        function sincronizarModsPartido() {
+            var dep = document.getElementById("fp_deporte").value;
+            var grupo = document.getElementById("grupoModPartido");
+            var sel = document.getElementById("fp_modalidad");
+            if (!dep || !MODS_PARTIDO[dep]) {
+                grupo.style.display = "none";
+                sel.innerHTML = '<option value="">Todas</option>';
+                return;
+            }
+            grupo.style.display = "block";
+            sel.innerHTML = '<option value="">Todas</option>';
+            for (var i = 0; i < MODS_PARTIDO[dep].length; i++) {
+                var opt = document.createElement("option");
+                opt.value = MODS_PARTIDO[dep][i];
+                opt.textContent = MODS_PARTIDO[dep][i];
+                sel.appendChild(opt);
+            }
+        }
+
+        function alternarLugarManualPartido() {
+            var sel = document.getElementById("p_cancha_id");
+            var grupo = document.getElementById("grupoLugarManualPartido");
+            var input = document.getElementById("p_lugar_manual");
+            if (!sel || !grupo || !input) return;
+            var esOtro = sel.value === "otro";
+            grupo.style.display = esOtro ? "block" : "none";
+            input.required = esOtro;
+            if (!esOtro) input.value = "";
+        }
+        alternarLugarManualPartido();
+    </script>
+{% endblock %}

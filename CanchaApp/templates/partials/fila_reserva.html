@@ -1,0 +1,94 @@
+{# Parcial reutilizable: fila de reserva con calendario, estado de pago y regla de cancelación 3h #}
+{% set cal = reserva.fecha | fecha_cal %}
+<article class="fila-registro">
+    <div class="fila-reserva-layout">
+        <div class="bloque-calendario" aria-label="Fecha {{ reserva.fecha }}">
+            <span class="cal-mes">{{ cal[0] }}</span>
+            <span class="cal-dia">{{ cal[1] }}</span>
+        </div>
+
+        <div style="flex: 1; min-width: 0;">
+            <div class="fila-registro-top">
+                <a href="/cancha/{{ reserva.cancha_id }}" class="fila-registro-titulo" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                    {{ reserva.nombre_cancha }}
+                </a>
+                <span class="etiqueta estado-{{ reserva.estado }}">{{ reserva.estado | capitalize }}</span>
+            </div>
+            <p class="texto-apoyo" style="margin-top: 2px;">
+                {{ reserva.hora | formato_12h }} · {{ reserva.deporte_reserva }} ({{ reserva.modalidad_reserva }})
+            </p>
+            <div style="display: flex; align-items: center; gap: 6px; margin-top: 4px; flex-wrap: wrap;">
+                <span class="precio-destacado" style="font-size: 13px;">{{ reserva.precio_cancha | precio_cop }}</span>
+                <span class="etiqueta estado-{{ 'confirmada' if reserva.estado_pago == 'pagado' else ('pendiente' if reserva.estado_pago == 'pendiente' else 'azul') }}">
+                    Pago: {{ reserva.estado_pago | capitalize }}
+                </span>
+                {% if reserva.es_fija %}
+                    <span class="etiqueta etiqueta-azul">Fija</span>
+                {% endif %}
+            </div>
+            {% if reserva.confirmada_por_dueno %}
+                <span class="badge-confirmada-por-cancha" style="display:block;">Tu reserva ha sido confirmada por la cancha</span>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if mostrar_cancelar and reserva.estado == "confirmada" %}
+        {% if reserva.puede_cancelar %}
+        <form
+            method="POST"
+            action="/mis_reservas/cancelar/{{ reserva.id }}"
+            onsubmit="return confirm('¿Seguro que deseas cancelar esta reserva? El turno quedará libre para otros jugadores.');"
+            style="margin-top: 10px;"
+        >
+            {{ csrf_input() }}
+            <button type="submit" class="btn btn-peligro btn-sm">Cancelar reserva</button>
+        </form>
+        {% else %}
+        <div style="margin-top: 10px;">
+            <button type="button" class="btn btn-borde btn-sm" disabled style="opacity: 0.55; cursor: not-allowed;">
+                Cancelar reserva
+            </button>
+            <p class="texto-apoyo" style="margin-top: 5px; color: var(--warn-text);">
+                {{ reserva.motivo_no_cancelar or 'Ya no puedes cancelar. Comunícate con la cancha.' }}
+                {% if reserva.telefono_cancha %} Tel: {{ reserva.telefono_cancha }}.{% elif reserva.direccion_cancha %} Dirección: {{ reserva.direccion_cancha }}.{% endif %}
+            </p>
+        </div>
+        {% endif %}
+    {% elif reserva.motivo_cancelacion %}
+        <p class="texto-apoyo" style="margin-top: 6px;">Motivo: {{ reserva.motivo_cancelacion }}</p>
+    {% endif %}
+
+    {% if reserva.calificacion_id %}
+        <div class="calificacion-hecha" aria-label="Calificación enviada">
+            <div class="calificacion-hecha-top">
+                <strong>Tu calificación</strong>
+                <span class="calificacion-estrellas-fijas" aria-hidden="true">
+                    {% for i in range(1, 6) %}<span class="{% if i <= (reserva.calificacion_estrellas or 0) %}activa{% endif %}">★</span>{% endfor %}
+                </span>
+                <span class="texto-apoyo">{{ reserva.calificacion_estrellas }}/5</span>
+            </div>
+            {% if reserva.calificacion_comentario %}
+            <p class="texto-apoyo" style="margin-top: 4px;">{{ reserva.calificacion_comentario }}</p>
+            {% endif %}
+        </div>
+    {% elif reserva.puede_calificar %}
+        <details class="calificacion-box">
+            <summary class="btn btn-borde btn-sm">Calificar servicio</summary>
+            <form method="POST" action="{{ url_for('reservas.calificar_reserva', reserva_id=reserva.id) }}" class="calificacion-form">
+                {{ csrf_input() }}
+                <p class="texto-apoyo" style="margin: 0 0 8px;">¿Cómo fue tu experiencia? Elige de 1 a 5 estrellas.</p>
+                <div class="rating-estrellas" role="radiogroup" aria-label="Calificación de 1 a 5 estrellas">
+                    {% for valor in [5, 4, 3, 2, 1] %}
+                    <input type="radio" id="estrella-{{ reserva.id }}-{{ valor }}" name="estrellas" value="{{ valor }}" required>
+                    <label for="estrella-{{ reserva.id }}-{{ valor }}" title="{{ valor }} estrella{% if valor != 1 %}s{% endif %}">★</label>
+                    {% endfor %}
+                </div>
+                <div class="campo" style="margin-top: 10px;">
+                    <label for="comentario-{{ reserva.id }}">Comentario (opcional)</label>
+                    <textarea id="comentario-{{ reserva.id }}" name="comentario" maxlength="500" rows="2" placeholder="Cuéntanos cómo te fue (opcional)"></textarea>
+                </div>
+                <button type="submit" class="btn btn-primario btn-sm">Enviar calificación</button>
+            </form>
+        </details>
+    {% endif %}
+</article>

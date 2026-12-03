@@ -1,0 +1,1475 @@
+{% extends "base.html" %}
+{% from "partials/negocio_macros.html" import logo_negocio %}
+
+{% block titulo %}{{ negocio.nombre }} - Ready Match{% endblock %}
+
+{# ===================== BARRA SUPERIOR ===================== #}
+{% block volver %}
+    {% if publica is defined and publica %}
+    <a href="/canchas" class="btn-icono-barra" aria-label="Volver a canchas">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+    </a>
+    {% else %}
+    <a href="/administrador?tab=canchas" class="btn-icono-barra nd-volver" aria-label="Mis negocios">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+        <span class="nd-volver-txt">Mis negocios</span>
+    </a>
+    {% endif %}
+{% endblock %}
+{% block encabezado_titulo %}{{ negocio.nombre }}{% endblock %}
+{% block header_accion %}
+    {% if publica is defined and publica %}
+        {% if whatsapp %}<a class="btn-texto-barra naranja" href="https://wa.me/{{ whatsapp }}" target="_blank" rel="noopener">WhatsApp</a>{% endif %}
+    {% else %}
+    <button type="button" class="btn-texto-barra naranja nd-add-cancha-top" onclick="abrirNuevaCancha({{ negocio.id }})">+ Agregar cancha</button>
+    {% endif %}
+{% endblock %}
+
+{% block contenido %}
+{% if publica is defined and publica %}
+{# ===================== VISTA PÚBLICA DE RESERVAS (/negocio/<id>) ===================== #}
+<section class="negocio-hero negocio-hero-publica" style="--marca: {{ negocio.color }};">
+    <div class="nd-portada-wrap">
+        {% if negocio.portada %}
+        <div class="nd-portada" style="background-image: url('{{ url_for('static', filename=negocio.portada) }}');" role="img" aria-label="Portada de {{ negocio.nombre }}"></div>
+        {% else %}
+        <div class="nd-portada nd-portada-default" role="img" aria-label="Portada de {{ negocio.nombre }}"></div>
+        {% endif %}
+        <div class="nd-logo-wrap">{{ logo_negocio(negocio.nombre, negocio.logo, negocio.color, 108) }}</div>
+    </div>
+    <h1 class="negocio-hero-nombre">{{ negocio.nombre }}</h1>
+    {% if negocio.slogan %}<p class="negocio-slogan">{{ negocio.slogan }}</p>{% endif %}
+    <div class="calificacion-cancha {% if not calificacion_negocio or not calificacion_negocio.total %}sin-resenas{% endif %}" aria-label="Calificación del negocio">
+        <span class="estrella">★</span>
+        <span>{{ calificacion_negocio.texto if calificacion_negocio else 'Sin reseñas aún' }}</span>
+    </div>
+    <p class="texto-apoyo">
+        {{ negocio.direccion }}{% if negocio.ciudad %}, {{ negocio.ciudad }}{% endif %}
+        {% if negocio.hora_apertura or negocio.hora_cierre %} · {{ negocio.hora_apertura | formato_12h }}{% if negocio.hora_cierre %}–{{ negocio.hora_cierre | formato_12h }}{% endif %}{% endif %}
+    </p>
+</section>
+
+<h2 class="subtitulo public-paso">1. Elige una cancha</h2>
+<p class="texto-apoyo">Toca la foto o la tarjeta de una cancha para ver su perfil completo, o usa <strong>Ver horarios / Reservar</strong> para desplegar su agenda.</p>
+
+{% if canchas_publicas %}
+<div class="lista-canchas-publica">
+    {% for item in canchas_publicas %}
+    {% set c = item.cancha %}
+    {% set url_perfil = url_for('canchas.detalle_cancha', cancha_id=c.id) %}
+    <article class="cancha-publica-card" data-perfil-url="{{ url_perfil }}" onclick="irAPerfilCancha(event, this)">
+        <div class="cp-foto-wrap">
+            <a href="{{ url_perfil }}" class="cp-foto-link" aria-label="Ver perfil de {{ c.nombre_cancha }}">
+                <img src="{{ url_for('static', filename=c.imagen) }}" alt="{{ c.nombre_cancha }}" class="cp-foto-principal" loading="lazy">
+            </a>
+            {% if c.total_fotos > 1 %}
+            <span class="cp-foto-count">{{ c.total_fotos }} fotos</span>
+            {% endif %}
+        </div>
+        <div class="cp-cuerpo">
+            <div class="cp-chips">
+                <span class="etiqueta etiqueta-{{ c.deporte | clase_deporte }}">{{ c.deporte }}</span>
+                <span class="etiqueta etiqueta-gris">{{ c.tipo_futbol }}</span>
+                <span class="etiqueta etiqueta-gris">{{ c.tipo_cancha }}</span>
+            </div>
+            <h3 class="fila-cancha-titulo"><a href="{{ url_perfil }}" class="cp-titulo-link">{{ c.nombre_cancha }}</a></h3>
+            <p class="texto-apoyo">{{ c.direccion }}</p>
+            <div class="cp-precio-fila">
+                <span class="precio-destacado">{% if c.tiene_tarifas %}Desde {% endif %}{{ c.precio_desde | precio_cop }} <span>/ h</span></span>
+                <span class="cp-disponibles">{{ c.etiqueta_disponibles }}</span>
+            </div>
+            <div class="calificacion-cancha {% if not c.calificacion_total %}sin-resenas{% endif %}" aria-label="Calificación de la cancha">
+                <span class="estrella">★</span>
+                <span>{{ c.calificacion_texto }}</span>
+            </div>
+            <div class="cp-acciones">
+                <button type="button" class="btn btn-primario btn-sm" data-cancha="{{ c.id }}" onclick="toggleAgendaCancha({{ c.id }})">Ver horarios / Reservar</button>
+            </div>
+        </div>
+    </article>
+
+    <div id="agenda-{{ c.id }}" class="agenda-cancha-publica" hidden>
+        <div class="agenda-publica-head">
+            <strong>{{ c.nombre_cancha }} · {{ fecha_sel }}</strong>
+            <span class="texto-apoyo">2. Elige una hora</span>
+        </div>
+        <div class="dias-strip-publica">
+            {% for d in dias_strip %}
+            <a href="/negocio/{{ negocio.id }}?fecha={{ d.iso }}" class="dia-pill {% if d.iso == fecha_sel %}activo{% endif %}">
+                <span class="d-abrev">{{ d.abrev }}</span><span class="d-num">{{ d.dia }}</span>
+            </a>
+            {% endfor %}
+        </div>
+        <div class="horas-publicas">
+            {% for f in item.franjas %}
+                {% if f.disponible_jugador %}
+                <button type="button" class="hora-publica libre"
+                    data-cancha-id="{{ c.id }}"
+                    data-fecha="{{ fecha_sel }}"
+                    data-hora="{{ f.hora }}"
+                    data-precio="{{ f.precio }}"
+                    data-deporte="{{ c.deporte }}"
+                    data-modalidad="{{ c.tipo_futbol }}"
+                    onclick="abrirReservaPublica(this)">
+                    <strong>+ {{ f.hora | formato_12h }}</strong>
+                    <span>{{ f.precio | precio_cop }}</span>
+                </button>
+                {% else %}
+                <span class="hora-publica ocupada">
+                    {{ f.hora | formato_12h }} · {{ 'Bloqueado' if f.estado == 'bloqueado' else ('Reservado' if f.estado == 'reservado' else 'No disponible') }}
+                </span>
+                {% endif %}
+            {% else %}
+                <p class="texto-apoyo">No hay horarios publicados para esta fecha.</p>
+            {% endfor %}
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="estado-vacio">
+    <strong>Este negocio aún no publica canchas</strong>
+    <p>Vuelve pronto para ver sus canchas y horarios.</p>
+</div>
+{% endif %}
+
+{# Modal tipo producto: perfil y galería de una cancha #}
+<div id="sheetPerfilCancha" class="sheet-backdrop" role="dialog" aria-modal="true" aria-label="Perfil y fotos de la cancha">
+    <div class="sheet-panel">
+        <div class="sheet-manija"></div>
+        <div class="sheet-header">
+            <h2 id="perfilCanchaTitulo">Perfil de la cancha</h2>
+            <button type="button" class="btn-icono-barra" onclick="cerrarSheet('sheetPerfilCancha')" aria-label="Cerrar">&times;</button>
+        </div>
+        <div class="sheet-body">
+            <div class="perfil-cancha-galeria">
+                <img id="perfilCanchaFoto" class="perfil-cancha-foto-principal" src="" alt="">
+                <div id="perfilCanchaMinis" class="perfil-cancha-minis"></div>
+            </div>
+            <div class="perfil-cancha-datos">
+                <div id="perfilCanchaChips" class="cp-chips"></div>
+                <h3 id="perfilCanchaNombre" class="perfil-cancha-nombre"></h3>
+                <p id="perfilCanchaDesc" class="texto-apoyo"></p>
+                <div id="perfilCanchaTags" class="perfil-cancha-tags"></div>
+                <div class="perfil-cancha-precios">
+                    <div class="perfil-precio-box">
+                        <span>Tarifa diurna / base</span>
+                        <strong id="perfilPrecioDia">—</strong>
+                    </div>
+                    <div class="perfil-precio-box">
+                        <span id="perfilPrecioNocheLbl">Tarifa nocturna / pico</span>
+                        <strong id="perfilPrecioNoche">—</strong>
+                    </div>
+                </div>
+                <button type="button" class="btn btn-primario btn-ancho" onclick="verHorariosDesdePerfil()">Ver horarios disponibles de esta cancha</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+{# Formulario rápido: SOLO Nombre y Celular (sin cédula) #}
+<div id="sheetReservaPublica" class="sheet-backdrop" role="dialog" aria-modal="true" aria-label="Confirmar reserva">
+    <div class="sheet-panel">
+        <div class="sheet-manija"></div>
+        <div class="sheet-header">
+            <h2 id="rpTitulo">Confirmar reserva</h2>
+            <button type="button" class="btn-icono-barra" onclick="cerrarSheet('sheetReservaPublica')" aria-label="Cerrar">&times;</button>
+        </div>
+        <div class="sheet-body">
+            {% if session.get('usuario_id') %}
+            <form method="POST" action="/reservar">
+                {{ csrf_input() }}
+                <input type="hidden" name="cancha_id" id="rp_cancha_id" value="">
+                <input type="hidden" name="fecha" id="rp_fecha" value="">
+                <input type="hidden" name="hora" id="rp_hora" value="">
+                <input type="hidden" name="deporte_reserva" id="rp_deporte" value="">
+                <input type="hidden" name="modalidad_reserva" id="rp_modalidad" value="">
+                <div class="fila-dos">
+                    <div class="campo">
+                        <label for="rp_deporte_txt">Deporte</label>
+                        <input type="text" id="rp_deporte_txt" class="campo-solo-lectura" value="" readonly aria-readonly="true" tabindex="-1">
+                    </div>
+                    <div class="campo">
+                        <label for="rp_modalidad_txt">Modalidad</label>
+                        <input type="text" id="rp_modalidad_txt" class="campo-solo-lectura" value="" readonly aria-readonly="true" tabindex="-1">
+                    </div>
+                </div>
+                <p class="texto-apoyo" style="margin: -4px 0 8px;">Deporte y modalidad los define el negocio; no se pueden cambiar al reservar.</p>
+                <div class="campo">
+                    <label for="rp_nombre">Nombre completo</label>
+                    <input type="text" id="rp_nombre" name="nombre_reserva" minlength="3" required placeholder="Tu nombre completo" value="{{ session.get('usuario_nombre') or '' }}">
+                </div>
+                <div class="campo">
+                    <label for="rp_tel">Celular (WhatsApp)</label>
+                    <input type="tel" id="rp_tel" name="telefono_reserva" maxlength="15" required placeholder="3001234567">
+                </div>
+                <div class="campo">
+                    <label for="rp_duracion">Duración</label>
+                    <select id="rp_duracion" name="duracion" onchange="actualizarTotalReserva()">
+                        <option value="1">1 hora</option>
+                        <option value="2">2 horas (valida la hora siguiente)</option>
+                    </select>
+                </div>
+                <div class="rp-total">
+                    <span>Total a pagar en cancha</span>
+                    <strong id="rp_total">—</strong>
+                </div>
+                <button type="submit" class="btn btn-primario btn-ancho">Confirmar reserva</button>
+            </form>
+            {% else %}
+            <p class="texto-apoyo">Inicia sesión como jugador para confirmar tu reserva.</p>
+            <a href="/login" class="btn btn-primario btn-ancho">Iniciar sesión</a>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<script>
+    var STATIC_BASE = "{{ url_for('static', filename='') }}";
+    var PRECIO_HORA_PUBLICO = 0;
+    var PERFILES_CANCHAS = {{ perfiles_canchas | tojson }};
+    var perfilCanchaActual = null;
+
+    function toggleAgendaCancha(canchaId, forzarAbrir) {
+        var panel = document.getElementById('agenda-' + canchaId);
+        if (!panel) return;
+        var abrir = forzarAbrir ? true : panel.hidden;
+        document.querySelectorAll('.agenda-cancha-publica').forEach(function (p) { p.hidden = true; });
+        panel.hidden = !abrir;
+        if (abrir && panel.scrollIntoView) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    // Toque directo sobre la foto/tarjeta: abre el perfil detallado de la cancha.
+    function irAPerfilCancha(evento, tarjeta) {
+        var destino = evento ? evento.target : null;
+        if (destino && destino.closest && destino.closest('a, button, form, input, select, textarea, label')) {
+            return;
+        }
+        var url = tarjeta ? tarjeta.getAttribute('data-perfil-url') : '';
+        if (url) window.location.href = url;
+    }
+
+    // Cambio de día sin recargar ni perder la cancha/agenda abierta.
+    function cargarAgendaPublica(url) {
+        var paneles = document.querySelectorAll('.agenda-cancha-publica');
+        for (var i = 0; i < paneles.length; i++) paneles[i].classList.add('cargando');
+        fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+            .then(function (resp) { if (!resp.ok) throw new Error('resp'); return resp.text(); })
+            .then(function (html) {
+                var doc = new DOMParser().parseFromString(html, 'text/html');
+                for (var j = 0; j < paneles.length; j++) {
+                    var nuevo = doc.getElementById(paneles[j].id);
+                    if (nuevo) paneles[j].innerHTML = nuevo.innerHTML;
+                }
+                if (window.history && history.replaceState) history.replaceState({}, '', url);
+            })
+            .catch(function () { window.location.href = url; })
+            .finally(function () {
+                var abiertos = document.querySelectorAll('.agenda-cancha-publica');
+                for (var k = 0; k < abiertos.length; k++) abiertos[k].classList.remove('cargando');
+            });
+    }
+    document.addEventListener('click', function (evento) {
+        var enlace = evento.target.closest ? evento.target.closest('.dias-strip-publica a') : null;
+        if (!enlace) return;
+        evento.preventDefault();
+        cargarAgendaPublica(enlace.getAttribute('href'));
+    });
+
+    function formatoCop(valor) {
+        try { return new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 }).format(valor || 0); }
+        catch (e) { return '$' + (valor || 0); }
+    }
+
+    // ---------- Ficha tipo producto: perfil y galería de una cancha ----------
+    function mostrarFotoPerfil(ruta) {
+        var foto = document.getElementById('perfilCanchaFoto');
+        if (!foto) return;
+        foto.src = ruta ? (STATIC_BASE + ruta) : '';
+        foto.alt = (PERFILES_CANCHAS[perfilCanchaActual] || {}).nombre || 'Cancha';
+    }
+
+    function marcarMiniPerfil(miniActiva) {
+        var minis = document.querySelectorAll('#perfilCanchaMinis .perfil-cancha-mini');
+        for (var i = 0; i < minis.length; i++) {
+            minis[i].classList.toggle('activa', minis[i] === miniActiva);
+        }
+    }
+
+    function abrirPerfilCancha(canchaId) {
+        var p = PERFILES_CANCHAS[canchaId] || PERFILES_CANCHAS[String(canchaId)];
+        if (!p) return;
+        perfilCanchaActual = canchaId;
+
+        document.getElementById('perfilCanchaTitulo').textContent = p.nombre || 'Perfil de la cancha';
+        document.getElementById('perfilCanchaNombre').textContent = p.nombre || '';
+        var desc = document.getElementById('perfilCanchaDesc');
+        desc.textContent = p.descripcion || 'Consulta las fotos, características y tarifas de esta cancha.';
+
+        var chips = document.getElementById('perfilCanchaChips');
+        chips.innerHTML = '';
+        [p.deporte, p.modalidad, p.tipo_cancha].forEach(function (texto) {
+            if (!texto) return;
+            var chip = document.createElement('span');
+            chip.className = 'etiqueta etiqueta-gris';
+            chip.textContent = texto;
+            chips.appendChild(chip);
+        });
+
+        var tags = document.getElementById('perfilCanchaTags');
+        tags.innerHTML = '';
+        (p.caracteristicas || []).forEach(function (texto) {
+            var tag = document.createElement('span');
+            tag.className = 'perfil-tag';
+            tag.textContent = texto;
+            tags.appendChild(tag);
+        });
+        tags.hidden = !(p.caracteristicas && p.caracteristicas.length);
+
+        document.getElementById('perfilPrecioDia').textContent = formatoCop(p.precio_diurno) + ' / h';
+        var lblNoche = document.getElementById('perfilPrecioNocheLbl');
+        var valNoche = document.getElementById('perfilPrecioNoche');
+        if (p.precio_nocturno && p.precio_nocturno > 0) {
+            valNoche.textContent = formatoCop(p.precio_nocturno) + ' / h';
+            lblNoche.textContent = 'Tarifa nocturna' + (p.franja2_inicio && p.franja2_fin ? ' (' + formatHora12h(p.franja2_inicio) + '–' + formatHora12h(p.franja2_fin) + ')' : ' / pico');
+        } else {
+            valNoche.textContent = 'Igual que la diurna';
+            lblNoche.textContent = 'Tarifa nocturna / pico';
+        }
+
+        var fotos = (p.fotos && p.fotos.length) ? p.fotos : [];
+        var minis = document.getElementById('perfilCanchaMinis');
+        minis.innerHTML = '';
+        fotos.forEach(function (ruta, indice) {
+            var mini = document.createElement('img');
+            mini.src = STATIC_BASE + ruta;
+            mini.alt = p.nombre || 'Foto de la cancha';
+            mini.className = 'perfil-cancha-mini' + (indice === 0 ? ' activa' : '');
+            mini.loading = 'lazy';
+            mini.addEventListener('click', function () {
+                mostrarFotoPerfil(ruta);
+                marcarMiniPerfil(mini);
+            });
+            minis.appendChild(mini);
+        });
+        minis.hidden = fotos.length <= 1;
+        mostrarFotoPerfil(fotos[0] || '');
+
+        abrirSheet('sheetPerfilCancha');
+    }
+
+    function verHorariosDesdePerfil() {
+        var canchaId = perfilCanchaActual;
+        cerrarSheet('sheetPerfilCancha');
+        if (canchaId) {
+            setTimeout(function () { toggleAgendaCancha(canchaId, true); }, 60);
+        }
+    }
+
+    function actualizarTotalReserva() {
+        var sel = document.getElementById('rp_duracion');
+        var horas = sel ? parseInt(sel.value, 10) : 1;
+        var total = document.getElementById('rp_total');
+        if (total) total.textContent = formatoCop(PRECIO_HORA_PUBLICO * horas);
+    }
+    function abrirReservaPublica(btn) {
+        PRECIO_HORA_PUBLICO = parseInt(btn.getAttribute('data-precio'), 10) || 0;
+        var campos = {
+            'rp_cancha_id': 'data-cancha-id', 'rp_fecha': 'data-fecha', 'rp_hora': 'data-hora',
+            'rp_deporte': 'data-deporte', 'rp_modalidad': 'data-modalidad'
+        };
+        Object.keys(campos).forEach(function (id) {
+            var el = document.getElementById(id);
+            if (el) el.value = btn.getAttribute(campos[id]) || '';
+        });
+        var dep = document.getElementById('rp_deporte');
+        var mod = document.getElementById('rp_modalidad');
+        var depTxt = document.getElementById('rp_deporte_txt');
+        var modTxt = document.getElementById('rp_modalidad_txt');
+        if (depTxt) depTxt.value = dep ? dep.value : '';
+        if (modTxt) modTxt.value = mod ? mod.value : '';
+        var dur = document.getElementById('rp_duracion');
+        if (dur) dur.value = '1';
+        actualizarTotalReserva();
+        var titulo = document.getElementById('rpTitulo');
+        if (titulo) titulo.textContent = 'Reservar · ' + formatHora12h(btn.getAttribute('data-hora')) + ' (' + formatoCop(PRECIO_HORA_PUBLICO) + '/h)';
+        abrirSheet('sheetReservaPublica');
+    }
+</script>
+{% else %}
+{# ===================== PANEL INDIVIDUAL DE NEGOCIO (/owner/negocio/<id>) ===================== #}
+<section class="negocio-detalle" id="negocio-{{ negocio.id }}" data-negocio-id="{{ negocio.id }}" style="--marca: {{ negocio.color }};">
+
+    {# ---------- ENCABEZADO TIPO PERFIL DE MARCA: PORTADA + LOGO ---------- #}
+    <div class="nd-marca">
+        <div class="nd-portada-wrap">
+            {% if negocio.portada %}
+            <div class="nd-portada" style="background-image: url('{{ url_for('static', filename=negocio.portada) }}');" role="img" aria-label="Portada de {{ negocio.nombre }}"></div>
+            {% else %}
+            <div class="nd-portada nd-portada-default" role="img" aria-label="Portada por defecto"></div>
+            {% endif %}
+            <button type="button" class="nd-portada-btn" onclick="abrirSheet('sheetEditarNegocio')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                <span>Cambiar portada / perfil</span>
+            </button>
+            <div class="nd-logo-wrap">
+                {{ logo_negocio(negocio.nombre, negocio.logo, negocio.color, 108) }}
+            </div>
+        </div>
+    </div>
+
+    <div class="nd-info">
+        <div class="nd-titulo-fila">
+            <h1 class="nd-nombre">{{ negocio.nombre }}</h1>
+            <span class="ns-estado {{ 'ns-estado-activo' if (negocio.activo is not defined or negocio.activo) else 'ns-estado-inactivo' }}">
+                <span class="ns-estado-dot" aria-hidden="true"></span>{{ 'Activo' if (negocio.activo is not defined or negocio.activo) else 'Inactivo' }}
+            </span>
+        </div>
+        {% if negocio.slogan or negocio.descripcion %}
+        <p class="nd-slogan">{{ negocio.slogan or negocio.descripcion }}</p>
+        {% endif %}
+        <div class="calificacion-cancha {% if not calificacion_negocio or not calificacion_negocio.total %}sin-resenas{% endif %}" aria-label="Calificación del negocio">
+            <span class="estrella">★</span>
+            <span>{{ calificacion_negocio.texto if calificacion_negocio else 'Sin reseñas aún' }}</span>
+        </div>
+        {% if negocio.hora_apertura or negocio.hora_cierre %}
+        <p class="nd-horario">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>
+            <span>{{ negocio.hora_apertura | formato_12h if negocio.hora_apertura else '—' }}{% if negocio.hora_cierre %} – {{ negocio.hora_cierre | formato_12h }}{% endif %}</span>
+        </p>
+        {% endif %}
+
+        {# ---------- UBICACIÓN + GOOGLE MAPS ---------- #}
+        <div class="nd-ubicacion">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 12-9 12s-9-5-9-12a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+            <span class="nd-ubicacion-txt">
+                {{ negocio.direccion }}{% if negocio.ciudad %}, {{ negocio.ciudad }}{% endif %}
+            </span>
+        </div>
+        {% set maps_fallback = 'https://www.google.com/maps/search/?api=1&query=' ~ ((negocio.nombre ~ ' ' ~ negocio.direccion ~ ' ' ~ (negocio.ciudad or '')) | urlencode) %}
+        <a class="nd-maps-btn" href="{{ negocio.maps_url or maps_fallback }}" target="_blank" rel="noopener">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 12-9 12s-9-5-9-12a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+            <span>Ver en Google Maps</span>
+        </a>
+
+        {# ---------- ACCIONES RÁPIDAS: WHATSAPP + COMPARTIR ---------- #}
+        <div class="nd-acciones-rapidas">
+            {% if whatsapp %}
+            <a class="nd-btn nd-btn-whatsapp" href="https://wa.me/{{ whatsapp }}" target="_blank" rel="noopener">
+                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2 22l5.25-1.38a9.9 9.9 0 0 0 4.79 1.22h.01c5.46 0 9.91-4.45 9.91-9.91C21.96 6.45 17.5 2 12.04 2zm5.8 14.05c-.24.68-1.42 1.32-1.95 1.4-.5.08-1.13.11-1.82-.11-.42-.13-.96-.31-1.65-.61-2.9-1.25-4.79-4.17-4.93-4.36-.14-.19-1.17-1.56-1.17-2.97 0-1.41.74-2.1 1-2.39.26-.29.57-.36.76-.36.19 0 .38 0 .55.01.18.01.41-.07.64.49.24.57.81 1.97.88 2.11.07.14.12.31.02.5-.09.19-.14.31-.28.47-.14.17-.29.37-.42.5-.14.14-.28.29-.12.57.16.29.72 1.19 1.55 1.93 1.07.95 1.97 1.24 2.25 1.38.28.14.45.12.61-.07.17-.19.71-.83.9-1.11.19-.29.38-.24.64-.14.26.09 1.66.79 1.95.93.29.14.48.21.55.33.07.12.07.69-.17 1.36z"/></svg>
+                <span>WhatsApp</span>
+            </a>
+            {% endif %}
+            <button type="button" class="nd-btn nd-btn-compartir" id="btnCompartirNegocio" onclick="compartirNegocio('{{ url_for('negocios.ver_negocio', negocio_id=negocio.id, _external=False) }}', '{{ negocio.nombre | e }}')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+                <span>Compartir negocio</span>
+            </button>
+            <button type="button" class="nd-btn nd-btn-editar" onclick="abrirSheet('sheetEditarNegocio')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                <span>Editar negocio</span>
+            </button>
+        </div>
+    </div>
+
+    {# ---------- BARRA DE RESUMEN OPERATIVO DE HOY (solo dueño) ---------- #}
+    <div class="nd-metricas" aria-label="Resumen operativo de hoy">
+        <div class="nd-metrica">
+            <span class="nd-metrica-num">{{ metricas_hoy.total_canchas }}</span>
+            <span class="nd-metrica-lbl">Canchas</span>
+        </div>
+        <div class="nd-metrica">
+            <span class="nd-metrica-num">{{ metricas_hoy.reservas_hoy }}</span>
+            <span class="nd-metrica-lbl">Reservas hoy</span>
+        </div>
+        <div class="nd-metrica">
+            <span class="nd-metrica-num">{{ metricas_hoy.ingresos_hoy | precio_cop }}</span>
+            <span class="nd-metrica-lbl">Ingresos hoy</span>
+        </div>
+    </div>
+
+    {# ---------- SECCIÓN DE CANCHAS ---------- #}
+    <div class="nd-seccion-head">
+        <h2 class="nd-seccion-titulo">Canchas</h2>
+    </div>
+
+    {% if canchas_detalle %}
+    <div class="canchas-vitrina-grid nd-canchas">
+    {% for item in canchas_detalle %}
+    {% set c = item.cancha %}
+    {% set cancha_activa = (c.activa is not defined) or c.activa %}
+    <article class="cancha-vitrina-card nd-cancha fila-registro {{ '' if cancha_activa else 'nd-cancha-inactiva' }}">
+        <div class="nd-cancha-top">
+            <img src="{{ url_for('static', filename=c.imagen) }}" alt="{{ c.nombre }}" class="fila-cancha-foto" width="76" height="76" loading="lazy" data-gallery data-src="{{ url_for('static', filename=c.imagen) }}">
+            <div class="nd-cancha-info" style="flex: 1; min-width: 0;">
+                <div class="nd-cancha-titulo-fila">
+                    <h3 class="fila-cancha-titulo">{{ c.nombre }}</h3>
+                    <span class="ns-estado {{ 'ns-estado-activo' if cancha_activa else 'ns-estado-mantenimiento' }}">
+                        {{ 'Activa' if cancha_activa else 'Mantenimiento' }}
+                    </span>
+                </div>
+                <div class="nd-cancha-badges">
+                    <span class="etiqueta etiqueta-{{ (c.deporte or 'Fútbol') | clase_deporte }}">{{ c.deporte or 'Fútbol' }}</span>
+                    <span class="etiqueta etiqueta-azul">{{ c.tipo_futbol }}</span>
+                    <span class="etiqueta etiqueta-gris">{{ c.tipo_cancha or 'Sintética' }}</span>
+                </div>
+                <p class="precio-destacado" style="margin-top: 5px;">{{ c.precio | precio_cop }} <span>/ h</span></p>
+                <div class="calificacion-cancha {% if not item.calificacion.total %}sin-resenas{% endif %}" style="margin-top: 4px;">
+                    <span class="estrella">★</span>
+                    <span>{{ item.calificacion.texto }}</span>
+                </div>
+                <span class="tarifa-compacta">
+                    {% if c.franja1_inicio and c.franja1_fin %}<span class="tf-rango">{{ c.franja1_inicio | formato_12h }}-{{ c.franja1_fin | formato_12h }}:</span> {% endif %}<strong>{{ c.precio | precio_cop }}</strong>
+                    {% if c.franja2_inicio and c.franja2_fin and c.precio_hora_2 %}<br><span class="tf-rango">{{ c.franja2_inicio | formato_12h }}-{{ c.franja2_fin | formato_12h }}:</span> <strong>{{ c.precio_hora_2 | precio_cop }}</strong>{% endif %}
+                </span>
+                <p class="fila-cancha-meta">{{ item.deportes_ofrecidos | join(', ') }}</p>
+            </div>
+        </div>
+
+        {% if item.fotos %}
+        <div class="galeria-minis nd-cancha-galeria" aria-label="Fotos de {{ c.nombre }}">
+            {% for ft in item.fotos[:4] %}
+            <img src="{{ url_for('static', filename=ft.ruta_foto) }}" alt="Foto de {{ c.nombre }}" class="galeria-mini-img" loading="lazy" data-gallery data-src="{{ url_for('static', filename=ft.ruta_foto) }}">
+            {% endfor %}
+            {% if item.fotos | length > 4 %}
+            <span class="galeria-mas">+{{ item.fotos | length - 4 }}</span>
+            {% endif %}
+        </div>
+        {% endif %}
+
+        <!-- Tarifas por horario -->
+        <div class="nd-cancha-extra">
+            <div class="fila-encabezado" style="margin-bottom: 6px;">
+                <span class="texto-apoyo" style="font-weight: 700; color: var(--navy);">Tarifas por horario ({{ item.tarifas | length }})</span>
+                <button type="button" class="btn-mini-inline" onclick="abrirSheet('sheetTarifa-{{ c.id }}')">+ Tarifa</button>
+            </div>
+            {% if item.tarifas %}
+                <div class="chips-lista" style="margin-top: 4px;">
+                    {% for t in item.tarifas %}
+                    <div class="chip-item">
+                        <span>{{ t.dias_texto }} {{ t.hora_inicio | formato_12h }}–{{ t.hora_fin | formato_12h }}: <strong>{{ t.precio | precio_cop }}</strong></span>
+                        <form method="POST" action="/administrador/tarifas/eliminar/{{ t.id }}" style="display: inline;">
+                            {{ csrf_input() }}
+                            <button type="submit" class="btn-mini-inline" style="border: none; padding: 0 3px;" aria-label="Eliminar tarifa">&times;</button>
+                        </form>
+                    </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <p class="texto-apoyo">Se usa el precio base {{ c.precio | precio_cop }} para todos los horarios.</p>
+            {% endif %}
+        </div>
+
+        <!-- Acciones de cancha -->
+        <div class="fila-botones nd-cancha-acciones">
+            <a href="/administrador?cancha_id={{ c.id }}" class="btn btn-azul btn-sm">Ver agenda</a>
+            <button type="button" class="btn btn-borde btn-sm" onclick="abrirSheet('sheetEditarCancha-{{ c.id }}')">Editar</button>
+            <form method="POST" action="{{ url_for('admin.panel_negocio_cancha_toggle', negocio_id=negocio.id, cancha_id=c.id) }}" style="display: inline;">
+                {{ csrf_input() }}
+                <button type="submit" class="btn btn-borde btn-sm">{{ 'Desactivar' if cancha_activa else 'Activar' }}</button>
+            </form>
+        </div>
+    </article>
+    {% endfor %}
+    </div>
+    {% else %}
+    <div class="estado-vacio estado-vacio-compacto">
+        <strong>Este negocio aún no tiene canchas</strong>
+        <p>Agrega tus canchas de fútbol 5, 7, 11, voleibol, baloncesto…</p>
+    </div>
+    {% endif %}
+</section>
+
+{# notificación visual de copiado #}
+<div id="ndToast" class="nd-toast" role="status" aria-live="polite"></div>
+
+{# ===================== Bottom sheets ===================== #}
+
+<!-- Bottom sheet: Registrar nueva cancha -->
+<div id="sheetNuevaCancha" class="sheet-backdrop" role="dialog" aria-modal="true" aria-label="Registrar cancha">
+    <div class="sheet-panel">
+        <div class="sheet-manija"></div>
+        <div class="sheet-header">
+            <h2>Agregar cancha</h2>
+            <button type="button" class="btn-icono-barra" onclick="cerrarSheet('sheetNuevaCancha')" aria-label="Cerrar">&times;</button>
+        </div>
+        <div class="sheet-body">
+            <form method="POST" action="{{ url_for('admin.panel_negocio_cancha_crear', negocio_id=negocio.id) }}" enctype="multipart/form-data" id="formNuevaCancha" data-cancha-form="1" data-preview-prefix="pv-nueva" data-preview-url="" data-static-base="{{ url_for('static', filename='') }}" data-foto-inicial="{{ url_for('static', filename='imagenes/cancha1.jpg') }}">
+                {{ csrf_input() }}
+                <input type="hidden" name="negocio_id" value="{{ negocio.id }}">
+                <div class="campo">
+                    <label for="nc_nombre">Nombre de la cancha</label>
+                    <input type="text" id="nc_nombre" name="nombre" maxlength="60" placeholder="Ej: Cancha 1" required>
+                </div>
+                <div class="fila-dos">
+                    <div class="campo">
+                        <label for="nc_dep">Deporte</label>
+                        <select id="nc_dep" name="deporte" onchange="actualizarModsAdmin(this, 'nc_mod'); actualizarSuperficie(this, 'nc_tipo');" required>
+                            {% for dep in deportes_catalogo %}
+                                <option value="{{ dep.nombre }}">{{ dep.nombre }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="campo">
+                        <label for="nc_mod">Modalidad</label>
+                        <select id="nc_mod" name="tipo_futbol" required>
+                            {% for tipo in tipos_futbol %}
+                                <option value="{{ tipo }}">{{ tipo }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                <div class="fila-dos">
+                    <div class="campo">
+                        <label for="nc_tipo">Superficie</label>
+                        <select id="nc_tipo" name="tipo_cancha">
+                            {% for tc in tipos_cancha %}
+                                <option value="{{ tc }}">{{ tc }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="campo">
+                        <label for="nc_precio">Precio por hora (COP)</label>
+                        <input type="number" id="nc_precio" name="precio" min="1000" step="1000" placeholder="Ej: 100000" required>
+                    </div>
+                </div>
+                <div class="campo">
+                    <label for="nc_desc">Descripción (opcional)</label>
+                    <textarea id="nc_desc" name="descripcion"></textarea>
+                </div>
+                <div class="campo">
+                    <label for="nc_car">Características (separadas por coma)</label>
+                    <input type="text" id="nc_car" name="caracteristicas" placeholder="Iluminación LED, Parqueadero">
+                </div>
+                <fieldset class="campo nd-franja" style="border: 1px solid var(--border); border-radius: 10px; padding: 10px;">
+                    <legend style="font-size: 12px; font-weight: 700; color: var(--navy); padding: 0 4px;">Horario de la cancha</legend>
+                    <p class="texto-apoyo" style="margin-bottom: 8px;">Debe estar dentro del horario del negocio ({{ negocio.hora_apertura | formato_12h if negocio.hora_apertura else '—' }} a {{ negocio.hora_cierre | formato_12h if negocio.hora_cierre else '—' }}).</p>
+                    <div class="fila-dos">
+                        <div class="campo"><label>Franja 1 inicio</label><input type="time" name="franja1_inicio"></div>
+                        <div class="campo"><label>Franja 1 fin</label><input type="time" name="franja1_fin"></div>
+                    </div>
+                    <p class="texto-apoyo" style="margin: 4px 0;">Franja 1 usa el precio por hora de la cancha.</p>
+                    <div class="fila-dos">
+                        <div class="campo"><label>Franja 2 inicio</label><input type="time" name="franja2_inicio"></div>
+                        <div class="campo"><label>Franja 2 fin</label><input type="time" name="franja2_fin"></div>
+                    </div>
+                    <div class="campo"><label>Tarifa franja 2 / hora (COP)</label><input type="number" name="precio_hora_2" min="0" step="1000" placeholder="Ej: 80000"></div>
+                </fieldset>
+                <div class="campo">
+                    <label for="nc_foto_pred">Foto</label>
+                    <select id="nc_foto_pred" name="imagen_predeterminada" style="margin-bottom: 8px;">
+                        <option value="auto">Automática según el deporte</option>
+                        <option value="imagenes/cancha1.jpg">Fútbol · Día</option>
+                        <option value="imagenes/cancha2.jpg">Fútbol · Iluminada</option>
+                        <option value="imagenes/baloncesto.jpg">Baloncesto</option>
+                        <option value="imagenes/voleibol.jpg">Voleibol</option>
+                    </select>
+                    <div class="subir-foto-wrap">
+                        <label for="foto-nueva-cancha" class="btn-subir">Subir foto propia</label>
+                        <input type="file" id="foto-nueva-cancha" name="foto" accept=".jpg,.jpeg,.png,.webp" class="input-oculto" onchange="mostrarNombreArchivo(this, 'lbl-nueva-cancha')">
+                        <span id="lbl-nueva-cancha" class="texto-apoyo">Ninguna imagen</span>
+                    </div>
+                </div>
+                <div class="subir-foto-wrap" style="margin-top: 8px;">
+    <label for="fotos-nueva-cancha" class="btn-subir">Subir varias fotos</label>
+    <input type="file" id="fotos-nueva-cancha" name="fotos" multiple accept="image/*" class="input-oculto" onchange="mostrarNombreArchivo(this, 'lbl-fotos-nueva'); previsualizarFotos(this, 'previa-fotos-nueva')">
+    <span id="lbl-fotos-nueva" class="texto-apoyo">Puedes elegir varias imágenes</span>
+</div>
+<div class="galeria-previa" id="previa-fotos-nueva" hidden></div>
+                <div class="cp-preview" id="previewNuevaCancha" aria-live="polite">
+                    <span class="cp-preview-titulo">Vista previa del perfil</span>
+                    <div class="cp-preview-foto">
+                        <img id="pv-nueva-foto" src="{{ url_for('static', filename='imagenes/cancha1.jpg') }}" alt="Vista previa de la cancha">
+                    </div>
+                    <div class="cp-preview-chips">
+                        <span class="etiqueta etiqueta-gris" id="pv-nueva-dep">Fútbol</span>
+                        <span class="etiqueta etiqueta-gris" id="pv-nueva-mod">—</span>
+                        <span class="etiqueta etiqueta-gris" id="pv-nueva-tipo">Sintética</span>
+                    </div>
+                    <h3 class="cp-preview-nombre" id="pv-nueva-nombre">Nombre de la cancha</h3>
+                    <p class="cp-preview-meta" id="pv-nueva-dir">{{ negocio.direccion }}{% if negocio.ciudad %}, {{ negocio.ciudad }}{% endif %}</p>
+                    <p class="cp-preview-desc" id="pv-nueva-desc">Agrega una descripción para que los jugadores conozcan tu cancha.</p>
+                    <p class="cp-preview-meta" id="pv-nueva-car" hidden></p>
+                    <p class="cp-preview-precio" id="pv-nueva-precio">$0 <span>/ h</span></p>
+                    <div class="cp-preview-galeria" id="pv-nueva-galeria"></div>
+                    <a class="cp-preview-cta" id="pv-nueva-cta" aria-disabled="true">Ver perfil público al guardar</a>
+                </div>
+                <div class="modal-alerta" id="alerta-nueva-cancha" role="alert" hidden></div>
+<button type="submit" class="btn btn-primario btn-ancho">Guardar cancha</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+{% for item in canchas_detalle %}
+{% set c = item.cancha %}
+<!-- Bottom sheet: Agregar tarifa por horario -->
+<div id="sheetTarifa-{{ c.id }}" class="sheet-backdrop" role="dialog" aria-modal="true" aria-label="Nueva tarifa">
+    <div class="sheet-panel">
+        <div class="sheet-manija"></div>
+        <div class="sheet-header">
+            <h2>Tarifa · {{ c.nombre }}</h2>
+            <button type="button" class="btn-icono-barra" onclick="cerrarSheet('sheetTarifa-{{ c.id }}')" aria-label="Cerrar">&times;</button>
+        </div>
+        <div class="sheet-body" id="tarifa-form-{{ c.id }}">
+            <div class="chips-lista" style="margin-top: 0; margin-bottom: 10px;">
+                <button type="button" class="btn-mini-inline" onclick="marcarDias({{ c.id }}, [0,1,2,3,4])">Lun a Vie</button>
+                <button type="button" class="btn-mini-inline" onclick="marcarDias({{ c.id }}, [5,6])">Sáb y Dom</button>
+                <button type="button" class="btn-mini-inline" onclick="marcarDias({{ c.id }}, [0,1,2,3,4,5,6])">Todos</button>
+            </div>
+            <form method="POST" action="/administrador/tarifas/agregar">
+                {{ csrf_input() }}
+                <input type="hidden" name="cancha_id" value="{{ c.id }}">
+                <div class="campo">
+                    <label>Días de la semana</label>
+                    <div class="casillas-grid">
+                        {% for idx, _, ab in dias_semana %}
+                        <label class="casilla-pill">
+                            <input type="checkbox" name="dias_semana" value="{{ idx }}">
+                            <span>{{ ab }}</span>
+                        </label>
+                        {% endfor %}
+                    </div>
+                </div>
+                <div class="fila-dos">
+                    <div class="campo">
+                        <label>Hora inicio</label>
+                        <select name="hora_inicio" required>
+                            {% for h in horas_disponibles %}<option value="{{ h }}">{{ h | formato_12h }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="campo">
+                        <label>Hora fin (inclusive)</label>
+                        <select name="hora_fin" required>
+                            {% for h in horas_disponibles %}<option value="{{ h }}" {% if h == '22:00' %}selected{% endif %}>{{ h | formato_12h }}</option>{% endfor %}
+                        </select>
+                    </div>
+                </div>
+                <div class="campo">
+                    <label>Precio por hora (COP)</label>
+                    <input type="number" name="precio" min="1000" step="1000" placeholder="Ej: 110000" required>
+                </div>
+                <button type="submit" class="btn btn-primario btn-ancho">Guardar tarifa</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Bottom sheet: Editar cancha -->
+<div id="sheetEditarCancha-{{ c.id }}" class="sheet-backdrop" role="dialog" aria-modal="true" aria-label="Editar cancha">
+    <div class="sheet-panel">
+        <div class="sheet-manija"></div>
+        <div class="sheet-header">
+            <h2>Editar cancha</h2>
+            <button type="button" class="btn-icono-barra" onclick="cerrarSheet('sheetEditarCancha-{{ c.id }}')" aria-label="Cerrar">&times;</button>
+        </div>
+        <div class="sheet-body">
+            {% set dep_actual = c.deporte or 'Fútbol' %}
+            <form method="POST" action="/administrador/editar_cancha/{{ c.id }}" enctype="multipart/form-data" id="formEditarCancha-{{ c.id }}" data-cancha-form="1" data-preview-prefix="pv-edit-{{ c.id }}" data-preview-url="{{ url_for('canchas.detalle_cancha', cancha_id=c.id) }}" data-static-base="{{ url_for('static', filename='') }}" data-foto-inicial="{{ url_for('static', filename=c.imagen) }}">
+                {{ csrf_input() }}
+                <div class="campo">
+                    <label>Nombre de la cancha</label>
+                    <input type="text" name="nombre" maxlength="60" value="{{ c.nombre }}" placeholder="Ej: Cancha 1" required>
+                    <p class="texto-apoyo" style="margin-top: 4px;">La dirección y el celular los toma de tu negocio.</p>
+                </div>
+                <div class="fila-dos">
+                    <div class="campo">
+                        <label>Deporte principal</label>
+                        <select name="deporte" onchange="actualizarModsAdmin(this, 'mod-edit-{{ c.id }}')" required>
+                            {% for dep in deportes_catalogo %}
+                                <option value="{{ dep.nombre }}" {% if dep_actual == dep.nombre %}selected{% endif %}>{{ dep.nombre }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="campo">
+                        <label>Modalidad</label>
+                        <select id="mod-edit-{{ c.id }}" name="tipo_futbol" required>
+                            {% for tipo in modalidades_por_deporte[dep_actual] %}
+                                <option value="{{ tipo }}" {% if c.tipo_futbol == tipo %}selected{% endif %}>{{ tipo }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                <div class="fila-dos">
+                    <div class="campo">
+                        <label>Superficie</label>
+                        <select name="tipo_cancha">
+                            {% for tc in tipos_cancha %}
+                                <option value="{{ tc }}" {% if (c.tipo_cancha or 'Sintética') == tc %}selected{% endif %}>{{ tc }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="campo">
+                        <label>Precio base / hora</label>
+                        <input type="number" name="precio" value="{{ c.precio }}" min="1000" step="1000" required>
+                    </div>
+                </div>
+                <div class="campo">
+                    <label>Descripción</label>
+                    <textarea name="descripcion">{{ c.descripcion or '' }}</textarea>
+                </div>
+                <div class="campo">
+                    <label>Características (separadas por coma)</label>
+                    <input type="text" name="caracteristicas" value="{{ c.caracteristicas or '' }}">
+                </div>
+                <fieldset class="campo nd-franja" style="border: 1px solid var(--border); border-radius: 10px; padding: 10px;">
+                    <legend style="font-size: 12px; font-weight: 700; color: var(--navy); padding: 0 4px;">Horario de la cancha</legend>
+                    <p class="texto-apoyo" style="margin-bottom: 8px;">Debe estar dentro del horario del negocio ({{ negocio.hora_apertura | formato_12h if negocio.hora_apertura else '—' }} a {{ negocio.hora_cierre | formato_12h if negocio.hora_cierre else '—' }}).</p>
+                    <div class="fila-dos">
+                        <div class="campo"><label>Franja 1 inicio</label><input type="time" name="franja1_inicio" value="{{ c.franja1_inicio or '' }}"></div>
+                        <div class="campo"><label>Franja 1 fin</label><input type="time" name="franja1_fin" value="{{ c.franja1_fin or '' }}"></div>
+                    </div>
+                    <div class="fila-dos">
+                        <div class="campo"><label>Franja 2 inicio</label><input type="time" name="franja2_inicio" value="{{ c.franja2_inicio or '' }}"></div>
+                        <div class="campo"><label>Franja 2 fin</label><input type="time" name="franja2_fin" value="{{ c.franja2_fin or '' }}"></div>
+                    </div>
+                    <div class="campo"><label>Tarifa franja 2 / hora (COP)</label><input type="number" name="precio_hora_2" value="{{ c.precio_hora_2 or 0 }}" min="0" step="1000"></div>
+                </fieldset>
+                <div class="campo">
+                    <label>Fotos de la cancha ({{ item.fotos | length }})</label>
+                    {% if item.fotos %}
+                    <div class="galeria-minis">
+                        {% for ft in item.fotos %}
+                        <div class="galeria-mini">
+                            <img src="{{ url_for('static', filename=ft.ruta_foto) }}" alt="Foto de {{ c.nombre }}" data-gallery data-src="{{ url_for('static', filename=ft.ruta_foto) }}">
+                            <button type="submit" form="form-foto-del-{{ ft.id }}" class="galeria-mini-x" aria-label="Eliminar foto" onclick="return confirm('¿Eliminar esta foto?');">&times;</button>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <p class="texto-apoyo">Aún no hay fotos en la galería. La foto principal se conserva abajo.</p>
+                    {% endif %}
+                    <label style="margin-top: 8px;">Foto principal</label>
+                    <select name="imagen_predeterminada" style="margin-bottom: 8px;">
+                        <option value="mantener">Conservar actual</option>
+                        <option value="imagenes/cancha1.jpg">Fútbol · Día</option>
+                        <option value="imagenes/cancha2.jpg">Fútbol · Iluminada</option>
+                        <option value="imagenes/baloncesto.jpg">Baloncesto</option>
+                        <option value="imagenes/voleibol.jpg">Voleibol</option>
+                    </select>
+                    <div class="subir-foto-wrap">
+                        <label for="foto-edit-{{ c.id }}" class="btn-subir">Subir foto</label>
+                        <input type="file" id="foto-edit-{{ c.id }}" name="foto" accept=".jpg,.jpeg,.png,.webp" class="input-oculto" onchange="mostrarNombreArchivo(this, 'lbl-edit-{{ c.id }}')">
+                        <span id="lbl-edit-{{ c.id }}" class="texto-apoyo">Sin cambios</span>
+                    </div>
+                </div>
+                <div class="subir-foto-wrap" style="margin-top: 8px;">
+    <label for="fotos-edit-{{ c.id }}" class="btn-subir">Subir más fotos</label>
+    <input type="file" id="fotos-edit-{{ c.id }}" name="fotos" multiple accept="image/*" class="input-oculto" onchange="mostrarNombreArchivo(this, 'lbl-fotos-edit-{{ c.id }}'); previsualizarFotos(this, 'previa-fotos-edit-{{ c.id }}')">
+    <span id="lbl-fotos-edit-{{ c.id }}" class="texto-apoyo">Se agregan a la galería</span>
+</div>
+<div class="galeria-previa" id="previa-fotos-edit-{{ c.id }}" hidden></div>
+                <div class="cp-preview" id="previewEditarCancha-{{ c.id }}" aria-live="polite">
+                    <span class="cp-preview-titulo">Vista previa del perfil</span>
+                    <div class="cp-preview-foto">
+                        <img id="pv-edit-{{ c.id }}-foto" src="{{ url_for('static', filename=c.imagen) }}" alt="Vista previa de {{ c.nombre }}">
+                    </div>
+                    <div class="cp-preview-chips">
+                        <span class="etiqueta etiqueta-gris" id="pv-edit-{{ c.id }}-dep">{{ c.deporte or 'Fútbol' }}</span>
+                        <span class="etiqueta etiqueta-gris" id="pv-edit-{{ c.id }}-mod">{{ c.tipo_futbol }}</span>
+                        <span class="etiqueta etiqueta-gris" id="pv-edit-{{ c.id }}-tipo">{{ c.tipo_cancha or 'Sintética' }}</span>
+                    </div>
+                    <h3 class="cp-preview-nombre" id="pv-edit-{{ c.id }}-nombre">{{ c.nombre }}</h3>
+                    <p class="cp-preview-meta" id="pv-edit-{{ c.id }}-dir">{{ negocio.direccion }}{% if negocio.ciudad %}, {{ negocio.ciudad }}{% endif %}</p>
+                    <p class="cp-preview-desc" id="pv-edit-{{ c.id }}-desc">{{ c.descripcion or 'Agrega una descripción para que los jugadores conozcan tu cancha.' }}</p>
+                    <p class="cp-preview-meta" id="pv-edit-{{ c.id }}-car" {% if not c.caracteristicas %}hidden{% endif %}>{{ c.caracteristicas or '' }}</p>
+                    <p class="cp-preview-precio" id="pv-edit-{{ c.id }}-precio">{{ c.precio | precio_cop }} <span>/ h</span></p>
+                    <div class="cp-preview-galeria" id="pv-edit-{{ c.id }}-galeria">
+                        {% for ft in item.fotos[:6] %}
+                        <img src="{{ url_for('static', filename=ft.ruta_foto) }}" alt="Foto de {{ c.nombre }}" loading="lazy">
+                        {% endfor %}
+                    </div>
+                    <a href="{{ url_for('canchas.detalle_cancha', cancha_id=c.id) }}" class="cp-preview-cta" id="pv-edit-{{ c.id }}-cta" target="_blank" rel="noopener">Ver perfil público</a>
+                </div>
+                <div class="modal-alerta" id="alerta-edit-{{ c.id }}" role="alert" hidden></div>
+<button type="submit" class="btn btn-primario btn-ancho">Guardar cambios</button>
+            </form>
+        </div>
+    </div>
+</div>
+{% for ft in item.fotos %}
+<form id="form-foto-del-{{ ft.id }}" method="POST" action="/administrador/cancha-foto/{{ ft.id }}/eliminar" hidden>
+    {{ csrf_input() }}
+</form>
+{% endfor %}
+{% endfor %}
+
+<!-- Bottom sheet: Editar negocio (portada, logo, ubicación, maps) -->
+<div id="sheetEditarNegocio" class="sheet-backdrop" role="dialog" aria-modal="true" aria-label="Editar negocio">
+    <div class="sheet-panel">
+        <div class="sheet-manija"></div>
+        <div class="sheet-header">
+            <h2>Editar negocio</h2>
+            <button type="button" class="btn-icono-barra" onclick="cerrarSheet('sheetEditarNegocio')" aria-label="Cerrar">&times;</button>
+        </div>
+        <div class="sheet-body">
+            <form method="POST" action="{{ url_for('admin.panel_negocio_editar', negocio_id=negocio.id) }}" enctype="multipart/form-data" id="formEditarNegocio">
+                {{ csrf_input() }}
+                {% set fn = form_negocio if form_negocio is defined and form_negocio else {} %}
+                {% set error_negocio_actual = error_negocio if error_negocio is defined and error_negocio else '' %}
+                {% set campo_negocio_actual = campo_negocio if campo_negocio is defined and campo_negocio else '' %}
+
+                {# --- Foto de portada (banner) con previsualización --- #}
+                <div class="campo{% if campo_negocio_actual == 'portada' %} campo-con-error{% endif %}">
+                    <label>Foto de portada / banner</label>
+                    <div class="nd-preview nd-preview-portada" id="prevPortada"
+                         {% if negocio.portada %}style="background-image:url('{{ url_for('static', filename=negocio.portada) }}');"{% endif %}>
+                        <span class="nd-preview-ph" id="prevPortadaPh">{{ '' if negocio.portada else 'Sin portada' }}</span>
+                    </div>
+                    <div class="subir-foto-wrap">
+                        <label for="in-portada" class="btn-subir">Cambiar portada</label>
+                        <input type="file" id="in-portada" name="portada" accept=".jpg,.jpeg,.png,.webp" class="input-oculto"
+                               onchange="previsualizar(this, 'prevPortada', 'prevPortadaPh', true)">
+                        <span class="texto-apoyo">JPG, PNG o WEBP</span>
+                    </div>
+                    <p class="campo-error" id="error-negocio-portada" role="alert"{% if campo_negocio_actual != 'portada' %} hidden{% endif %}>{{ error_negocio_actual if campo_negocio_actual == 'portada' else '' }}</p>
+                    {% if negocio.portada %}
+                    <label class="casilla-pill" style="margin-top: 6px;">
+                        <input type="checkbox" name="quitar_portada" value="1" {% if fn.get('quitar_portada') == '1' %}checked{% endif %}><span>Quitar portada</span>
+                    </label>
+                    {% endif %}
+                </div>
+
+                {# --- Logo de perfil con previsualización (separado de la portada) --- #}
+                <div class="campo{% if campo_negocio_actual == 'logo' %} campo-con-error{% endif %}">
+                    <label>Logo de perfil</label>
+                    <div class="nd-preview nd-preview-logo" id="prevLogo"
+                         {% if negocio.logo %}style="background-image:url('{{ url_for('static', filename=negocio.logo) }}');"{% endif %}>
+                        <span class="nd-preview-ph" id="prevLogoPh">{{ '' if negocio.logo else ((negocio.nombre or '?')[:2] | upper) }}</span>
+                    </div>
+                    <div class="subir-foto-wrap">
+                        <label for="in-logo" class="btn-subir">Cambiar logo</label>
+                        <input type="file" id="in-logo" name="logo" accept=".jpg,.jpeg,.png,.webp" class="input-oculto"
+                               onchange="previsualizar(this, 'prevLogo', 'prevLogoPh', false)">
+                        <span class="texto-apoyo">Se mostrarán tus iniciales si no subes logo</span>
+                    </div>
+                    <p class="campo-error" id="error-negocio-logo" role="alert"{% if campo_negocio_actual != 'logo' %} hidden{% endif %}>{{ error_negocio_actual if campo_negocio_actual == 'logo' else '' }}</p>
+                    {% if negocio.logo %}
+                    <label class="casilla-pill" style="margin-top: 6px;">
+                        <input type="checkbox" name="quitar_logo" value="1" {% if fn.get('quitar_logo') == '1' %}checked{% endif %}><span>Quitar logo</span>
+                    </label>
+                    {% endif %}
+                </div>
+
+                <div class="campo{% if campo_negocio_actual == 'nombre' %} campo-con-error{% endif %}">
+                    <label for="ed-nombre">Nombre del negocio</label>
+                    <input type="text" id="ed-nombre" name="nombre" maxlength="60" value="{{ fn.get('nombre', negocio.nombre) }}" required
+                           aria-invalid="{{ 'true' if campo_negocio_actual == 'nombre' else 'false' }}" aria-describedby="error-negocio-nombre">
+                    <p class="campo-error" id="error-negocio-nombre" role="alert"{% if campo_negocio_actual != 'nombre' %} hidden{% endif %}>{{ error_negocio_actual if campo_negocio_actual == 'nombre' else '' }}</p>
+                </div>
+                <div class="campo">
+                    <label for="ed-slogan">Eslogan (opcional)</label>
+                    <input type="text" id="ed-slogan" name="slogan" maxlength="80" value="{{ fn.get('slogan', negocio.slogan or '') }}" placeholder="Ej: Donde se juega de verdad">
+                </div>
+                <div class="campo">
+                    <label for="ed-desc">Descripción (opcional)</label>
+                    <textarea id="ed-desc" name="descripcion" maxlength="500">{{ fn.get('descripcion', negocio.descripcion or '') }}</textarea>
+                </div>
+                <div class="campo{% if campo_negocio_actual == 'telefono' %} campo-con-error{% endif %}">
+                    <label for="ed-tel">Celular / WhatsApp</label>
+                    <input type="tel" id="ed-tel" name="telefono" maxlength="15" value="{{ fn.get('telefono', negocio.telefono or '') }}" placeholder="Ej: 3001234567"
+                           aria-invalid="{{ 'true' if campo_negocio_actual == 'telefono' else 'false' }}" aria-describedby="error-negocio-telefono">
+                    <p class="campo-error" id="error-negocio-telefono" role="alert"{% if campo_negocio_actual != 'telefono' %} hidden{% endif %}>{{ error_negocio_actual if campo_negocio_actual == 'telefono' else '' }}</p>
+                </div>
+                <div class="campo">
+                    <label for="ed-dir">Dirección</label>
+                    <input type="text" id="ed-dir" name="direccion" maxlength="120" value="{{ fn.get('direccion', negocio.direccion) }}" required>
+                </div>
+                <div class="campo">
+                    <label for="ed-ciudad">Ciudad</label>
+                    <input type="text" id="ed-ciudad" name="ciudad" maxlength="80" value="{{ fn.get('ciudad', negocio.ciudad or '') }}" placeholder="Ej: Bogotá">
+                </div>
+                <div class="campo">
+                    <label for="ed-maps">Enlace de Google Maps (opcional)</label>
+                    <input type="url" id="ed-maps" name="maps_url" maxlength="400" value="{{ fn.get('maps_url', negocio.maps_url or '') }}" placeholder="https://maps.google.com/...">
+                    <div style="margin-top: 6px;">
+                        <a class="btn btn-borde btn-sm" id="btnBuscarMaps" href="#" target="_blank" rel="noopener"
+                           onclick="abrirBuscarMaps(); return false;">Buscar dirección en Google Maps</a>
+                    </div>
+                </div>
+                <div class="fila-dos">
+                    <div class="campo{% if campo_negocio_actual == 'hora_apertura' %} campo-con-error{% endif %}">
+                        <label for="ed-apertura">Hora apertura</label>
+                        <input type="time" id="ed-apertura" name="hora_apertura" value="{{ fn.get('hora_apertura', negocio.hora_apertura or '') }}"
+                               aria-invalid="{{ 'true' if campo_negocio_actual == 'hora_apertura' else 'false' }}" aria-describedby="error-negocio-horario">
+                        <p class="campo-error" id="error-negocio-horario" role="alert"{% if campo_negocio_actual != 'hora_apertura' %} hidden{% endif %}>{{ error_negocio_actual if campo_negocio_actual == 'hora_apertura' else '' }}</p>
+                    </div>
+                    <div class="campo">
+                        <label for="ed-cierre">Hora cierre</label>
+                        <input type="time" id="ed-cierre" name="hora_cierre" value="{{ fn.get('hora_cierre', negocio.hora_cierre or '') }}">
+                    </div>
+                </div>
+                <div class="fila-dos">
+                    <div class="campo">
+                        <label for="ed-color">Color de tu marca</label>
+                        <input type="color" id="ed-color" name="color" class="campo-color" value="{{ fn.get('color', negocio.color or '#0066EE') }}">
+                    </div>
+                    <div class="campo" style="display: flex; align-items: flex-end;">
+                        <label class="casilla-pill">
+                            {% set activo_actual = (fn.get('activo') in ('1', 'on', 'true')) if fn else (negocio.activo is not defined or negocio.activo) %}
+                            <input type="checkbox" name="activo" value="1" {{ 'checked' if activo_actual else '' }}>
+                            <span>Negocio activo</span>
+                        </label>
+                    </div>
+                </div>
+                <input type="hidden" name="activo" value="0">
+                <div class="modal-alerta" id="alerta-negocio-horario" role="alert" hidden></div>
+                <button type="submit" class="btn btn-primario btn-ancho">Guardar cambios</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+    var MODS_ADMIN = {{ modalidades_por_deporte | tojson }};
+
+    function abrirNuevaCancha(negocioId) { abrirSheet("sheetNuevaCancha"); }
+
+    {% if abrir_nueva_cancha %}
+    window.addEventListener("load", function () { abrirNuevaCancha({{ negocio.id | int }}); });
+    {% endif %}
+    {% if abrir_editar_negocio %}
+    window.addEventListener("load", function () {
+        abrirSheet('sheetEditarNegocio');
+        var campoNegocioError = {{ (campo_negocio if campo_negocio is defined and campo_negocio else '') | tojson }};
+        var mapaCampos = {
+            nombre: 'ed-nombre', telefono: 'ed-tel', hora_apertura: 'ed-apertura',
+            portada: 'in-portada', logo: 'in-logo'
+        };
+        var destino = mapaCampos[campoNegocioError];
+        if (destino) {
+            setTimeout(function () {
+                var campo = document.getElementById(destino);
+                if (campo) {
+                    try { campo.focus(); } catch (e) {}
+                    if (campo.scrollIntoView) campo.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+            }, 120);
+        }
+    });
+    {% endif %}
+
+    function actualizarModsAdmin(selectDep, idSelectMod) {
+        var selMod = document.getElementById(idSelectMod);
+        if (!selectDep || !selMod) return;
+        var lista = MODS_ADMIN[selectDep.value] || [];
+        selMod.innerHTML = "";
+        for (var i = 0; i < lista.length; i++) {
+            var opt = document.createElement("option");
+            opt.value = lista[i];
+            opt.textContent = lista[i];
+            selMod.appendChild(opt);
+        }
+    }
+
+    var SUPERFICIE_MAP = {{ superficie_por_deporte | tojson }};
+
+    function actualizarSuperficie(selectDep, idSuperficie) {
+        var sel = document.getElementById(idSuperficie);
+        if (!selectDep || !sel) return;
+        var lista = SUPERFICIE_MAP[selectDep.value] || [];
+        sel.innerHTML = "";
+        for (var i = 0; i < lista.length; i++) {
+            var opt = document.createElement("option");
+            opt.value = lista[i];
+            opt.textContent = lista[i];
+            sel.appendChild(opt);
+        }
+    }
+
+    function marcarDias(canchaId, listaDias) {
+        var cont = document.getElementById("tarifa-form-" + canchaId);
+        if (!cont) return;
+        var checks = cont.querySelectorAll('input[name="dias_semana"]');
+        for (var i = 0; i < checks.length; i++) {
+            checks[i].checked = listaDias.indexOf(parseInt(checks[i].value, 10)) !== -1;
+        }
+    }
+
+    // Previsualización con FileReader (portada / logo por separado)
+    function previsualizar(input, idCont, idPh, esPortada) {
+        var cont = document.getElementById(idCont);
+        var ph = document.getElementById(idPh);
+        if (!input.files || !input.files[0] || !cont) return;
+        var archivo = input.files[0];
+        var lector = new FileReader();
+        lector.onload = function (e) {
+            cont.style.backgroundImage = "url('" + e.target.result + "')";
+            cont.classList.add("tiene-imagen");
+            if (ph) ph.style.display = "none";
+        };
+        lector.readAsDataURL(archivo);
+    }
+
+    function abrirBuscarMaps() {
+        var nombre = (document.getElementById('ed-nombre') || {}).value || '';
+        var dir = (document.getElementById('ed-dir') || {}).value || '';
+        var ciudad = (document.getElementById('ed-ciudad') || {}).value || '';
+        var q = encodeURIComponent((nombre + ' ' + dir + ' ' + ciudad).trim());
+        window.open("https://www.google.com/maps/search/?api=1&query=" + q, "_blank", "noopener");
+    }
+
+    // Compartir negocio: copia enlace público + notificación visual
+    function compartirNegocio(ruta, nombre) {
+        var base = window.location.origin || '';
+        var url = base + ruta;
+        var aviso = function (msg) {
+            var t = document.getElementById('ndToast');
+            if (!t) return;
+            t.textContent = msg;
+            t.classList.add('visible');
+            clearTimeout(window._ndToastT);
+            window._ndToastT = setTimeout(function () { t.classList.remove('visible'); }, 2400);
+        };
+        var copiado = function () { aviso('Enlace copiado para compartir'); };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(url).then(copiado).catch(function () { fallbackCopiar(url); aviso('Enlace copiado para compartir'); });
+        } else {
+            fallbackCopiar(url); aviso('Enlace copiado para compartir');
+        }
+    }
+
+    function fallbackCopiar(texto) {
+        var ta = document.createElement('textarea');
+        ta.value = texto;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'absolute';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); } catch (e) {}
+        document.body.removeChild(ta);
+    }
+
+    // ===================== FASE 6: HORARIOS Y GALERÍA =====================
+    // Horario maestro del negocio, capturado desde el propio panel.
+    var NEGOCIO_APERTURA = {{ (negocio.hora_apertura or '') | tojson }};
+    var NEGOCIO_CIERRE = {{ (negocio.hora_cierre or '') | tojson }};
+
+    function horaAMinutos(valor) {
+        if (!valor || valor.indexOf(":") === -1) return null;
+        var partes = valor.split(":");
+        var h = parseInt(partes[0], 10);
+        var m = parseInt(partes[1], 10);
+        if (isNaN(h) || isNaN(m)) return null;
+        return h * 60 + m;
+    }
+
+    function rangoNegocioTexto() {
+        if (NEGOCIO_APERTURA && NEGOCIO_CIERRE) {
+            return " (" + NEGOCIO_APERTURA + " a " + NEGOCIO_CIERRE + ")";
+        }
+        return "";
+    }
+
+    function mostrarAlertaModal(id, mensaje, campo, enfocar) {
+        var alerta = document.getElementById(id);
+        if (alerta) {
+            alerta.textContent = mensaje;
+            alerta.hidden = false;
+        }
+        if (enfocar !== false && campo && typeof campo.focus === "function") {
+            try { campo.focus(); } catch (e) {}
+        }
+    }
+
+    function ocultarAlertaModal(id) {
+        var alerta = document.getElementById(id);
+        if (alerta) {
+            alerta.hidden = true;
+            alerta.textContent = "";
+        }
+    }
+
+    // Valida las franjas de la cancha contra el horario del negocio. No borra ni recarga nada.
+    function validarHorarioCancha(form, alertId, enfocar) {
+        var f1i = form.querySelector('input[name="franja1_inicio"]');
+        var f1f = form.querySelector('input[name="franja1_fin"]');
+        var f2i = form.querySelector('input[name="franja2_inicio"]');
+        var f2f = form.querySelector('input[name="franja2_fin"]');
+        var pares = [
+            { ini: f1i, fin: f1f, nombre: "la franja 1" },
+            { ini: f2i, fin: f2f, nombre: "la franja 2" }
+        ];
+        var ap = horaAMinutos(NEGOCIO_APERTURA);
+        var ci = horaAMinutos(NEGOCIO_CIERRE);
+
+        for (var i = 0; i < pares.length; i++) {
+            var par = pares[i];
+            var vi = par.ini ? par.ini.value : "";
+            var vf = par.fin ? par.fin.value : "";
+            if (!vi && !vf) continue;
+
+            if (!vi || !vf) {
+                mostrarAlertaModal(
+                    alertId,
+                    "Completa inicio y fin de " + par.nombre + ".",
+                    vi ? par.fin : par.ini,
+                    enfocar
+                );
+                return false;
+            }
+
+            var mi = horaAMinutos(vi);
+            var mf = horaAMinutos(vf);
+            if (mi === null || mf === null) {
+                mostrarAlertaModal(alertId, "El horario de " + par.nombre + " no es válido.", par.ini, enfocar);
+                return false;
+            }
+
+            if (mf <= mi) {
+                mostrarAlertaModal(
+                    alertId,
+                    "La hora de cierre de la cancha debe ser mayor que la hora de apertura.",
+                    par.fin,
+                    enfocar
+                );
+                return false;
+            }
+
+            if (ap !== null && ci !== null && (mi < ap || mf > ci)) {
+                mostrarAlertaModal(
+                    alertId,
+                    "El horario de la cancha debe estar dentro del horario del negocio" + rangoNegocioTexto() + ".",
+                    mi < ap ? par.ini : par.fin,
+                    enfocar
+                );
+                return false;
+            }
+        }
+
+        ocultarAlertaModal(alertId);
+        return true;
+    }
+
+    function conectarValidacionHorario(formId, alertId) {
+        var form = document.getElementById(formId);
+        if (!form) return;
+
+        // Antes del submit: detiene el envío y conserva todos los datos escritos.
+        form.addEventListener("submit", function (e) {
+            if (!validarHorarioCancha(form, alertId, true)) {
+                e.preventDefault();
+                return false;
+            }
+        });
+
+        // En tiempo real al modificar cualquier campo de hora.
+        var camposHora = form.querySelectorAll('input[type="time"]');
+        for (var i = 0; i < camposHora.length; i++) {
+            camposHora[i].addEventListener("change", function () {
+                validarHorarioCancha(form, alertId, false);
+            });
+            camposHora[i].addEventListener("input", function () {
+                validarHorarioCancha(form, alertId, false);
+            });
+        }
+    }
+
+    function conectarValidacionNegocio() {
+        var form = document.getElementById("formEditarNegocio");
+        if (!form) return;
+        var ap = document.getElementById("ed-apertura");
+        var ci = document.getElementById("ed-cierre");
+
+        function validar(enfocar) {
+            var nombre = document.getElementById("ed-nombre");
+            var direccion = document.getElementById("ed-dir");
+            var telefono = document.getElementById("ed-tel");
+
+            if (nombre && nombre.value.trim().length < 2) {
+                mostrarAlertaModal("alerta-negocio-horario", "Escribe el nombre del negocio (mínimo 2 caracteres).", nombre, enfocar);
+                return false;
+            }
+            if (direccion && !direccion.value.trim()) {
+                mostrarAlertaModal("alerta-negocio-horario", "Escribe la dirección del negocio.", direccion, enfocar);
+                return false;
+            }
+            if (telefono && telefono.value.trim()) {
+                var digitosTel = telefono.value.replace(/\D/g, "");
+                if (!/^3\d{9}$/.test(digitosTel)) {
+                    mostrarAlertaModal("alerta-negocio-horario", "El celular del negocio debe ser colombiano válido (10 dígitos, empieza por 3).", telefono, enfocar);
+                    return false;
+                }
+            }
+
+            var va = ap ? ap.value : "";
+            var vc = ci ? ci.value : "";
+            if (!va && !vc) {
+                ocultarAlertaModal("alerta-negocio-horario");
+                return true;
+            }
+            if (!va || !vc) {
+                mostrarAlertaModal(
+                    "alerta-negocio-horario",
+                    "Completa la hora de apertura y la hora de cierre del negocio.",
+                    va ? ci : ap,
+                    enfocar
+                );
+                return false;
+            }
+            var ma = horaAMinutos(va);
+            var mc = horaAMinutos(vc);
+            if (ma === null || mc === null) {
+                mostrarAlertaModal("alerta-negocio-horario", "El horario del negocio no es válido.", ci, enfocar);
+                return false;
+            }
+            if (mc <= ma) {
+                mostrarAlertaModal(
+                    "alerta-negocio-horario",
+                    "La hora de cierre del negocio debe ser mayor que la hora de apertura.",
+                    ci,
+                    enfocar
+                );
+                return false;
+            }
+            ocultarAlertaModal("alerta-negocio-horario");
+            return true;
+        }
+
+        form.addEventListener("submit", function (e) {
+            if (!validar(true)) {
+                e.preventDefault();
+                return false;
+            }
+        });
+        if (ap) ap.addEventListener("change", function () { validar(false); });
+        if (ci) ci.addEventListener("change", function () { validar(false); });
+    }
+
+    // Previsualiza las imágenes elegidas antes de subirlas (sin perder la selección).
+    function previsualizarFotos(input, contId) {
+        var cont = document.getElementById(contId);
+        if (!cont) return;
+        cont.innerHTML = "";
+        if (!input.files || !input.files.length) {
+            cont.hidden = true;
+            return;
+        }
+        for (var i = 0; i < input.files.length; i++) {
+            var archivo = input.files[i];
+            if (!archivo || !archivo.type || archivo.type.indexOf("image/") !== 0) continue;
+            var img = document.createElement("img");
+            img.className = "galeria-previa-img";
+            img.alt = archivo.name;
+            img.src = (window.URL && URL.createObjectURL)
+                ? URL.createObjectURL(archivo)
+                : "";
+            cont.appendChild(img);
+        }
+        cont.hidden = cont.children.length === 0;
+    }
+
+    conectarValidacionHorario("formNuevaCancha", "alerta-nueva-cancha");
+    {% for item in canchas_detalle %}
+    conectarValidacionHorario("formEditarCancha-{{ item.cancha.id }}", "alerta-edit-{{ item.cancha.id }}");
+    {% endfor %}
+    conectarValidacionNegocio();
+
+    // ===================== VISTA PREVIA EN VIVO DEL PERFIL DE CANCHA =====================
+    function formatearPrecioPreview(valor) {
+        var n = parseInt(valor, 10);
+        if (!n || n < 0) n = 0;
+        try {
+            return new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", maximumFractionDigits: 0 }).format(n);
+        } catch (e) {
+            return "$" + n;
+        }
+    }
+
+    function actualizarPreviewCancha(form) {
+        var pref = form.getAttribute("data-preview-prefix");
+        if (!pref) return;
+        var seg = function (sufijo) { return document.getElementById(pref + "-" + sufijo); };
+        var leer = function (nombre) {
+            var el = form.elements[nombre];
+            return el ? String(el.value || "").trim() : "";
+        };
+
+        var nombre = leer("nombre") || "Nombre de la cancha";
+        var dep = leer("deporte") || "Fútbol";
+        var mod = leer("tipo_futbol");
+        var tipo = leer("tipo_cancha") || "Sintética";
+        var desc = leer("descripcion");
+        var car = leer("caracteristicas");
+
+        var elNombre = seg("nombre");
+        if (elNombre) elNombre.textContent = nombre;
+        var elDep = seg("dep");
+        if (elDep) elDep.textContent = dep;
+        var elMod = seg("mod");
+        if (elMod) elMod.textContent = mod || "—";
+        var elTipo = seg("tipo");
+        if (elTipo) elTipo.textContent = tipo;
+        var elDesc = seg("desc");
+        if (elDesc) elDesc.textContent = desc || "Agrega una descripción para que los jugadores conozcan tu cancha.";
+        var elCar = seg("car");
+        if (elCar) {
+            elCar.textContent = car ? "Características: " + car : "";
+            elCar.hidden = !car;
+        }
+        var elPrecio = seg("precio");
+        if (elPrecio) elPrecio.innerHTML = formatearPrecioPreview(leer("precio")) + " <span>/ h</span>";
+    }
+
+    function actualizarPreviewFotoCancha(form) {
+        var pref = form.getAttribute("data-preview-prefix");
+        var img = document.getElementById(pref + "-foto");
+        if (!img) return;
+        var inputFoto = form.elements["foto"];
+        if (inputFoto && inputFoto.files && inputFoto.files[0]) {
+            var lector = new FileReader();
+            lector.onload = function (e) { img.src = e.target.result; };
+            lector.readAsDataURL(inputFoto.files[0]);
+            return;
+        }
+        var sel = form.elements["imagen_predeterminada"];
+        var base = form.getAttribute("data-static-base") || "/static/";
+        if (sel && sel.value && sel.value !== "auto" && sel.value !== "mantener") {
+            img.src = base + sel.value;
+            return;
+        }
+        var inicial = form.getAttribute("data-foto-inicial");
+        if (inicial) img.src = inicial;
+    }
+
+    function actualizarPreviewGaleriaCancha(form, inputFotos) {
+        if (!inputFotos || !inputFotos.files || !inputFotos.files.length) return;
+        var pref = form.getAttribute("data-preview-prefix");
+        var cont = document.getElementById(pref + "-galeria");
+        if (!cont) return;
+        cont.innerHTML = "";
+        for (var i = 0; i < inputFotos.files.length; i++) {
+            var archivo = inputFotos.files[i];
+            if (!archivo || !archivo.type || archivo.type.indexOf("image/") !== 0) continue;
+            var img = document.createElement("img");
+            img.alt = archivo.name;
+            img.src = URL.createObjectURL ? URL.createObjectURL(archivo) : "";
+            cont.appendChild(img);
+        }
+    }
+
+    function inicializarPreviewCancha(form) {
+        if (!form) return;
+        actualizarPreviewCancha(form);
+        form.addEventListener("input", function (e) {
+            var t = e.target;
+            if (!t || t.type === "file") return;
+            actualizarPreviewCancha(form);
+        });
+        form.addEventListener("change", function (e) {
+            var t = e.target;
+            if (!t) return;
+            if (t.name === "foto") { actualizarPreviewFotoCancha(form); return; }
+            if (t.name === "fotos") { actualizarPreviewGaleriaCancha(form, t); return; }
+            if (t.name === "imagen_predeterminada") { actualizarPreviewFotoCancha(form); return; }
+            actualizarPreviewCancha(form);
+        });
+    }
+
+    inicializarPreviewCancha(document.getElementById("formNuevaCancha"));
+    {% for item in canchas_detalle %}
+    inicializarPreviewCancha(document.getElementById("formEditarCancha-{{ item.cancha.id }}"));
+    {% endfor %}
+</script>
+{% endif %}
+{% endblock %}

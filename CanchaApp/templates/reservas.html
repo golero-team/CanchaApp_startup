@@ -1,0 +1,291 @@
+{% extends "base.html" %}
+{% from "partials/negocio_macros.html" import logo_negocio %}
+
+{% block titulo %}{{ cancha.nombre }} - Ready Match{% endblock %}
+
+{% block volver %}
+    <a href="/canchas" class="btn-icono-barra" aria-label="Volver a canchas">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true">
+            <polyline points="15 18 9 12 15 6"/>
+        </svg>
+    </a>
+{% endblock %}
+
+{% block encabezado_titulo %}{{ cancha.nombre }}{% endblock %}
+
+{% block header_accion %}
+    {% if session.get("usuario_id") %}
+    <form method="POST" action="/favoritos/{{ cancha.id }}">
+        {{ csrf_input() }}
+        <button type="submit" class="btn-icono-barra" aria-label="Favorita">
+            <svg viewBox="0 0 24 24" fill="{% if es_favorita %}var(--orange){% else %}none{% endif %}" stroke="{% if es_favorita %}var(--orange){% else %}currentColor{% endif %}" stroke-width="2" aria-hidden="true">
+                <path d="M12 21s-7-4.5-9.2-8.4C1.2 9.7 2.8 6 6.4 6c2 0 3.5 1.1 4.6 2.5C12.1 7.1 13.6 6 15.6 6c3.6 0 5.2 3.7 3.6 6.6C19 16.5 12 21 12 21z"/>
+            </svg>
+        </button>
+    </form>
+    {% endif %}
+{% endblock %}
+
+{% block contenido %}
+    <img src="{{ url_for('static', filename=cancha.imagen) }}" alt="{{ cancha.nombre }}" class="detalle-foto" width="430" height="215">
+
+    <section class="panel-blanco">
+        {% if cancha.negocio_id and cancha.negocio_nombre %}
+        <a href="/negocio/{{ cancha.negocio_id }}" class="negocio-chip negocio-chip-grande">
+            {{ logo_negocio(cancha.negocio_nombre, cancha.negocio_logo, cancha.negocio_color, 28) }}
+            <span>{{ cancha.negocio_nombre }}{% if cancha.negocio_slogan %} · {{ cancha.negocio_slogan }}{% endif %}</span>
+        </a>
+        {% endif %}
+        <div class="fila-registro-top">
+            <div>
+                <h1 class="titulo-pantalla">{{ cancha.nombre }}</h1>
+                <p class="texto-apoyo" style="margin-top: 3px;">{{ cancha.direccion }}</p>
+            </div>
+            <div style="text-align: right;">
+                <span class="precio-destacado" style="font-size: 15.5px;">
+                    {% if tiene_tarifas %}<span>Desde </span>{% endif %}{{ precio_desde | precio_cop }} <span>/ h</span>
+                </span>
+                <div class="calificacion-cancha {% if not calificacion_cancha or not calificacion_cancha.total %}sin-resenas{% endif %}" aria-label="Calificación de la cancha">
+                    <span class="estrella">★</span>
+                    <span>{{ calificacion_cancha.texto if calificacion_cancha else 'Sin reseñas aún' }}</span>
+                </div>
+            </div>
+        </div>
+        <div class="tarifa-franjas">
+            {% if cancha.franja1_inicio and cancha.franja1_fin %}
+                <span>De {{ cancha.franja1_inicio }} a {{ cancha.franja1_fin }}: <strong>{{ cancha.precio | precio_cop }}/h</strong></span>
+            {% else %}
+                <span>Tarifa única: <strong>{{ cancha.precio | precio_cop }}/h</strong></span>
+            {% endif %}
+            {% if cancha.franja2_inicio and cancha.franja2_fin and cancha.precio_hora_2 %}
+                <span>De {{ cancha.franja2_inicio | formato_12h }} a {{ cancha.franja2_fin | formato_12h }}: <strong>{{ cancha.precio_hora_2 | precio_cop }}/h</strong></span>
+            {% endif %}
+        </div>
+
+        <div class="chips-caracteristicas">
+            {% for dep_c in deportes_cancha %}
+                <span class="etiqueta etiqueta-{{ dep_c | clase_deporte }}">{{ dep_c }}</span>
+            {% endfor %}
+            <span class="etiqueta etiqueta-gris">{{ cancha.tipo_futbol }}</span>
+            <span class="etiqueta etiqueta-gris">{{ cancha.tipo_cancha or 'Sintética' }}</span>
+            {% for car in caracteristicas_lista %}
+                <span class="etiqueta etiqueta-gris">{{ car }}</span>
+            {% endfor %}
+        </div>
+
+        {% if cancha.descripcion %}
+            <p style="margin-top: 10px;">{{ cancha.descripcion }}</p>
+        {% endif %}
+
+        <p class="texto-apoyo" style="margin-top: 8px;">
+            Administra: {{ cancha.nombre_administrador }}
+            {% if cancha.telefono %} · Cel: {{ cancha.telefono }}{% endif %} ·
+            <a
+                href="https://www.google.com/maps/search/?api=1&query={{ cancha.direccion | urlencode }}"
+                target="_blank"
+                rel="noopener noreferrer"
+                style="color: var(--blue); font-weight: 700;"
+            >
+                Ver en mapa
+            </a>
+        </p>
+    </section>
+
+    <!-- Selector ágil de fecha + horarios con tarifa exacta por turno -->
+    <section class="seccion">
+        <h2 class="subtitulo">Elige fecha y horario</h2>
+
+        <div class="tira-dias" style="margin: 10px 0 12px;">
+            {% for d in fechas_strip %}
+            <a href="/cancha/{{ cancha.id }}?fecha={{ d.iso }}" data-fecha="{{ d.iso }}" class="dia-pill {% if d.iso == fecha_seleccionada %}activo{% endif %}">
+                <span class="d-abrev">{{ d.abrev }}</span>
+                <span class="d-num">{{ d.dia }}</span>
+            </a>
+            {% endfor %}
+        </div>
+
+        <div id="horariosDia">
+        {% if horarios_jugador %}
+            <details class="hora-selector" id="horaSelector" open>
+            <summary>
+                <span>Elige una hora exacta</span>
+                <span class="hora-selector-sel" id="horaSelResumen">Todas las horas del negocio</span>
+            </summary>
+            <div class="grid-horas" id="gridHorasTactil">
+                {% for h in horarios_jugador %}
+                <button
+                    type="button"
+                    class="btn-hora btn-hora-tarifa {% if not h.disponible %}ocupado{% endif %}"
+                    data-hora="{{ h.hora }}"
+                    data-precio="{{ h.precio }}"
+                    data-precio-fmt="{{ h.precio | precio_cop }}"
+                    {% if not h.disponible %}disabled{% endif %}
+                >
+                    <span>{{ h.hora | formato_12h }}</span>
+                    <small>{{ h.precio | precio_cop if h.disponible else 'No disp.' }}</small>
+                </button>
+                {% endfor %}
+            </div>
+            </details>
+        {% else %}
+            <div class="estado-vacio" style="padding: 20px 10px;">
+                <strong>Sin horarios restantes para esta fecha</strong>
+                <p>Elige otro día en la tira superior.</p>
+            </div>
+        {% endif %}
+        </div>
+
+        {% if not session.get("usuario_id") %}
+            <a href="/login" class="btn btn-primario btn-ancho" style="margin-top: 8px;">Inicia sesión para reservar</a>
+        {% elif session.get("tipo_usuario") != "jugador" %}
+            <p class="texto-apoyo" style="margin-top: 8px;">Para reservar como jugador, ingresa con una cuenta de jugador.</p>
+        {% elif hay_libres %}
+            <form method="POST" action="/reservar" id="formReservaApp" style="margin-top: 14px;">
+                {{ csrf_input() }}
+                <input type="hidden" name="cancha_id" value="{{ cancha.id }}">
+                <input type="hidden" name="fecha" value="{{ fecha_seleccionada }}">
+                <input type="hidden" name="hora" id="inputHoraReserva" value="">
+
+                <input type="hidden" name="deporte_reserva" value="{{ cancha.deporte or 'Fútbol' }}">
+                <input type="hidden" name="modalidad_reserva" value="{{ cancha.tipo_futbol or '' }}">
+                <div class="fila-dos">
+                    <div class="campo">
+                        <label for="deporte_reserva_txt">Deporte</label>
+                        <input type="text" id="deporte_reserva_txt" class="campo-solo-lectura" value="{{ cancha.deporte or 'Fútbol' }}" readonly aria-readonly="true" tabindex="-1">
+                    </div>
+                    <div class="campo">
+                        <label for="modalidad_reserva_txt">Modalidad</label>
+                        <input type="text" id="modalidad_reserva_txt" class="campo-solo-lectura" value="{{ cancha.tipo_futbol or '' }}" readonly aria-readonly="true" tabindex="-1">
+                    </div>
+                </div>
+                <p class="texto-apoyo" style="margin: -4px 0 8px;">Deporte y modalidad los define el negocio; no se pueden cambiar al reservar.</p>
+
+                <div class="fila-dos">
+                    <div class="campo">
+                        <label for="nombre_reserva">Nombre completo</label>
+                        <input type="text" id="nombre_reserva" name="nombre_reserva" value="{{ session.get('usuario_nombre', '') }}" minlength="3" required>
+                    </div>
+                    <div class="campo">
+                        <label for="telefono_reserva">Celular (WhatsApp)</label>
+                        <input type="tel" id="telefono_reserva" name="telefono_reserva" value="{{ usuario_telefono }}" placeholder="3001234567" maxlength="15" required>
+                    </div>
+                </div>
+
+                <div class="resumen-precio">
+                    <div>
+                        <span class="texto-apoyo" style="display: block;">Turno (confirmación inmediata)</span>
+                        <strong id="resumenTurno">{{ fecha_seleccionada }} · Elige una hora</strong>
+                    </div>
+                    <strong id="resumenPrecio" class="precio-destacado" style="font-size: 16px;">{{ precio_desde | precio_cop }}</strong>
+                </div>
+
+                <button type="submit" class="btn btn-primario btn-ancho">Confirmar reserva</button>
+            </form>
+        {% endif %}
+    </section>
+
+    <script>
+        (function () {
+            var PRECIO_DESDE_FMT = {{ (precio_desde | precio_cop) | tojson }};
+            var fechaActual = {{ fecha_seleccionada | tojson }};
+            var contenedorHoras = document.getElementById("horariosDia");
+            var formulario = document.getElementById("formReservaApp");
+            var inputFecha = formulario ? formulario.querySelector('input[name="fecha"]') : null;
+            var inputHora = document.getElementById("inputHoraReserva");
+            var resumenTurno = document.getElementById("resumenTurno");
+            var resumenPrecio = document.getElementById("resumenPrecio");
+
+            function fechaLegible(iso) {
+                try {
+                    var partes = String(iso).split("-");
+                    var d = new Date(parseInt(partes[0], 10), parseInt(partes[1], 10) - 1, parseInt(partes[2], 10));
+                    return d.toLocaleDateString("es-CO", { weekday: "short", day: "numeric", month: "short" });
+                } catch (e) {
+                    return iso;
+                }
+            }
+
+            function seleccionarHora(btn) {
+                var botones = document.querySelectorAll("#gridHorasTactil .btn-hora:not(:disabled)");
+                for (var i = 0; i < botones.length; i++) botones[i].classList.remove("seleccionado");
+                btn.classList.add("seleccionado");
+                var hora = btn.getAttribute("data-hora");
+                var precioFmt = btn.getAttribute("data-precio-fmt");
+                if (inputHora) inputHora.value = hora;
+                if (resumenTurno) resumenTurno.textContent = fechaLegible(fechaActual) + " · " + formatHora12h(hora);
+                if (resumenPrecio) resumenPrecio.textContent = precioFmt;
+                var hsel = document.getElementById("horaSelResumen");
+                if (hsel) hsel.textContent = formatHora12h(hora);
+            }
+
+            function iniciarHoras() {
+                var botones = document.querySelectorAll("#gridHorasTactil .btn-hora:not(:disabled)");
+                if (inputHora) inputHora.value = "";
+                if (!botones.length) {
+                    if (resumenTurno) resumenTurno.textContent = fechaLegible(fechaActual) + " · Sin horarios";
+                    if (resumenPrecio) resumenPrecio.textContent = PRECIO_DESDE_FMT;
+                    var hselVacio = document.getElementById("horaSelResumen");
+                    if (hselVacio) hselVacio.textContent = "Sin horas disponibles";
+                    return;
+                }
+                seleccionarHora(botones[0]);
+                for (var i = 0; i < botones.length; i++) {
+                    (function (b) {
+                        b.addEventListener("click", function () { seleccionarHora(b); });
+                    })(botones[i]);
+                }
+            }
+
+            function marcarPildora(fecha) {
+                var pills = document.querySelectorAll(".tira-dias a[data-fecha]");
+                for (var i = 0; i < pills.length; i++) {
+                    pills[i].classList.toggle("activo", pills[i].getAttribute("data-fecha") === fecha);
+                }
+            }
+
+            function cargarDia(fecha, url) {
+                if (!contenedorHoras) {
+                    window.location.href = url;
+                    return;
+                }
+                contenedorHoras.classList.add("cargando");
+                fetch(url, { headers: { "X-Requested-With": "XMLHttpRequest" } })
+                    .then(function (resp) {
+                        if (!resp.ok) throw new Error("respuesta");
+                        return resp.text();
+                    })
+                    .then(function (html) {
+                        var doc = new DOMParser().parseFromString(html, "text/html");
+                        var nuevo = doc.getElementById("horariosDia");
+                        if (!nuevo) throw new Error("sin horarios");
+                        fechaActual = fecha;
+                        contenedorHoras.innerHTML = nuevo.innerHTML;
+                        if (inputFecha) inputFecha.value = fecha;
+                        marcarPildora(fecha);
+                        iniciarHoras();
+                        if (window.history && history.replaceState) history.replaceState({}, "", url);
+                    })
+                    .catch(function () { window.location.href = url; })
+                    .finally(function () { contenedorHoras.classList.remove("cargando"); });
+            }
+
+            document.addEventListener("click", function (evento) {
+                var pill = evento.target.closest ? evento.target.closest(".tira-dias a[data-fecha]") : null;
+                if (!pill) return;
+                evento.preventDefault();
+                cargarDia(pill.getAttribute("data-fecha"), pill.getAttribute("href"));
+            });
+
+            iniciarHoras();
+
+            if (formulario) {
+                formulario.addEventListener("submit", function (e) {
+                    if (!inputHora || !inputHora.value) {
+                        e.preventDefault();
+                        alert("Selecciona una hora disponible antes de confirmar.");
+                    }
+                });
+            }
+        })();
+    </script>
+{% endblock %}

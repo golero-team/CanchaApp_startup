@@ -1,0 +1,1312 @@
+{% extends "base.html" %}
+{% from "partials/negocio_macros.html" import logo_negocio, campos_negocio %}
+
+{% block titulo %}{{ 'Mi negocio' if tab_activo == 'canchas' else 'Agenda' }} - Ready Match{% endblock %}
+{% block encabezado_titulo %}{{ 'Mi negocio' if tab_activo == 'canchas' else 'Agenda' }}{% endblock %}
+
+{% block header_accion %}
+    {% if tab_activo == "canchas" and puede_gestionar %}
+        <button type="button" class="btn-texto-barra naranja" onclick="abrirSheet('sheetNuevoNegocio')">
+            + Negocio
+        </button>
+    {% elif tab_activo == "agenda" and not es_empleado %}
+        <a href="/administrador/recordatorios" class="btn-texto-barra {% if recordatorios_pend > 0 %}naranja{% endif %}">
+            Recordatorios{% if recordatorios_pend > 0 %} ({{ recordatorios_pend }}){% endif %}
+        </a>
+    {% elif tab_activo == "equipo" %}
+        <button type="button" class="btn-texto-barra naranja" onclick="abrirSheet('sheetNuevoEmpleado')">
+            + Empleado
+        </button>
+    {% endif %}
+{% endblock %}
+
+{% block contenido %}
+
+    {% if tab_activo == "agenda" %}
+        <!-- FASE 1, 2, 4, 5, 6: SELECTOR DE CANCHA + AGENDA INDIVIDUAL -->
+        {% if not canchas_activas %}
+            <div class="estado-vacio">
+                <svg class="vacio-ilustracion" viewBox="0 0 64 64" fill="none" stroke="var(--blue)" stroke-width="2" aria-hidden="true">
+                    <rect x="8" y="14" width="48" height="36" rx="6" fill="var(--blue-soft)"/>
+                    <line x1="32" y1="14" x2="32" y2="50"/>
+                    <circle cx="32" cy="32" r="7" stroke="var(--orange)"/>
+                </svg>
+                {% if es_empleado %}
+                    <strong>Tu negocio aún no tiene canchas activas</strong>
+                    <p>Pídele al dueño que agregue o active al menos una cancha.</p>
+                {% else %}
+                    <strong>Crea tu negocio y agrega tus canchas</strong>
+                    <p>Cuando tengas al menos una cancha aparecerá aquí su agenda diaria.</p>
+                    <div style="margin-top: 14px;">
+                        <a href="/administrador?tab=canchas" class="btn btn-primario btn-sm">Ir a Mi negocio</a>
+                    </div>
+                {% endif %}
+            </div>
+        {% elif not cancha_activa %}
+            <!-- Selector previo: elige una cancha antes de abrir su agenda -->
+            <section class="selector-canchas-agenda">
+                <div class="selector-canchas-head">
+                    <div>
+                        <h2 class="subtitulo">Elige una cancha</h2>
+                        <p class="texto-apoyo">Cada cancha tiene su propia agenda. Toca una tarjeta para ver únicamente sus horarios del {{ fecha_sel }}.</p>
+                    </div>
+                    <span class="selector-canchas-fecha">{{ fecha_sel }}</span>
+                </div>
+                <div class="grid-selector-canchas">
+                    {% for s in canchas_selector %}
+                    <a class="selector-cancha-card" href="/administrador?cancha_id={{ s.cancha.id }}&fecha={{ fecha_sel }}&vista=lista">
+                        <div class="selector-cancha-foto">
+                            <img src="{{ url_for('static', filename=s.cancha.imagen) }}" alt="{{ s.cancha.nombre }}" loading="lazy">
+                        </div>
+                        <div class="selector-cancha-info">
+                            <strong class="selector-cancha-nombre">{{ s.cancha.nombre }}</strong>
+                            <span class="selector-cancha-modalidad">{{ s.cancha.deporte }} · {{ s.cancha.tipo_futbol }}</span>
+                            <span class="selector-cancha-turnos">
+                                <span class="selector-turno-libre">{{ s.libres }} libres</span>
+                                <span class="selector-turno-ocupado">{{ s.ocupadas }} ocupadas</span>
+                            </span>
+                        </div>
+                        <span class="selector-cancha-flecha" aria-hidden="true">&rarr;</span>
+                    </a>
+                    {% endfor %}
+                </div>
+            </section>
+        {% else %}
+            <!-- Pestañas de cancha individual: al tocar una se ven SOLO sus franjas -->
+            <div class="pestanas-canchas" role="tablist" aria-label="Canchas activas">
+                {% for c in canchas_activas %}
+                <a
+                    href="/administrador?cancha_id={{ c.id }}&fecha={{ fecha_sel }}&vista={{ vista }}"
+                    class="pestana-cancha {% if c.id == cancha_activa.id %}activa{% endif %}"
+                    role="tab"
+                    aria-selected="{{ 'true' if c.id == cancha_activa.id else 'false' }}"
+                >{{ c.nombre }}</a>
+                {% endfor %}
+            </div>
+            <div class="barra-selector-cancha" style="justify-content: space-between;">
+                <strong class="subtitulo">Agenda de {{ cancha_activa.nombre }}</strong>
+                {% if puede_gestionar and not modo_lectura %}
+                <button type="button" class="btn btn-borde btn-sm" onclick="abrirSheet('sheetReservaFija')">+ Reserva fija</button>
+                {% endif %}
+            </div>
+
+            {% if modo_lectura %}
+            <div class="aviso-solo-lectura">
+                <strong>Modo solo lectura</strong> · Estás viendo el {{ fecha_sel }}. Las fechas pasadas no se pueden editar.
+            </div>
+            {% endif %}
+
+            <div id="agendaDiaContenido" data-fecha="{{ fecha_sel }}">
+            <!-- Tira ágil de días con flechas -->
+            <div class="tira-dias-wrap">
+                <a href="/administrador?cancha_id={{ cancha_activa.id }}&fecha={{ fecha_ant }}&vista={{ vista }}" class="btn-nav-dia" aria-label="Día anterior">&lsaquo;</a>
+                <div class="tira-dias">
+                    {% for d in dias_strip %}
+                    <a
+                        href="/administrador?cancha_id={{ cancha_activa.id }}&fecha={{ d.iso }}&vista={{ vista }}"
+                        class="dia-pill {% if d.iso == fecha_sel %}activo{% endif %} {% if d.pasado %}dia-pasado{% endif %}"
+                    >
+                        <span class="d-abrev">{{ d.abrev }}</span>
+                        <span class="d-num">{{ d.dia }}</span>
+                    </a>
+                    {% endfor %}
+                </div>
+                <a href="/administrador?cancha_id={{ cancha_activa.id }}&fecha={{ fecha_sig }}&vista={{ vista }}" class="btn-nav-dia" aria-label="Día siguiente">&rsaquo;</a>
+            </div>
+
+            <!-- Fase 4: alternar entre lista táctil y parrilla hora x cancha -->
+            <div class="segmentado segmentado-vista" role="tablist" style="margin: 10px 0 14px;">
+                <div class="segmentado-pill" aria-hidden="true"></div>
+                <a href="/administrador?cancha_id={{ cancha_activa.id }}&fecha={{ fecha_sel }}&vista=lista" class="{% if vista == 'lista' %}activo{% endif %}" role="tab">Vista Lista</a>
+                <a href="/administrador?fecha={{ fecha_sel }}&vista=parrilla" class="{% if vista == 'parrilla' %}activo{% endif %}" role="tab">Vista Parrilla Horaria</a>
+            </div>
+
+            {% if not modo_lectura and cancha_activa %}
+            <div class="bloqueo-masivo-barra">
+                <button type="button" class="btn btn-borde btn-sm" onclick="abrirSheet('sheetBloqueoMasivo')">
+                    Bloqueo masivo · Lluvia / Mantenimiento
+                </button>
+            </div>
+            {% endif %}
+
+            {% if bloqueo_masivo_resultado %}
+            <section class="bloqueo-resultado">
+                <div class="bloqueo-resultado-head">
+                    <strong>Bloqueo aplicado</strong>
+                    <span class="texto-apoyo">
+                        {{ bloqueo_masivo_resultado.desde }} → {{ bloqueo_masivo_resultado.hasta }} ·
+                        {{ bloqueo_masivo_resultado.hora_desde | formato_12h }}–{{ bloqueo_masivo_resultado.hora_hasta | formato_12h }} ·
+                        {{ bloqueo_masivo_resultado.motivo }}
+                    </span>
+                </div>
+                <p class="texto-apoyo">
+                    {{ bloqueo_masivo_resultado.bloqueados }} turnos bloqueados ·
+                    {{ bloqueo_masivo_resultado.omitidos }} con reserva activa omitidos.
+                </p>
+                {% if bloqueo_masivo_resultado.afectados %}
+                <h3 class="subtitulo">Clientes afectados — avisa por WhatsApp</h3>
+                <div class="lista-afectados">
+                    {% for a in bloqueo_masivo_resultado.afectados %}
+                    <div class="afectado-item">
+                        <div class="afectado-info">
+                            <strong>{{ a.nombre }}</strong>
+                            <span class="texto-apoyo">{{ a.fecha }} · {{ a.hora | formato_12h }} · {{ a.cancha }}</span>
+                        </div>
+                        {% if a.wa_link %}
+                        <a class="btn btn-borde btn-sm" href="{{ a.wa_link }}" target="_blank" rel="noopener">Avisar por WhatsApp</a>
+                        {% else %}
+                        <span class="etiqueta etiqueta-gris">Sin celular</span>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <p class="texto-apoyo">No había turnos activos en ese rango.</p>
+                {% endif %}
+            </section>
+            {% endif %}
+
+            <!-- Confirmación si una reserva fija chocó con fechas ocupadas -->
+            {% if choques_fija %}
+            <div class="alerta-choques">
+                <strong>Fechas ocupadas en la reserva fija</strong>
+                <p style="margin-top: 4px;">
+                    {{ choques_fija.nombre_cliente }} ({{ choques_fija.dia_nombre }} · {{ choques_fija.hora | formato_12h }}) choca con:
+                    <strong>{{ choques_fija.choques | join(', ') }}</strong>.
+                </p>
+                <form method="POST" action="/administrador/fijas/crear" style="margin-top: 10px;">
+                    {{ csrf_input() }}
+                    <input type="hidden" name="cancha_id" value="{{ choques_fija.cancha_id }}">
+                    <input type="hidden" name="dia_semana" value="{{ choques_fija.dia_semana }}">
+                    <input type="hidden" name="hora" value="{{ choques_fija.hora }}">
+                    <input type="hidden" name="nombre_cliente" value="{{ choques_fija.nombre_cliente }}">
+                    <input type="hidden" name="telefono_cliente" value="{{ choques_fija.telefono_cliente }}">
+                    <input type="hidden" name="fecha_inicio" value="{{ choques_fija.fecha_inicio }}">
+                    <input type="hidden" name="omitir_choques" value="1">
+                    <button type="submit" class="btn btn-primario btn-sm">Crear fija omitiendo esas fechas</button>
+                </form>
+            </div>
+            {% endif %}
+
+            {% if vista == "lista" %}
+            <!-- Lista táctil moderna de franjas del día -->
+            <div class="lista-tarjetas-app lista-stagger agenda-lista-moderna">
+                {% for f in franjas %}
+                <article
+                    class="franja-agenda turno-card estado-{{ f.estado }}{% if f.estado == 'reservado' %} franja-tocable{% endif %}"
+                    {% if f.estado == 'reservado' %}
+                    data-id="{{ f.reserva.id }}"
+                    data-cliente="{{ f.reserva.nombre_cliente_mostrar or f.reserva.nombre_reserva or f.reserva.nombre_usuario }}"
+                    data-hora="{{ f.hora }}"
+                    data-precio="{{ f.reserva.precio_aplicado }}"
+                    data-pago="{{ f.reserva.estado_pago or 'pendiente' }}"
+                    data-abono="{{ f.reserva.total_pagado or 0 }}"
+                    data-saldo="{{ f.reserva.saldo_pendiente or 0 }}"
+                    data-wa="{{ f.reserva.wa_comprobante or '' }}"
+                    data-confirmada="{{ 1 if f.reserva.confirmada_por_dueno else 0 }}"
+                    data-origen="{{ f.reserva.origen or '' }}"
+                    data-red-flag="{{ 1 if f.reserva.red_flag else 0 }}"
+                    data-inasistencias="{{ f.reserva.inasistencias or 0 }}"
+                    onclick="abrirDetalleReserva(this, event)"
+                    {% endif %}
+                >
+                    <div class="turno-head">
+                        <div class="turno-hora-bloque">
+                            <span class="turno-hora">{{ f.hora | formato_12h }} - {{ f.hora_fin | formato_12h }}</span>
+                            <span class="turno-tarifa">{{ f.precio | precio_cop }} <small>/ hora</small></span>
+                        </div>
+                        <div class="turno-badges">
+                            {% if f.es_ahora %}<span class="badge-ahora">Ahora</span>{% endif %}
+                            {% if f.estado == "libre" %}
+                                {% if f.pasado %}
+                                    <span class="turno-estado estado-pasado">Pasado</span>
+                                {% else %}
+                                    <span class="turno-estado estado-libre">Libre</span>
+                                {% endif %}
+                            {% elif f.estado == "reservado" %}
+                                {% set r = f.reserva %}
+                                {% set ep = r.estado_pago or 'pendiente' %}
+                                {% if f.pasado %}<span class="turno-estado estado-pasado">Pasado</span>{% endif %}
+                                {% if ep == 'pagado' %}
+                                    <span class="turno-estado estado-pagada">Pagada</span>
+                                {% elif r.confirmada_por_dueno %}
+                                    <span class="turno-estado estado-confirmada">Confirmada</span>
+                                {% else %}
+                                    <span class="turno-estado estado-agendada">Agendada</span>
+                                {% endif %}
+                                {% if r.reserva_fija_id %}
+                                    <span class="etiqueta etiqueta-azul">Fija</span>
+                                {% endif %}
+                            {% elif f.estado == "bloqueado" %}
+                                <span class="turno-estado estado-bloqueada">Bloqueada / Mantenimiento</span>
+                            {% elif f.estado == "no_asistio" %}
+                                <span class="turno-estado estado-no-asistio">No asistió · Libre</span>
+                            {% else %}
+                                <span class="turno-estado estado-cancelada">Cancelado · Libre</span>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    {% if f.estado == "reservado" %}
+                        {% set r = f.reserva %}
+                        {% set tel_cli = r.telefono_cliente or r.telefono_reserva or r.telefono_usuario %}
+                        {% set ep = r.estado_pago or 'pendiente' %}
+                        <div class="turno-cliente">
+                            <strong>{{ r.nombre_cliente_mostrar or r.nombre_reserva or r.nombre_usuario }}</strong>
+                            {% if tel_cli %}<span class="turno-tel">{{ tel_cli }}</span>{% endif %}
+                        </div>
+                        <div class="turno-pago-resumen">
+                            <span>Total <strong>{{ r.precio_aplicado | precio_cop }}</strong></span>
+                            <span>Pagado <strong>{{ r.total_pagado | precio_cop }}</strong></span>
+                            <span class="turno-saldo">Saldo <strong>{{ r.saldo_pendiente | precio_cop }}</strong></span>
+                        </div>
+                        {% if r.red_flag %}
+                        <div class="aviso-red-flag">
+                            ⚠ Cliente con historial de inasistencias ({{ r.inasistencias }} falla{{ 's' if r.inasistencias != 1 else '' }}) — Se recomienda pedir abono.
+                        </div>
+                        {% endif %}
+                        <div class="turno-pie">
+                            <span class="pago-estado estado-pago-{{ ep }}">
+                                {% if ep == 'pagado' %}Pagado 100%{% elif ep == 'abonado' %}Abonado{% else %}Pendiente{% endif %}
+                            </span>
+                            {% if r.confirmada_por_dueno %}
+                            <span class="badge-confirmada-100">Confirmada 100%</span>
+                            {% endif %}
+                            <span class="texto-apoyo tocar-hint">Toca para gestionar →</span>
+                        </div>
+
+                    {% elif f.estado == "bloqueado" %}
+                        <p class="turno-nota">Horario bloqueado por mantenimiento, lluvia o decisión del negocio.</p>
+                        {% if not modo_lectura %}
+                        <div class="turno-acciones">
+                            <form method="POST" action="/administrador/bloquear_turno" class="turno-form-unico">
+                                {{ csrf_input() }}
+                                <input type="hidden" name="cancha_id" value="{{ cancha_activa.id }}">
+                                <input type="hidden" name="fecha" value="{{ fecha_sel }}">
+                                <input type="hidden" name="hora" value="{{ f.hora }}">
+                                <button type="submit" class="btn btn-borde btn-sm btn-ancho">Desbloquear horario</button>
+                            </form>
+                        </div>
+                        {% endif %}
+
+                    {% else %}
+                        {% if f.estado == "cancelado" and f.cancelada %}
+                            <p class="turno-nota">
+                                Cancelada por {{ f.cancelada.cancelada_por_rol or 'usuario' }}
+                                {% if f.cancelada.motivo_cancelacion %} · {{ f.cancelada.motivo_cancelacion }}{% endif %}
+                            </p>
+                        {% elif f.estado == "no_asistio" and f.no_asistio_reserva %}
+                            <p class="turno-nota">
+                                No asistió: {{ f.no_asistio_reserva.nombre_cliente_mostrar or 'Cliente' }} · turno liberado
+                            </p>
+                        {% endif %}
+                        {% if not modo_lectura and not f.pasado %}
+                        <div class="turno-acciones">
+                            <button
+                                type="button"
+                                class="btn btn-azul btn-sm"
+                                data-cancha-id="{{ cancha_activa.id }}"
+                                data-fecha="{{ fecha_sel }}"
+                                data-hora="{{ f.hora }}"
+                                data-precio="{{ f.precio | precio_cop }}"
+                                onclick="abrirAgendarManual(this)"
+                            >
+                                + Agendar aquí
+                            </button>
+                            <details class="turno-bloqueo-detalle">
+                                <summary class="btn btn-borde btn-sm">Bloquear / Mantenimiento</summary>
+                                <form method="POST" action="/administrador/bloquear_turno" class="turno-bloqueo-form">
+                                    {{ csrf_input() }}
+                                    <input type="hidden" name="cancha_id" value="{{ cancha_activa.id }}">
+                                    <input type="hidden" name="fecha" value="{{ fecha_sel }}">
+                                    <input type="hidden" name="hora" value="{{ f.hora }}">
+                                    <select name="motivo" aria-label="Motivo de bloqueo" class="bloqueo-motivo">
+                                        <option value="Mantenimiento">Mantenimiento</option>
+                                        <option value="Lluvia">Lluvia</option>
+                                        <option value="Torneo interno">Torneo interno</option>
+                                        <option value="Otro">Otro</option>
+                                    </select>
+                                    <button type="submit" class="btn btn-peligro btn-sm btn-ancho">Bloquear horario</button>
+                                </form>
+                            </details>
+                        </div>
+                        {% endif %}
+                    {% endif %}
+                </article>
+                {% endfor %}
+            </div>
+
+            {% else %}
+            <!-- Fase 4: Parrilla horaria (filas = horas, columnas = canchas activas) -->
+            {% if parrilla.canchas %}
+            <p class="texto-apoyo" style="margin: 0 0 8px;">
+                Toca una celda libre para agendar en esa cancha, fecha y hora. Las celdas ocupadas abren la gestión de la reserva.
+            </p>
+            <div class="parrilla-scroll">
+                <table class="parrilla-horaria" aria-label="Parrilla horaria por cancha">
+                    <thead>
+                        <tr>
+                            <th class="ph-hora">Hora</th>
+                            {% for c in parrilla.canchas %}
+                            <th>
+                                <span class="ph-cancha">{{ c.nombre }}</span>
+                                {% if c.negocio_nombre and c.negocio_nombre | lower != c.nombre | lower %}
+                                <span class="ph-negocio">{{ c.negocio_nombre }}</span>
+                                {% endif %}
+                            </th>
+                            {% endfor %}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for fila in parrilla.filas %}
+                        <tr>
+                            <th class="ph-hora">
+                                {{ fila.hora | formato_12h }}
+                                {% if fecha_sel == fecha_hoy and fila.hora[:2] == hora_actual[:2] %}<span class="badge-ahora">Ahora</span>{% endif %}
+                            </th>
+                            {% for celda in fila.celdas %}
+                            <td>
+                                {% if celda.estado == "reservado" %}
+                                    {% set r = celda.reserva %}
+                                    {% set ep = r.estado_pago or 'pendiente' %}
+                                    <button
+                                        type="button"
+                                        class="celda-grid celda-reservada celda-tocable"
+                                        data-id="{{ r.id }}"
+                                        data-cliente="{{ r.nombre_cliente_mostrar or r.nombre_reserva or 'Cliente' }}"
+                                        data-hora="{{ celda.hora }}"
+                                        data-precio="{{ r.precio_aplicado }}"
+                                        data-pago="{{ ep }}"
+                                        data-abono="{{ r.total_pagado or 0 }}"
+                                        data-saldo="{{ r.saldo_pendiente or 0 }}"
+                                        data-wa="{{ r.wa_comprobante or '' }}"
+                                        data-confirmada="{{ 1 if r.confirmada_por_dueno else 0 }}"
+                                        data-origen="{{ r.origen or '' }}"
+                                        onclick="abrirDetalleReserva(this, event)"
+                                    >
+                                        <span class="cg-cliente">{{ r.nombre_cliente_mostrar or r.nombre_reserva or 'Cliente' }}</span>
+                                        <span class="cg-pago">
+                                            {% if ep == 'pagado' %}Pagado 100%
+                                            {% elif ep == 'abonado' %}Abonado {{ r.total_pagado | precio_cop }}
+                                            {% else %}Pendiente de pago{% endif %}
+                                        </span>
+                                        <span class="cg-saldo">Saldo {{ r.saldo_pendiente | precio_cop }}</span>
+                                        {% if r.confirmada_por_dueno %}
+                                        <span class="badge-confirmada-100">Confirmada 100%</span>
+                                        {% else %}
+                                        <span class="cg-pendiente-conf">Pendiente confirmar</span>
+                                        {% endif %}
+                                        {% if r.red_flag %}
+                                        <span class="cg-red">⚠ {{ r.inasistencias }} falla{{ 's' if r.inasistencias != 1 else '' }}</span>
+                                        {% endif %}
+                                    </button>
+                                {% elif celda.estado == "bloqueado" %}
+                                    <div class="celda-grid celda-bloqueada">Bloqueado</div>
+                                {% elif celda.estado == "no_asistio" %}
+                                    <div class="celda-grid celda-no-asistio">No asistió · Libre</div>
+                                {% elif celda.estado == "cancelado" %}
+                                    <div class="celda-grid celda-cancelada">Cancelado · Libre</div>
+                                {% else %}
+                                    <button type="button" class="celda-grid celda-libre"
+                                        data-cancha-id="{{ celda.cancha_id }}"
+                                        data-fecha="{{ fecha_sel }}"
+                                        data-hora="{{ celda.hora }}"
+                                        data-precio="{{ celda.precio }}"
+                                        {% if modo_lectura %}disabled{% endif %}
+                                        onclick="abrirAgendarDesdeGrid(this)">
+                                        <span class="cg-libre-txt">+ Agendar aquí</span>
+                                        <span class="cg-libre-precio">{{ celda.precio | precio_cop }}</span>
+                                    </button>
+                                {% endif %}
+                            </td>
+                            {% endfor %}
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="estado-vacio">
+                <strong>No hay canchas activas para mostrar</strong>
+                <p>Activa al menos una cancha para ver la parrilla horaria.</p>
+            </div>
+            {% endif %}
+            {% endif %}
+            </div><!-- /#agendaDiaContenido -->
+
+            <!-- Bottom sheet: Agendar turno manual (sin crear cuenta) -->
+            <div id="sheetAgendar" class="sheet-backdrop" role="dialog" aria-modal="true" aria-label="Agendar turno">
+                <div class="sheet-panel">
+                    <div class="sheet-manija"></div>
+                    <div class="sheet-header">
+                        <h2 id="tituloSheetAgendar">Agendar turno</h2>
+                        <button type="button" class="btn-icono-barra" onclick="cerrarSheet('sheetAgendar')" aria-label="Cerrar">&times;</button>
+                    </div>
+                    <div class="sheet-body">
+                        <form method="POST" action="/administrador/agendar" onsubmit="return prepararEstadoPagoAgendar(this) && validarDuplicadoCliente(this);">
+                            {{ csrf_input() }}
+                            <input type="hidden" name="cancha_id" id="ag_cancha_id" value="{{ cancha_activa.id }}">
+                            <input type="hidden" name="fecha" id="ag_fecha" value="{{ fecha_sel }}">
+                            <input type="hidden" name="hora" id="ag_hora" value="">
+                            <input type="hidden" name="estado_pago" id="ag_estado_pago" value="pendiente">
+
+                            <div class="campo custom-client-wrap" style="position: relative;">
+                                <label for="ag_nombre">A nombre de quién</label>
+                                <input type="text" id="ag_nombre" name="nombre_cliente" autocomplete="off"
+                                       placeholder="Escribe nombre o elige un cliente" minlength="2" required
+                                       oninput="filtrarClientesDropdown(this.value); autocompletarTelefono(this, 'ag_tel');"
+                                       onfocus="mostrarClientesDropdown();"
+                                       onkeydown="if(event.key==='Escape'){ocultarClientesDropdown();}">
+                                <input type="hidden" id="ag_cliente_id" name="cliente_id" value="">
+                                {# Desplegable personalizado: solo nombres, sin teléfono #}
+                                <div id="clienteDropdown" class="custom-client-dropdown" role="listbox" hidden></div>
+                                <div id="agRedFlag" class="aviso-red-flag" hidden></div>
+                            </div>
+
+                            <div class="campo">
+                                <label for="ag_tel">Celular (opcional, para recordatorio WhatsApp)</label>
+                                <input type="tel" id="ag_tel" name="telefono_cliente" placeholder="Ej: 3001234567" maxlength="15">
+                            </div>
+
+                            <div class="campo">
+                                <label for="ag_duracion">Duración</label>
+                                <select id="ag_duracion" name="duracion">
+                                    <option value="1">1 hora</option>
+                                    <option value="2">2 horas (requiere ambas libres · suma tarifas)</option>
+                                </select>
+                            </div>
+
+                            <details class="abono-detalle">
+                                <summary>+ Agregar abono (opcional)</summary>
+                                <div class="campo">
+                                    <label for="ag_abono">Valor del abono</label>
+                                    <input type="number" id="ag_abono" name="monto_abonado" min="0" step="1000" placeholder="Ej: 40000">
+                                </div>
+                                <div class="campo">
+                                    <label for="ag_metodo">Método del abono</label>
+                                    <select id="ag_metodo" name="metodo_pago">
+                                        {% for m in metodos_pago %}
+                                        <option value="{{ m }}">{{ m }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                            </details>
+
+                            <button type="submit" class="btn btn-primario btn-ancho">Confirmar turno</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Datalist de autocompletado para reserva fija (lista global) -->
+            <datalist id="listaClientesSugeridos">
+                {% for cli in clientes_sugeridos %}
+                    <option value="{{ cli.nombre }}">{{ cli.telefono }}</option>
+                {% endfor %}
+            </datalist>
+
+            {% if puede_gestionar %}
+            <!-- Bottom sheet: Crear reserva fija semanal -->
+            <div id="sheetReservaFija" class="sheet-backdrop" role="dialog" aria-modal="true" aria-label="Nueva reserva fija">
+                <div class="sheet-panel">
+                    <div class="sheet-manija"></div>
+                    <div class="sheet-header">
+                        <h2>Nueva reserva fija</h2>
+                        <button type="button" class="btn-icono-barra" onclick="cerrarSheet('sheetReservaFija')" aria-label="Cerrar">&times;</button>
+                    </div>
+                    <div class="sheet-body">
+                        <p class="texto-apoyo" style="margin-bottom: 12px;">
+                            Aparta automáticamente este día y hora cada semana (ventana de 8 semanas).
+                        </p>
+                        <form method="POST" action="/administrador/fijas/crear">
+                            {{ csrf_input() }}
+                            <input type="hidden" name="cancha_id" value="{{ cancha_activa.id }}">
+
+                            <div class="fila-dos">
+                                <div class="campo">
+                                    <label for="rf_dia">Día de la semana</label>
+                                    <select id="rf_dia" name="dia_semana" required>
+                                        {% for idx, nom, _ in dias_semana %}
+                                            <option value="{{ idx }}">{{ nom }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                                <div class="campo">
+                                    <label for="rf_hora">Hora</label>
+                                    <select id="rf_hora" name="hora" required>
+                                        {% for h in horas_disponibles %}
+                                            <option value="{{ h }}">{{ h | formato_12h }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="campo">
+                                <label for="rf_nombre">Cliente o equipo</label>
+                                <input type="text" id="rf_nombre" name="nombre_cliente" list="listaClientesSugeridos" placeholder="Ej: Los de los Martes" minlength="2" required oninput="autocompletarTelefono(this, 'rf_tel')">
+                            </div>
+
+                            <div class="fila-dos">
+                                <div class="campo">
+                                    <label for="rf_tel">Celular (opcional)</label>
+                                    <input type="tel" id="rf_tel" name="telefono_cliente" placeholder="3001234567" maxlength="15">
+                                </div>
+                                <div class="campo">
+                                    <label for="rf_inicio">Desde</label>
+                                    <input type="date" id="rf_inicio" name="fecha_inicio" value="{{ fecha_sel }}" min="{{ fecha_hoy }}" required>
+                                </div>
+                            </div>
+
+                            <button type="submit" class="btn btn-primario btn-ancho">Crear reserva fija</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- Bottom sheet: Gestionar pago / cancelar reserva desde Agenda -->
+            <div id="sheetDetalleReserva" class="sheet-backdrop" role="dialog" aria-modal="true" aria-label="Gestionar reserva">
+                <div class="sheet-panel">
+                    <div class="sheet-manija"></div>
+                    <div class="sheet-header">
+                        <h2 id="detTitulo">Gestionar reserva</h2>
+                        <button type="button" class="btn-icono-barra" onclick="cerrarSheet('sheetDetalleReserva')" aria-label="Cerrar">&times;</button>
+                    </div>
+                    <div class="sheet-body">
+                        <div id="detResumen" class="det-resumen-pago"></div>
+                        <div id="detRedFlag" class="aviso-red-flag" hidden></div>
+                        <form id="formPagoDetalle" method="POST" action="" class="det-accion-cobro">
+                            {{ csrf_input() }}
+                            <input type="hidden" name="cancha_id" value="{{ cancha_activa.id }}">
+                            <input type="hidden" name="fecha" value="{{ fecha_sel }}">
+                            <input type="hidden" id="det_concepto" name="concepto" value="Cobro en cancha">
+                            <div class="campo">
+                                <label for="det_monto">Monto a cobrar</label>
+                                <input type="number" id="det_monto" name="monto" min="1" step="1000" placeholder="Saldo pendiente" required>
+                            </div>
+                            <div class="campo">
+                                <label for="det_metodo">Método (Efectivo por defecto)</label>
+                                <select id="det_metodo" name="metodo_pago">
+                                    {% for m in metodos_pago %}
+                                    <option value="{{ m }}" {% if m == 'Efectivo' %}selected{% endif %}>{{ m }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <button type="submit" class="btn btn-primario btn-ancho">Cobrar en cancha</button>
+                        </form>
+
+                        <div class="det-acciones-grid">
+                            <a id="detWa" class="btn btn-borde btn-sm" href="" target="_blank" rel="noopener" hidden>Comprobante WhatsApp</a>
+                            <span id="detConfWrap">
+                                <button type="button" id="detConfirmar" class="btn btn-borde btn-sm">Confirmar 100%</button>
+                            </span>
+                            <form id="formNoShowDetalle" method="POST" action="" onsubmit="return confirm('¿Marcar como No asistió? El turno quedará libre y se sumará una falla al cliente (Red Flag).');">
+                                {{ csrf_input() }}
+                                <input type="hidden" name="cancha_id" value="{{ cancha_activa.id }}">
+                                <input type="hidden" name="fecha" value="{{ fecha_sel }}">
+                                <button type="submit" class="btn btn-borde btn-sm">No asistió</button>
+                            </form>
+                            <form id="formCancelarDetalle" method="POST" action="" onsubmit="return confirm('¿Seguro que deseas cancelar esta reserva? El horario volverá a quedar libre.');">
+                                {{ csrf_input() }}
+                                <input type="hidden" name="cancha_id" value="{{ cancha_activa.id }}">
+                                <input type="hidden" name="fecha" value="{{ fecha_sel }}">
+                                <input type="text" id="det_motivo" name="motivo" placeholder="Motivo (opcional)" maxlength="180" class="det-motivo">
+                                <button type="submit" class="btn btn-peligro btn-sm">Cancelar</button>
+                            </form>
+                        </div>
+                        <p id="detSoloLectura" class="aviso-solo-lectura" hidden>Esta fecha ya pasó: solo puedes consultar la reserva.</p>
+                    </div>
+                </div>
+            </div>
+
+            {% if not modo_lectura %}
+            <!-- Bottom sheet: Bloqueo masivo por rango de fechas y horas -->
+            <div id="sheetBloqueoMasivo" class="sheet-backdrop" role="dialog" aria-modal="true" aria-label="Bloqueo masivo">
+                <div class="sheet-panel">
+                    <div class="sheet-manija"></div>
+                    <div class="sheet-header">
+                        <h2>Bloqueo masivo</h2>
+                        <button type="button" class="btn-icono-barra" onclick="cerrarSheet('sheetBloqueoMasivo')" aria-label="Cerrar">&times;</button>
+                    </div>
+                    <div class="sheet-body">
+                        <p class="texto-apoyo" style="margin-bottom: 12px;">
+                            Bloquea un rango por lluvia o mantenimiento. Los turnos con reserva activa se omiten y aparecen en la lista para avisar por WhatsApp.
+                        </p>
+                        <form method="POST" action="/administrador/bloquear_rango">
+                            {{ csrf_input() }}
+                            <div class="fila-dos">
+                                <div class="campo">
+                                    <label for="bm_desde">Desde</label>
+                                    <input type="date" id="bm_desde" name="fecha_desde" value="{{ fecha_sel }}" required>
+                                </div>
+                                <div class="campo">
+                                    <label for="bm_hasta">Hasta</label>
+                                    <input type="date" id="bm_hasta" name="fecha_hasta" value="{{ fecha_sel }}" required>
+                                </div>
+                            </div>
+                            <div class="fila-dos">
+                                <div class="campo">
+                                    <label for="bm_hora_desde">Hora inicial</label>
+                                    <select id="bm_hora_desde" name="hora_desde">
+                                        {% for h in horas_disponibles %}
+                                        <option value="{{ h }}" {% if loop.first %}selected{% endif %}>{{ h | formato_12h }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                                <div class="campo">
+                                    <label for="bm_hora_hasta">Hora final</label>
+                                    <select id="bm_hora_hasta" name="hora_hasta">
+                                        {% for h in horas_disponibles %}
+                                        <option value="{{ h }}" {% if h == '22:00' %}selected{% endif %}>{{ h | formato_12h }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="campo">
+                                <label for="bm_motivo">Motivo</label>
+                                <select id="bm_motivo" name="motivo">
+                                    <option value="Lluvia">Lluvia</option>
+                                    <option value="Mantenimiento">Mantenimiento</option>
+                                    <option value="Torneo interno">Torneo interno</option>
+                                    <option value="Otro">Otro</option>
+                                </select>
+                            </div>
+                            <div class="campo">
+                                <label for="bm_cancha">Cancha</label>
+                                <select id="bm_cancha" name="cancha_id">
+                                    {% for c in canchas_activas %}
+                                    <option value="{{ c.id }}" {% if c.id == cancha_activa.id %}selected{% endif %}>{{ c.nombre }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <label class="check-inline">
+                                <input type="checkbox" name="todas_canchas" value="1"> Todas las canchas activas
+                            </label>
+                            <button type="submit" class="btn btn-primario btn-ancho">Bloquear rango</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+        {% endif %}
+
+    {% elif tab_activo == "canchas" %}
+        <!-- TAB MI NEGOCIO: MARCA + CANCHAS, TARIFAS POR HORARIO Y RESERVAS FIJAS -->
+        {% if puede_gestionar %}
+        <div class="tab-acciones-rapidas">
+            <a href="/administrador?tab=equipo" class="btn btn-borde btn-sm">Equipo / Empleados</a>
+        </div>
+        {% endif %}
+        {% if negocios_detalle %}
+            <div class="lista-negocios">
+            {% for nd in negocios_detalle %}
+            {% set n = nd.negocio %}
+            {% set detalle_url = '/owner/negocio/' ~ n.id %}
+            {% set total = n.total_canchas %}
+            {% set deportes_n = nd.deportes %}
+            {# ---------- TARJETA RESUMEN COMPACTA DE NEGOCIO (.negocio-summary-card) ---------- #}
+            <section
+                class="negocio-summary-card negocio-card"
+                style="--marca: {{ n.color }};"
+                data-negocio-id="{{ n.id }}"
+                data-href="{{ detalle_url }}"
+                role="link"
+                tabindex="0"
+                aria-label="Administrar negocio {{ n.nombre }}"
+                onclick="nsAbrirNegocio(event, '{{ detalle_url }}')"
+                onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); nsAbrirNegocio(event, '{{ detalle_url }}'); }"
+            >
+                <div class="ns-header">
+                    <div class="ns-izq">
+                        <div class="ns-logo-wrap">
+                            {{ logo_negocio(n.nombre, n.logo, n.color, 48) }}
+                        </div>
+                        <span class="ns-estado ns-estado-activo">
+                            <span class="ns-estado-dot" aria-hidden="true"></span>Activo
+                        </span>
+                    </div>
+                    <div class="ns-info">
+                        <div class="ns-titulo-fila">
+                            <h2 class="ns-nombre negocio-nombre">{{ n.nombre }}</h2>
+                            <span class="ns-chevron" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                            </span>
+                        </div>
+                        {% if n.slogan or n.descripcion %}
+                        <p class="ns-slogan negocio-slogan">{{ n.slogan or n.descripcion }}</p>
+                        {% endif %}
+                        <p class="ns-ubicacion">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 12-9 12s-9-5-9-12a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                            <span class="ns-ubicacion-txt">{{ n.direccion }}</span>
+                        </p>
+                    </div>
+                </div>
+
+                <div class="ns-chips">
+                    <span class="ns-chip ns-chip-canchas">{{ total }} cancha{{ '' if total == 1 else 's' }}</span>
+                    {% for dep in deportes_n %}
+                    <span class="ns-chip ns-chip-deporte etiqueta etiqueta-{{ dep | clase_deporte }}">{{ dep }}</span>
+                    {% endfor %}
+                </div>
+
+                <div class="ns-footer" onclick="event.stopPropagation();">
+                    <a href="{{ detalle_url }}" class="ns-btn-principal btn btn-primario" onclick="event.stopPropagation();">
+                        <span>Administrar negocio / Ver canchas <span class="ns-flecha" aria-hidden="true">&rarr;</span></span>
+                    </a>
+                    <button type="button" class="ns-btn-editar" onclick="event.stopPropagation(); abrirSheet('sheetEditarNegocio-{{ n.id }}');" aria-label="Editar datos básicos del negocio" title="Editar">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                        <span class="ns-btn-editar-txt">Editar</span>
+                    </button>
+                </div>
+            </section>
+            {% endfor %}
+            </div>
+
+        {% else %}
+            <div class="estado-vacio">
+                <strong>Aún no has creado tu negocio</strong>
+                <p>Crea tu negocio con su nombre y logo, y luego agrega todas sus canchas.</p>
+                <div style="margin-top: 14px;">
+                    <button type="button" class="btn btn-primario btn-sm" onclick="abrirSheet('sheetNuevoNegocio')">Crear mi negocio</button>
+                </div>
+            </div>
+        {% endif %}
+
+    {% elif tab_activo == "equipo" %}
+        <!-- TAB EQUIPO / EMPLEADOS (solo dueño) -->
+        <div class="seccion-equipo">
+            <div class="equipo-encabezado">
+                <div>
+                    <h2 class="subtitulo">Equipo / Empleados</h2>
+                    <p class="texto-apoyo">Crea cuentas para operar la agenda, cobrar y enviar comprobantes. Puedes desactivarlas cuando lo necesites.</p>
+                </div>
+                <button type="button" class="btn btn-primario btn-sm" onclick="abrirSheet('sheetNuevoEmpleado')">+ Empleado</button>
+            </div>
+            {% if empleados %}
+            <div class="lista-empleados">
+                {% for emp in empleados %}
+                <article class="empleado-card">
+                    <div class="emp-avatar">{{ (emp.nombre or '?')[:1] | upper }}</div>
+                    <div class="emp-info">
+                        <strong>{{ emp.nombre }}</strong>
+                        <span class="texto-apoyo">{{ emp.correo }} · {{ emp.negocio_nombre }}</span>
+                        <span class="etiqueta {{ 'estado-disponible' if emp.activo else 'estado-cancelada' }}">
+                            {{ 'Activo' if emp.activo else 'Desactivado' }}
+                        </span>
+                    </div>
+                    <form method="POST" action="/administrador/equipo/{{ emp.id }}/toggle">
+                        {{ csrf_input() }}
+                        <button type="submit" class="btn btn-borde btn-sm">
+                            {{ 'Desactivar' if emp.activo else 'Activar' }}
+                        </button>
+                    </form>
+                </article>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="estado-vacio">
+                <strong>Aún no hay empleados</strong>
+                <p>Agrega una cuenta de empleado para delegar la agenda y los cobros.</p>
+            </div>
+            {% endif %}
+        </div>
+    {% endif %}
+
+    <!-- Bottom sheet: Registrar nueva cancha -->
+    <div id="sheetNuevaCancha" class="sheet-backdrop" role="dialog" aria-modal="true" aria-label="Registrar cancha">
+        <div class="sheet-panel">
+            <div class="sheet-manija"></div>
+            <div class="sheet-header">
+                <h2>Agregar cancha</h2>
+                <button type="button" class="btn-icono-barra" onclick="cerrarSheet('sheetNuevaCancha')" aria-label="Cerrar">&times;</button>
+            </div>
+            <div class="sheet-body">
+                <form method="POST" action="/administrador/agregar_cancha" enctype="multipart/form-data">
+                    {{ csrf_input() }}
+                    <div class="campo">
+                        <label for="nc_negocio">Negocio</label>
+                        <select id="nc_negocio" name="negocio_id" required>
+                            {% for n in negocios %}
+                                <option value="{{ n.id }}">{{ n.nombre }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="campo">
+                        <label for="nc_nombre">Nombre de la cancha</label>
+                        <input type="text" id="nc_nombre" name="nombre" maxlength="60" placeholder="Ej: Cancha 1" required>
+                    </div>
+                    <div class="fila-dos">
+                        <div class="campo">
+                            <label for="nc_dep">Deporte principal</label>
+                            <select id="nc_dep" name="deporte" onchange="actualizarModsAdmin(this, 'nc_mod')" required>
+                                {% for dep in deportes_catalogo %}
+                                    <option value="{{ dep.nombre }}">{{ dep.nombre }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="campo">
+                            <label for="nc_mod">Modalidad</label>
+                            <select id="nc_mod" name="tipo_futbol" required>
+                                {% for tipo in tipos_futbol %}
+                                    <option value="{{ tipo }}">{{ tipo }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    <div class="fila-dos">
+                        <div class="campo">
+                            <label for="nc_tipo">Tipo de cancha</label>
+                            <select id="nc_tipo" name="tipo_cancha">
+                                {% for tc in tipos_cancha %}
+                                    <option value="{{ tc }}">{{ tc }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="campo">
+                            <label for="nc_precio">Precio base / hora</label>
+                            <input type="number" id="nc_precio" name="precio" min="1000" step="1000" placeholder="Ej: 100000" required>
+                        </div>
+                    </div>
+                    <div class="campo">
+                        <label for="nc_desc">Descripción (opcional)</label>
+                        <textarea id="nc_desc" name="descripcion"></textarea>
+                    </div>
+                    <div class="campo">
+                        <label for="nc_car">Características (separadas por coma)</label>
+                        <input type="text" id="nc_car" name="caracteristicas" placeholder="Iluminación LED, Parqueadero">
+                    </div>
+                    <div class="campo">
+                        <label for="nc_foto_pred">Foto</label>
+                        <select id="nc_foto_pred" name="imagen_predeterminada" style="margin-bottom: 8px;">
+                            <option value="auto">Automática según el deporte</option>
+                            <option value="imagenes/cancha1.jpg">Fútbol · Día</option>
+                            <option value="imagenes/cancha2.jpg">Fútbol · Iluminada</option>
+                            <option value="imagenes/baloncesto.jpg">Baloncesto</option>
+                            <option value="imagenes/voleibol.jpg">Voleibol</option>
+                        </select>
+                        <div class="subir-foto-wrap">
+                            <label for="foto-nueva-cancha" class="btn-subir">Subir foto propia</label>
+                            <input type="file" id="foto-nueva-cancha" name="foto" accept=".jpg,.jpeg,.png,.webp" class="input-oculto" onchange="mostrarNombreArchivo(this, 'lbl-nueva-cancha')">
+                            <span id="lbl-nueva-cancha" class="texto-apoyo">Ninguna imagen</span>
+                        </div>
+                    </div>
+                    <div class="subir-foto-wrap" style="margin-top: 8px;">
+    <label for="fotos-nueva-cancha" class="btn-subir">Subir varias fotos</label>
+    <input type="file" id="fotos-nueva-cancha" name="fotos" multiple accept="image/*" class="input-oculto" onchange="mostrarNombreArchivo(this, 'lbl-fotos-nueva')">
+    <span id="lbl-fotos-nueva" class="texto-apoyo">Puedes elegir varias imágenes</span>
+</div>
+<button type="submit" class="btn btn-primario btn-ancho">Guardar cancha</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bottom sheet: Crear negocio -->
+    <div id="sheetNuevoNegocio" class="sheet-backdrop" role="dialog" aria-modal="true" aria-label="Crear negocio">
+        <div class="sheet-panel">
+            <div class="sheet-manija"></div>
+            <div class="sheet-header">
+                <h2>Crear mi negocio</h2>
+                <button type="button" class="btn-icono-barra" onclick="cerrarSheet('sheetNuevoNegocio')" aria-label="Cerrar">&times;</button>
+            </div>
+            <div class="sheet-body">
+                <form method="POST" action="/administrador/negocios/crear" enctype="multipart/form-data">
+                    {{ csrf_input() }}
+                    {{ campos_negocio(none, 'nuevo') }}
+                    <button type="submit" class="btn btn-primario btn-ancho">Crear negocio</button>
+                    <p class="texto-apoyo" style="margin-top: 8px; text-align: center;">Después podrás agregar todas sus canchas.</p>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bottom sheet: Crear empleado -->
+    <div id="sheetNuevoEmpleado" class="sheet-backdrop" role="dialog" aria-modal="true" aria-label="Crear empleado">
+        <div class="sheet-panel">
+            <div class="sheet-manija"></div>
+            <div class="sheet-header">
+                <h2>Nuevo empleado</h2>
+                <button type="button" class="btn-icono-barra" onclick="cerrarSheet('sheetNuevoEmpleado')" aria-label="Cerrar">&times;</button>
+            </div>
+            <div class="sheet-body">
+                <form method="POST" action="/administrador/equipo/crear">
+                    {{ csrf_input() }}
+                    <div class="campo">
+                        <label for="emp_nombre">Nombre</label>
+                        <input type="text" id="emp_nombre" name="nombre" minlength="2" maxlength="80" required placeholder="Ej: Ana Pérez">
+                    </div>
+                    <div class="campo">
+                        <label for="emp_correo">Correo</label>
+                        <input type="email" id="emp_correo" name="correo" required placeholder="ana@micancha.com">
+                    </div>
+                    <div class="fila-dos">
+                        <div class="campo">
+                            <label for="emp_tel">Celular (opcional)</label>
+                            <input type="tel" id="emp_tel" name="telefono" maxlength="15" placeholder="3001234567">
+                        </div>
+                        <div class="campo">
+                            <label for="emp_negocio">Negocio</label>
+                            <select id="emp_negocio" name="negocio_id" required>
+                                {% for n in negocios %}
+                                <option value="{{ n.id }}">{{ n.nombre }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    <div class="campo">
+                        <label for="emp_pass">Contraseña (mínimo 6 caracteres)</label>
+                        <input type="password" id="emp_pass" name="contrasena" minlength="6" required autocomplete="new-password">
+                    </div>
+                    <button type="submit" class="btn btn-primario btn-ancho">Crear empleado</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bottom sheets: Editar / eliminar cada negocio -->
+    {% for n in negocios %}
+    <div id="sheetEditarNegocio-{{ n.id }}" class="sheet-backdrop" role="dialog" aria-modal="true" aria-label="Editar negocio">
+        <div class="sheet-panel">
+            <div class="sheet-manija"></div>
+            <div class="sheet-header">
+                <h2>Editar negocio</h2>
+                <button type="button" class="btn-icono-barra" onclick="cerrarSheet('sheetEditarNegocio-{{ n.id }}')" aria-label="Cerrar">&times;</button>
+            </div>
+            <div class="sheet-body">
+                <form method="POST" action="/administrador/negocios/{{ n.id }}/editar" enctype="multipart/form-data">
+                    {{ csrf_input() }}
+                    {{ campos_negocio(n, 'ed' ~ n.id) }}
+                    <button type="submit" class="btn btn-primario btn-ancho">Guardar cambios</button>
+                </form>
+                <form method="POST" action="/administrador/negocios/{{ n.id }}/eliminar" onsubmit="return confirm('¿Eliminar este negocio?');" style="margin-top: 12px;">
+                    {{ csrf_input() }}
+                    <button type="submit" class="btn btn-peligro btn-ancho" {% if n.total_canchas > 0 %}disabled style="opacity: 0.55; cursor: not-allowed;"{% endif %}>Eliminar negocio</button>
+                    {% if n.total_canchas > 0 %}
+                        <p class="texto-apoyo" style="margin-top: 5px;">Para eliminarlo, primero elimina sus {{ n.total_canchas }} cancha{{ '' if n.total_canchas == 1 else 's' }}.</p>
+                    {% endif %}
+                </form>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+
+    <script>
+        var MODS_ADMIN = {{ modalidades_por_deporte | tojson }};
+        var MODO_LECTURA = {{ 1 if modo_lectura else 0 }};
+
+        // Navegación desde la tarjeta resumen: clic en cualquier zona abre el panel individual del negocio,
+        // pero los botones internos (Editar, Administrar, enlaces, formularios) gestionan su propio evento.
+        function nsAbrirNegocio(event, url) {
+            if (event.defaultPrevented) return;
+            if (event.target && event.target.closest && event.target.closest('a, button, input, select, textarea, form, label, .ns-footer, .ns-btn-editar')) return;
+            window.location.href = url;
+        }
+
+        function abrirNuevaCancha(negocioId) {
+            var sel = document.getElementById("nc_negocio");
+            if (sel && negocioId) { sel.value = String(negocioId); }
+            abrirSheet("sheetNuevaCancha");
+        }
+        {% if abrir_nueva_cancha %}
+        window.addEventListener("load", function () { abrirNuevaCancha({{ abrir_nueva_cancha | int }}); });
+        {% endif %}
+        var CLIENTES_MAP = {};
+        {% for cli in clientes_sugeridos %}
+            CLIENTES_MAP[{{ cli.nombre | lower | tojson }}] = {{ cli.telefono | tojson }};
+        {% endfor %}
+
+        // Clientes propios (solo nombre en sugerencias; teléfono y alertas aparte)
+        var CLIENTES_LISTA = [
+            {% for cli in clientes_sugeridos %}
+            {
+                id: {{ cli.id | int if cli.id is defined else 0 }},
+                nombre: {{ cli.nombre | tojson }},
+                telefono: {{ (cli.telefono or '') | tojson }},
+                inasistencias: {{ (cli.inasistencias or 0) | int }},
+                red_flag: {{ 1 if cli.red_flag else 0 }}
+            },
+            {% endfor %}
+        ];
+
+        function actualizarAlertaRedFlag(nombre, clienteId) {
+            var aviso = document.getElementById('agRedFlag');
+            if (!aviso) return;
+            var norm = (nombre || '').toLowerCase().trim().replace(/\s+/g, ' ');
+            var encontrado = null;
+            for (var i = 0; i < CLIENTES_LISTA.length; i++) {
+                var c = CLIENTES_LISTA[i];
+                if (clienteId && String(c.id) === String(clienteId)) { encontrado = c; break; }
+                if (!clienteId && norm && (c.nombre || '').toLowerCase().trim().replace(/\s+/g, ' ') === norm) { encontrado = c; break; }
+            }
+            if (encontrado && (encontrado.red_flag || parseInt(encontrado.inasistencias, 10) > 0)) {
+                var fallas = parseInt(encontrado.inasistencias, 10) || 1;
+                aviso.textContent = '⚠ Cliente con historial de inasistencias (' + fallas + ' falla' + (fallas === 1 ? '' : 's') + ') — Se recomienda pedir abono.';
+                aviso.hidden = false;
+            } else {
+                aviso.hidden = true;
+                aviso.textContent = '';
+            }
+        }
+
+        function mostrarClientesDropdown() { filtrarClientesDropdown((document.getElementById('ag_nombre') || {}).value || ''); }
+
+        function ocultarClientesDropdown() { var d = document.getElementById('clienteDropdown'); if (d) d.hidden = true; }
+
+        function filtrarClientesDropdown(q) {
+            var d = document.getElementById('clienteDropdown');
+            if (!d) return;
+            var norm = (q || '').toLowerCase().trim().replace(/\s+/g, ' ');
+            var lista = CLIENTES_LISTA.filter(function (c) { return (c.nombre || '').toLowerCase().indexOf(norm) !== -1; });
+            d.innerHTML = '';
+            lista.forEach(function (c) {
+                var item = document.createElement('div');
+                item.className = 'custom-client-option';
+                item.setAttribute('role', 'option');
+                item.setAttribute('data-id', c.id);
+                item.setAttribute('data-nombre', c.nombre);
+                item.setAttribute('data-tel', c.telefono || '');
+                var ini = (c.nombre || '?').slice(0, 2).toUpperCase();
+                var alerta = (c.red_flag || parseInt(c.inasistencias, 10) > 0)
+                    ? '<span class="cc-red">⚠ ' + (parseInt(c.inasistencias, 10) || 1) + ' falla' + ((parseInt(c.inasistencias, 10) || 1) === 1 ? '' : 's') + '</span>'
+                    : '';
+                item.innerHTML = '<span class="cc-avatar">' + ini + '</span><span class="cc-nombre">' + c.nombre + '</span>' + alerta;
+                item.addEventListener('mousedown', function (ev) { ev.preventDefault(); elegirClienteDropdown(c); });
+                d.appendChild(item);
+            });
+            d.hidden = lista.length === 0;
+        }
+
+        function elegirClienteDropdown(c) {
+            var inp = document.getElementById('ag_nombre');
+            var tel = document.getElementById('ag_tel');
+            var cid = document.getElementById('ag_cliente_id');
+            if (inp) inp.value = c.nombre;
+            if (tel) tel.value = c.telefono || '';
+            if (cid) cid.value = c.id || '';
+            actualizarAlertaRedFlag(c.nombre, c.id);
+            ocultarClientesDropdown();
+        }
+
+        // Al escribir a mano, deseleccionar cliente existente y revisar alerta por nombre
+        document.addEventListener('input', function (ev) {
+            if (ev.target && ev.target.id === 'ag_nombre') {
+                var cid = document.getElementById('ag_cliente_id');
+                if (cid) cid.value = '';
+                actualizarAlertaRedFlag(ev.target.value, null);
+            }
+        });
+
+        // Cerrar dropdown al hacer clic fuera
+        document.addEventListener('click', function (ev) {
+            var wrap = ev.target && ev.target.closest ? ev.target.closest('.custom-client-wrap') : null;
+            if (!wrap) ocultarClientesDropdown();
+        });
+
+        // Validación nombre duplicado con teléfono distinto
+        function validarDuplicadoCliente(form) {
+            var nombre = ((form.elements['nombre_cliente'] || {}).value || '').toLowerCase().trim().replace(/\s+/g, ' ');
+            if (!nombre) return true;
+            var tel = (((form.elements['telefono_cliente'] || {}).value || '').replace(/\D/g, ''));
+            var cidSel = ((form.elements['cliente_id'] || {}).value || '');
+            for (var i = 0; i < CLIENTES_LISTA.length; i++) {
+                var c = CLIENTES_LISTA[i];
+                var cn = (c.nombre || '').toLowerCase().trim().replace(/\s+/g, ' ');
+                if (cn !== nombre) continue;
+                if (cidSel && String(c.id) === String(cidSel)) return true;   // usando el existente
+                var ctel = (c.telefono || '').replace(/\D/g, '');
+                var distinto = (ctel && tel && ctel !== tel) || (ctel && !tel) || (!ctel && tel && !cidSel);
+                if (distinto) {
+                    var ok = window.confirm('¿Estás seguro? Ya existe un cliente registrado con el nombre \'' + c.nombre + '\'.\n\nAceptar = Confirmar y crear nuevo cliente\nCancelar = Usar el existente / Cancelar');
+                    if (!ok) { elegirClienteDropdown(c); return false; }
+                    return true;
+                }
+            }
+            return true;
+        }
+
+        function autocompletarTelefono(inputNombre, idTel) {
+            var clave = (inputNombre.value || "").trim().toLowerCase();
+            var campoTel = document.getElementById(idTel);
+            if (campoTel && CLIENTES_MAP[clave]) {
+                campoTel.value = CLIENTES_MAP[clave];
+            }
+        }
+
+        function prepararEstadoPagoAgendar(form) {
+            var monto = parseInt((form.elements['monto_abonado'] || {}).value || '0', 10) || 0;
+            var destino = document.getElementById('ag_estado_pago');
+            if (destino) destino.value = monto > 0 ? 'abonado' : 'pendiente';
+            return true;
+        }
+
+        function confirmarReservaDueno(reservaId) {
+            var wrap = document.getElementById("confwrap-" + reservaId);
+            var token = document.querySelector('meta[name="csrf-token"]');
+            fetch("/owner/reserva/" + reservaId + "/confirmar", {
+                method: "POST",
+                headers: { "X-CSRF-Token": token ? token.getAttribute("content") : "", "X-Requested-With": "XMLHttpRequest" }
+            }).then(function (r) { return r.json().catch(function () { return { ok: false }; }); })
+              .then(function (data) {
+                if (data && data.ok) {
+                    if (wrap) wrap.innerHTML = '<span class="badge-confirmada-100">Confirmada 100%</span>';
+                    var detalle = document.getElementById("detConfWrap");
+                    if (detalle) detalle.innerHTML = '<span class="badge-confirmada-100">Confirmada 100%</span>';
+                }
+              }).catch(function () {});
+        }
+
+        function abrirAgendarManual(btn) {
+            var hora = btn.getAttribute("data-hora");
+            var precio = btn.getAttribute("data-precio");
+            var canchaId = btn.getAttribute("data-cancha-id");
+            var fecha = btn.getAttribute("data-fecha");
+            var inpCancha = document.getElementById("ag_cancha_id");
+            var inpFecha = document.getElementById("ag_fecha");
+            if (inpCancha && canchaId) inpCancha.value = canchaId;
+            if (inpFecha && fecha) inpFecha.value = fecha;
+            document.getElementById("ag_hora").value = hora;
+            var duracion = document.getElementById("ag_duracion");
+            if (duracion) duracion.value = "1";
+            var metodo = document.getElementById("ag_metodo");
+            if (metodo) metodo.value = "Efectivo";
+            document.getElementById("tituloSheetAgendar").textContent = "Agendar · " + formatHora12h(hora) + " (" + precio + ")";
+            abrirSheet("sheetAgendar");
+        }
+
+        // Celdas libres de la parrilla: preselecciona cancha, fecha y hora en 2 clics.
+        function abrirAgendarDesdeGrid(btn) { abrirAgendarManual(btn); }
+
+        function formatoCop(valor) {
+            var n = parseInt(valor, 10) || 0;
+            try { return new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 }).format(n); }
+            catch (e) { return '$' + n; }
+        }
+
+        function abrirDetalleReserva(btn, evento) {
+            if (evento) {
+                var destino = evento.target || evento.srcElement;
+                if (destino && destino.closest && destino.closest('a, button, form, input, select, textarea, label')) return;
+            }
+            var id = btn.getAttribute("data-id");
+            var precio = parseInt(btn.getAttribute("data-precio"), 10) || 0;
+            var abono = parseInt(btn.getAttribute("data-abono"), 10) || 0;
+            var saldo = btn.getAttribute("data-saldo");
+            if (saldo === null || saldo === undefined || saldo === '') saldo = Math.max(0, precio - abono);
+            saldo = parseInt(saldo, 10) || 0;
+            document.getElementById("detTitulo").textContent = btn.getAttribute("data-cliente") + " · " + formatHora12h(btn.getAttribute("data-hora"));
+            document.getElementById("formPagoDetalle").action = "/administrador/pago/" + id;
+            document.getElementById("formNoShowDetalle").action = "/administrador/no_asistio/" + id;
+            document.getElementById("formCancelarDetalle").action = "/administrador/cancelar_reserva/" + id;
+            var resumen = document.getElementById("detResumen");
+            if (resumen) {
+                resumen.innerHTML = '<div class="dr-linea"><span>Total</span><strong>' + formatoCop(precio) + '</strong></div>' +
+                    '<div class="dr-linea"><span>Pagado / abonado</span><strong>' + formatoCop(abono) + '</strong></div>' +
+                    '<div class="dr-linea"><span>Saldo pendiente</span><strong class="dr-saldo">' + formatoCop(saldo) + '</strong></div>';
+            }
+            var monto = document.getElementById("det_monto");
+            if (monto) { monto.value = saldo || ''; monto.min = 1; }
+            var metodoPago = document.getElementById("det_metodo");
+            if (metodoPago) metodoPago.value = "Efectivo";
+
+            var wa = btn.getAttribute("data-wa") || "";
+            var enlaceWa = document.getElementById("detWa");
+            if (enlaceWa) { enlaceWa.href = wa; enlaceWa.hidden = !wa; }
+
+            var redFlag = btn.getAttribute("data-red-flag") === "1";
+            var inasistencias = parseInt(btn.getAttribute("data-inasistencias"), 10) || 0;
+            var avisoRed = document.getElementById("detRedFlag");
+            if (avisoRed) {
+                if (redFlag) {
+                    avisoRed.textContent = "⚠ Red Flag: el cliente acumula " + inasistencias +
+                        " inasistencia" + (inasistencias === 1 ? "" : "s") +
+                        ". Se recomienda pedir abono antes de confirmar.";
+                    avisoRed.hidden = false;
+                } else {
+                    avisoRed.hidden = true;
+                    avisoRed.textContent = "";
+                }
+            }
+
+            var confirmada = btn.getAttribute("data-confirmada") === "1";
+            var confWrap = document.getElementById("detConfWrap");
+            if (confWrap) {
+                confWrap.innerHTML = confirmada
+                    ? '<span class="badge-confirmada-100">Confirmada 100%</span>'
+                    : '<button type="button" id="detConfirmar" class="btn btn-borde btn-sm" onclick="confirmarReservaDueno(' + id + ')">Confirmar 100%</button>';
+            }
+
+            var solo = document.getElementById("detSoloLectura");
+            if (solo) solo.hidden = !MODO_LECTURA;
+            ["formPagoDetalle", "formNoShowDetalle", "formCancelarDetalle", "detConfWrap"].forEach(function (idElem) {
+                var elemento = document.getElementById(idElem);
+                if (elemento) elemento.hidden = !!MODO_LECTURA;
+            });
+            if (enlaceWa && MODO_LECTURA) enlaceWa.hidden = true;
+            abrirSheet("sheetDetalleReserva");
+        }
+
+        function actualizarModsAdmin(selectDep, idSelectMod) {
+            var selMod = document.getElementById(idSelectMod);
+            if (!selectDep || !selMod) return;
+            var lista = MODS_ADMIN[selectDep.value] || [];
+            selMod.innerHTML = "";
+            for (var i = 0; i < lista.length; i++) {
+                var opt = document.createElement("option");
+                opt.value = lista[i];
+                opt.textContent = lista[i];
+                selMod.appendChild(opt);
+            }
+        }
+
+        function marcarDias(canchaId, listaDias) {
+            var cont = document.getElementById("tarifa-form-" + canchaId);
+            if (!cont) return;
+            var checks = cont.querySelectorAll('input[name="dias_semana"]');
+            for (var i = 0; i < checks.length; i++) {
+                checks[i].checked = listaDias.indexOf(parseInt(checks[i].value, 10)) !== -1;
+            }
+        }
+
+        // ===================== Cambio de día / vista sin recargar la página =====================
+        // Se reemplaza solo el bloque de agenda (#agendaDiaContenido) para conservar
+        // la cancha seleccionada, el scroll y cualquier formulario abierto.
+        (function () {
+            var contenedor = document.getElementById("agendaDiaContenido");
+            if (!contenedor) return;
+
+            function esEnlaceAgenda(enlace) {
+                var href = enlace.getAttribute("href") || "";
+                return href.indexOf("/administrador?") === 0 || href.indexOf(location.origin + "/administrador?") === 0;
+            }
+
+            function cargarAgenda(url) {
+                contenedor.classList.add("cargando");
+                fetch(url, { headers: { "X-Requested-With": "XMLHttpRequest" } })
+                    .then(function (resp) {
+                        if (!resp.ok) throw new Error("respuesta");
+                        return resp.text();
+                    })
+                    .then(function (html) {
+                        var doc = new DOMParser().parseFromString(html, "text/html");
+                        var nuevo = doc.getElementById("agendaDiaContenido");
+                        if (!nuevo) throw new Error("sin agenda");
+                        contenedor.innerHTML = nuevo.innerHTML;
+                        contenedor.setAttribute("data-fecha", nuevo.getAttribute("data-fecha") || "");
+                        var fechaNueva = nuevo.getAttribute("data-fecha") || "";
+                        var inputFecha = document.getElementById("ag_fecha");
+                        if (inputFecha && fechaNueva) inputFecha.value = fechaNueva;
+                        if (window.history && history.replaceState) history.replaceState({}, "", url);
+                    })
+                    .catch(function () { window.location.href = url; })
+                    .finally(function () { contenedor.classList.remove("cargando"); });
+            }
+
+            document.addEventListener("click", function (evento) {
+                var enlace = evento.target.closest ? evento.target.closest("#agendaDiaContenido a") : null;
+                if (!enlace || !esEnlaceAgenda(enlace)) return;
+                evento.preventDefault();
+                cargarAgenda(enlace.getAttribute("href"));
+            });
+        })();
+    </script>
+{% endblock %}

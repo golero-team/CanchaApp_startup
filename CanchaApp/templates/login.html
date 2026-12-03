@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+
+{% block titulo %}Iniciar sesión - Ready Match{% endblock %}
+{% block topbar_clase %}topbar-clara{% endblock %}
+
+{% block volver %}
+    <a href="/" class="btn-icono-barra" aria-label="Volver">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true">
+            <polyline points="15 18 9 12 15 6"/>
+        </svg>
+    </a>
+{% endblock %}
+
+{% block encabezado_titulo %}Iniciar sesión{% endblock %}
+{% block header_accion %}{% endblock %}
+
+{% block contenido %}
+    {% set valores = datos if datos is defined and datos else {} %}
+    {% set error_actual = campo_error if campo_error is defined and campo_error else '' %}
+    <section class="seccion">
+        <p class="texto-apoyo" style="margin-bottom: 16px;">
+            Ingresa con tu correo y contraseña para acceder a Ready Match.
+        </p>
+
+        <form method="POST" action="/login" id="formLogin" novalidate>
+            {{ csrf_input() }}
+            <div class="campo{% if error_actual == 'correo' %} campo-con-error{% endif %}">
+                <label for="correo">Correo electrónico</label>
+                <input type="email" id="correo" name="correo" placeholder="nombre@correo.com"
+                       value="{{ valores.get('correo', '') }}" autocomplete="email" required
+                       aria-invalid="{{ 'true' if error_actual == 'correo' else 'false' }}"
+                       aria-describedby="error-correo"{% if error_actual == 'correo' %} autofocus{% endif %}>
+                <p class="campo-error" id="error-correo" role="alert"{% if error_actual != 'correo' %} hidden{% endif %}>{{ mensaje_error if error_actual == 'correo' else '' }}</p>
+            </div>
+
+            <div class="campo{% if error_actual == 'contrasena' %} campo-con-error{% endif %}">
+                <label for="contrasena">Contraseña</label>
+                <input type="password" id="contrasena" name="contrasena" placeholder="Tu contraseña"
+                       autocomplete="current-password" required
+                       aria-invalid="{{ 'true' if error_actual == 'contrasena' else 'false' }}"
+                       aria-describedby="error-contrasena"{% if error_actual == 'contrasena' %} autofocus{% endif %}>
+                <p class="campo-error" id="error-contrasena" role="alert"{% if error_actual != 'contrasena' %} hidden{% endif %}>{{ mensaje_error if error_actual == 'contrasena' else '' }}</p>
+            </div>
+
+            <button type="submit" class="btn btn-primario btn-ancho" style="margin-top: 6px;">Ingresar</button>
+        </form>
+
+        <div style="margin-top: 18px; display: flex; flex-direction: column; align-items: center; gap: 6px;">
+            <a href="/olvide_contrasena" class="enlace-accion">¿Olvidaste tu contraseña?</a>
+            <p class="texto-apoyo">
+                ¿Aún no tienes cuenta? <a href="/registro" style="color: var(--blue); font-weight: 700;">Crear cuenta</a>
+            </p>
+        </div>
+    </section>
+
+    <script>
+        function mostrarErrorLogin(nombre, mensaje) {
+            var campo = document.querySelector('#formLogin [name="' + nombre + '"]');
+            var aviso = document.getElementById("error-" + nombre);
+            var caja = campo ? campo.closest(".campo") : null;
+            if (caja) caja.classList.add("campo-con-error");
+            if (campo) {
+                campo.setAttribute("aria-invalid", "true");
+                try { campo.focus(); } catch (e) {}
+            }
+            if (aviso) {
+                aviso.textContent = mensaje || "";
+                aviso.hidden = false;
+            }
+        }
+
+        function limpiarErrorLogin(nombre) {
+            var campo = document.querySelector('#formLogin [name="' + nombre + '"]');
+            var aviso = document.getElementById("error-" + nombre);
+            var caja = campo ? campo.closest(".campo") : null;
+            if (caja) caja.classList.remove("campo-con-error");
+            if (campo) campo.setAttribute("aria-invalid", "false");
+            if (aviso) {
+                aviso.textContent = "";
+                aviso.hidden = true;
+            }
+        }
+
+        document.addEventListener("DOMContentLoaded", function () {
+            var formulario = document.getElementById("formLogin");
+            if (!formulario) return;
+
+            formulario.addEventListener("submit", function (evento) {
+                var correo = (formulario.querySelector('[name="correo"]').value || "").trim();
+                var contrasena = formulario.querySelector('[name="contrasena"]').value || "";
+                if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) {
+                    evento.preventDefault();
+                    mostrarErrorLogin("correo", "Ingresa un correo electrónico válido.");
+                    return false;
+                }
+                if (!contrasena) {
+                    evento.preventDefault();
+                    mostrarErrorLogin("contrasena", "Ingresa tu contraseña.");
+                    return false;
+                }
+                return true;
+            });
+
+            var campos = formulario.querySelectorAll("input");
+            for (var i = 0; i < campos.length; i++) {
+                campos[i].addEventListener("input", function () {
+                    if (this.name) limpiarErrorLogin(this.name);
+                });
+            }
+        });
+    </script>
+{% endblock %}

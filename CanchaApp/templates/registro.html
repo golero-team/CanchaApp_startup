@@ -1,0 +1,215 @@
+{% extends "base.html" %}
+
+{% block titulo %}Crear cuenta - Ready Match{% endblock %}
+{% block topbar_clase %}topbar-clara{% endblock %}
+
+{% block volver %}
+    <a href="/login" class="btn-icono-barra" aria-label="Volver">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true">
+            <polyline points="15 18 9 12 15 6"/>
+        </svg>
+    </a>
+{% endblock %}
+
+{% block encabezado_titulo %}Crear cuenta{% endblock %}
+{% block header_accion %}{% endblock %}
+
+{% block contenido %}
+    {% set valores = datos if datos is defined and datos else {} %}
+    {% set error_actual = campo_error if campo_error is defined and campo_error else '' %}
+    {% set tipo_sel = valores.get('tipo_usuario', 'jugador') %}
+    <section class="seccion">
+        <p class="texto-apoyo" style="margin-bottom: 16px;">
+            Regístrate como jugador o administrador de establecimientos.
+        </p>
+
+        <form method="POST" action="/registro" id="formRegistro" novalidate>
+            {{ csrf_input() }}
+            <div class="campo{% if error_actual == 'nombre' %} campo-con-error{% endif %}">
+                <label for="nombre">Nombre completo</label>
+                <input type="text" id="nombre" name="nombre" placeholder="Ej: Laura Gómez"
+                       value="{{ valores.get('nombre', '') }}" minlength="2" autocomplete="name"
+                       required aria-invalid="{{ 'true' if error_actual == 'nombre' else 'false' }}"
+                       aria-describedby="error-nombre"{% if error_actual == 'nombre' %} autofocus{% endif %}>
+                <p class="campo-error" id="error-nombre" role="alert"{% if error_actual != 'nombre' %} hidden{% endif %}>{{ mensaje_error if error_actual == 'nombre' else '' }}</p>
+            </div>
+
+            <div class="campo{% if error_actual == 'correo' %} campo-con-error{% endif %}">
+                <label for="correo">Correo electrónico</label>
+                <input type="email" id="correo" name="correo" placeholder="nombre@correo.com"
+                       value="{{ valores.get('correo', '') }}" autocomplete="email"
+                       required aria-invalid="{{ 'true' if error_actual == 'correo' else 'false' }}"
+                       aria-describedby="error-correo"{% if error_actual == 'correo' %} autofocus{% endif %}>
+                <p class="campo-error" id="error-correo" role="alert"{% if error_actual != 'correo' %} hidden{% endif %}>{{ mensaje_error if error_actual == 'correo' else '' }}</p>
+            </div>
+
+            <div class="campo{% if error_actual == 'telefono' %} campo-con-error{% endif %}">
+                <label for="telefono">Celular (opcional, recomendado para recordatorios)</label>
+                <input type="tel" id="telefono" name="telefono" placeholder="Ej: 3001234567"
+                       value="{{ valores.get('telefono', '') }}" maxlength="15" inputmode="tel"
+                       autocomplete="tel" aria-invalid="{{ 'true' if error_actual == 'telefono' else 'false' }}"
+                       aria-describedby="error-telefono"{% if error_actual == 'telefono' %} autofocus{% endif %}>
+                <p class="campo-error" id="error-telefono" role="alert"{% if error_actual != 'telefono' %} hidden{% endif %}>{{ mensaje_error if error_actual == 'telefono' else '' }}</p>
+            </div>
+
+            <div class="campo{% if error_actual == 'contrasena' %} campo-con-error{% endif %}">
+                <label for="contrasena">Contraseña</label>
+                <input type="password" id="contrasena" name="contrasena" placeholder="Mínimo 6 caracteres"
+                       minlength="6" autocomplete="new-password" required
+                       aria-invalid="{{ 'true' if error_actual == 'contrasena' else 'false' }}"
+                       aria-describedby="error-contrasena"{% if error_actual == 'contrasena' %} autofocus{% endif %}>
+                <p class="campo-error" id="error-contrasena" role="alert"{% if error_actual != 'contrasena' %} hidden{% endif %}>{{ mensaje_error if error_actual == 'contrasena' else '' }}</p>
+            </div>
+
+            <div class="campo{% if error_actual == 'tipo_usuario' %} campo-con-error{% endif %}">
+                <label for="tipo_usuario">Tipo de cuenta</label>
+                <select id="tipo_usuario" name="tipo_usuario" onchange="mostrarCodigoAdmin()" required
+                        aria-invalid="{{ 'true' if error_actual == 'tipo_usuario' else 'false' }}"
+                        aria-describedby="error-tipo_usuario">
+                    <option value="jugador" {% if tipo_sel == 'jugador' %}selected{% endif %}>Jugador</option>
+                    <option value="administrador" {% if tipo_sel == 'administrador' %}selected{% endif %}>Administrador (requiere código)</option>
+                </select>
+                <p class="campo-error" id="error-tipo_usuario" role="alert"{% if error_actual != 'tipo_usuario' %} hidden{% endif %}>{{ mensaje_error if error_actual == 'tipo_usuario' else '' }}</p>
+            </div>
+
+            <div class="campo{% if error_actual == 'codigo_admin' %} campo-con-error{% endif %}" id="bloque-codigo-admin" style="display: {% if tipo_sel == 'administrador' %}block{% else %}none{% endif %};">
+                <label for="codigo_admin">Código de administrador</label>
+                <input type="password" id="codigo_admin" name="codigo_admin" placeholder="Código entregado por Ready Match"
+                       autocomplete="off" aria-invalid="{{ 'true' if error_actual == 'codigo_admin' else 'false' }}"
+                       aria-describedby="error-codigo_admin"{% if error_actual == 'codigo_admin' %} autofocus{% endif %}>
+                <p class="campo-error" id="error-codigo_admin" role="alert"{% if error_actual != 'codigo_admin' %} hidden{% endif %}>{{ mensaje_error if error_actual == 'codigo_admin' else '' }}</p>
+            </div>
+
+            <button type="submit" class="btn btn-primario btn-ancho" style="margin-top: 6px;">Registrarme</button>
+        </form>
+
+        <p class="texto-apoyo" style="text-align: center; margin-top: 16px;">
+            ¿Ya tienes cuenta? <a href="/login" style="color: var(--blue); font-weight: 700;">Inicia sesión</a>
+        </p>
+    </section>
+
+    <script>
+        function mostrarCodigoAdmin() {
+            var selector = document.getElementById("tipo_usuario");
+            var bloque = document.getElementById("bloque-codigo-admin");
+            var campo = document.getElementById("codigo_admin");
+            if (!selector || !bloque || !campo) return;
+            if (selector.value === "administrador") {
+                bloque.style.display = "block";
+                campo.required = true;
+            } else {
+                bloque.style.display = "none";
+                campo.required = false;
+                campo.value = "";
+                limpiarErrorCampo("codigo_admin");
+            }
+        }
+
+        function campoPorNombre(nombre) {
+            return document.querySelector('#formRegistro [name="' + nombre + '"]');
+        }
+
+        function cajaDelCampo(nombre) {
+            var campo = campoPorNombre(nombre);
+            return campo ? campo.closest(".campo") : null;
+        }
+
+        function mostrarErrorCampo(nombre, mensaje) {
+            var campo = campoPorNombre(nombre);
+            var caja = cajaDelCampo(nombre);
+            var aviso = document.getElementById("error-" + nombre);
+            if (caja) caja.classList.add("campo-con-error");
+            if (campo) {
+                campo.setAttribute("aria-invalid", "true");
+                try { campo.focus(); } catch (e) {}
+                if (campo.scrollIntoView) campo.scrollIntoView({ behavior: "smooth", block: "center" });
+            }
+            if (aviso) {
+                aviso.textContent = mensaje || "";
+                aviso.hidden = false;
+            }
+        }
+
+        function limpiarErrorCampo(nombre) {
+            var campo = campoPorNombre(nombre);
+            var caja = cajaDelCampo(nombre);
+            var aviso = document.getElementById("error-" + nombre);
+            if (caja) caja.classList.remove("campo-con-error");
+            if (campo) campo.setAttribute("aria-invalid", "false");
+            if (aviso) {
+                aviso.textContent = "";
+                aviso.hidden = true;
+            }
+        }
+
+        function validarRegistro(evento) {
+            var nombre = (campoPorNombre("nombre").value || "").trim();
+            var correo = (campoPorNombre("correo").value || "").trim();
+            var telefono = (campoPorNombre("telefono").value || "").trim();
+            var contrasena = campoPorNombre("contrasena").value || "";
+            var tipo = campoPorNombre("tipo_usuario").value || "";
+            var codigo = (campoPorNombre("codigo_admin").value || "").trim();
+
+            if (nombre.length < 2) {
+                if (evento) evento.preventDefault();
+                mostrarErrorCampo("nombre", "Escribe tu nombre completo (mínimo 2 caracteres).");
+                return false;
+            }
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) {
+                if (evento) evento.preventDefault();
+                mostrarErrorCampo("correo", "Ingresa un correo electrónico válido.");
+                return false;
+            }
+            var soloDigitos = telefono.replace(/\D/g, "");
+            if (telefono && !/^3\d{9}$/.test(soloDigitos)) {
+                if (evento) evento.preventDefault();
+                mostrarErrorCampo("telefono", "Ingresa un celular colombiano válido (10 dígitos, empieza por 3).");
+                return false;
+            }
+            if (contrasena.length < 6) {
+                if (evento) evento.preventDefault();
+                mostrarErrorCampo("contrasena", "La contraseña debe tener al menos 6 caracteres.");
+                return false;
+            }
+            if (tipo !== "jugador" && tipo !== "administrador") {
+                if (evento) evento.preventDefault();
+                mostrarErrorCampo("tipo_usuario", "Selecciona el tipo de cuenta.");
+                return false;
+            }
+            if (tipo === "administrador" && !codigo) {
+                if (evento) evento.preventDefault();
+                mostrarErrorCampo("codigo_admin", "Ingresa el código de administrador.");
+                return false;
+            }
+            return true;
+        }
+
+        document.addEventListener("DOMContentLoaded", function () {
+            var formulario = document.getElementById("formRegistro");
+            if (!formulario) return;
+
+            formulario.addEventListener("submit", validarRegistro);
+
+            var campos = formulario.querySelectorAll("input, select");
+            for (var i = 0; i < campos.length; i++) {
+                campos[i].addEventListener("input", function () {
+                    if (this.name) limpiarErrorCampo(this.name);
+                });
+                campos[i].addEventListener("change", function () {
+                    if (this.name) limpiarErrorCampo(this.name);
+                });
+            }
+
+            mostrarCodigoAdmin();
+
+            var campoErrorServidor = {{ (campo_error if campo_error is defined and campo_error else '') | tojson }};
+            if (campoErrorServidor) {
+                var campo = campoPorNombre(campoErrorServidor);
+                if (campo) {
+                    try { campo.focus(); } catch (e) {}
+                    if (campo.scrollIntoView) campo.scrollIntoView({ behavior: "smooth", block: "center" });
+                }
+            }
+        });
+    </script>
+{% endblock %}
