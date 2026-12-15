@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from db.connection import obtener_conexion
+from CanchaApp.db.connection import obtener_conexion
 
 
 # ---------------- EQUIPOS E INTEGRANTES ----------------
@@ -569,7 +569,6 @@ def aceptar_solicitud_atomica(solicitud_id, capitan_publicador_id):
                 return False, "Esta cancha ya fue ocupada en ese horario; acuerden otra hora o cancha", None
 
             nombre_reserva = f"Partido Ready Match: {solicitud['nombre_publicador']} vs {solicitud['nombre_retador']}"[:120]
-            nota = "Partido Ready Match"
             precio_aplicado = conexion.execute(
                 """
                 SELECT precio FROM tarifas_cancha
@@ -604,8 +603,6 @@ def aceptar_solicitud_atomica(solicitud_id, capitan_publicador_id):
                 ),
             )
             reserva_id = cursor.lastrowid
-            # nota en motivo_cancelacion no aplica; usamos nombre_reserva ya incluye nota.
-            # Guardamos comentario como parte del nombre; agenda admin lo muestra.
 
         conexion.execute("UPDATE solicitudes SET estado='aceptada' WHERE id=?", (solicitud_id,))
         conexion.execute(

@@ -62,7 +62,7 @@ def requiere_login(mensaje="Debes iniciar sesión para continuar."):
 def _empleado_sigue_activo(usuario_id):
     """Verifica en BD que una cuenta de empleado no haya sido desactivada por el dueño."""
     try:
-        from db.connection import obtener_conexion
+        from CanchaApp.db.connection import obtener_conexion
 
         conexion = obtener_conexion()
         fila = conexion.execute(

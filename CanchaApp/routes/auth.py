@@ -2,20 +2,20 @@
 
 from datetime import timedelta
 import secrets
-import sqlite3
+from CanchaApp.db import errors as sqlite3
 
 from flask import Blueprint, flash, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from config import ahora_colombia, normalizar_celular_colombiano, obtener_codigo_admin
-from db.agenda import generar_reservas_fijas_pendientes
-from db.usuarios import (
+from CanchaApp.config import ahora_colombia, normalizar_celular_colombiano, obtener_codigo_admin
+from CanchaApp.db.agenda import generar_reservas_fijas_pendientes
+from CanchaApp.db.usuarios import (
     actualizar_contrasena_usuario,
     buscar_usuario_por_correo,
     guardar_codigo_recuperacion,
     registrar_usuario,
 )
-from mailer import enviar_correo_recuperacion
+from CanchaApp.mailer import enviar_correo_recuperacion
 
 auth_bp = Blueprint("auth", __name__)
 
@@ -147,7 +147,7 @@ def login():
                 return redirect(url_for("admin.panel_administrador"))
             if tipo == "empleado":
                 # El empleado opera la agenda del negocio, no administra el negocio.
-                from db.usuarios import obtener_dueno_y_negocio_empleado
+                from CanchaApp.db.usuarios import obtener_dueno_y_negocio_empleado
 
                 dueno_id, negocio_id = obtener_dueno_y_negocio_empleado(usuario["id"])
                 session["negocio_id"] = negocio_id

@@ -1,1 +1,1 @@
-"""Paquete de acceso a datos SQLite de Ready Match (importar directamente desde cada submódulo)."""
+"""Repositorios históricos compatibles con SQLite y PostgreSQL."""

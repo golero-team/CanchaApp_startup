@@ -4,7 +4,7 @@ from datetime import date, timedelta
 
 from flask import Blueprint, flash, redirect, render_template, request, session, url_for
 
-from config import (
+from CanchaApp.config import (
     DEPORTE_POR_SLUG,
     DEPORTES_CATALOGO,
     DEPORTES_NOMBRES,
@@ -15,18 +15,18 @@ from config import (
     deporte_de_modalidad,
     hoy_colombia,
 )
-from db.agenda import generar_reservas_fijas_pendientes
-from db.canchas import (
-    enriquecer_cancha,
+from CanchaApp.db.agenda import generar_reservas_fijas_pendientes
+from CanchaApp.db.canchas import (
     obtener_agenda_dia,
     obtener_cancha_por_id,
     obtener_deportes_de_cancha,
     obtener_precio_minimo_cancha,
     obtener_todas_las_canchas,
 )
-from db.reservas import formatear_resumen_calificacion, obtener_resumen_calificaciones_cancha
-from db.usuarios import alternar_favorito, buscar_usuario_por_id, obtener_ids_favoritos
-from security import requiere_login, url_retorno_segura
+from CanchaApp.db.reservas import formatear_resumen_calificacion, obtener_resumen_calificaciones_cancha
+from CanchaApp.db.usuarios import alternar_favorito, buscar_usuario_por_id, obtener_ids_favoritos
+from CanchaApp.security import requiere_login, url_retorno_segura
+from CanchaApp.services.catalogo import enriquecer_canchas
 
 canchas_bp = Blueprint("canchas", __name__)
 
@@ -96,10 +96,7 @@ def ver_canchas():
         solo_favoritas_usuario_id=usuario_id if solo_favoritas else None,
     )
 
-    canchas = [
-        enriquecer_cancha(c, fecha_hoy, favoritos_ids, deporte_contexto=deporte_sel or None)
-        for c in canchas_bd
-    ]
+    canchas = enriquecer_canchas(canchas_bd, fecha_hoy, favoritos_ids, deporte_contexto=deporte_sel or None)
 
     filtros_activos = sum(1 for v in [
         deporte_sel,

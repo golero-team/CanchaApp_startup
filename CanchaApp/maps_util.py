@@ -18,9 +18,6 @@ from urllib.request import Request, urlopen
 # User-Agent estándar para no ser bloqueado por Google al resolver enlaces cortos.
 _USER_AGENT = "Mozilla/5.0"
 
-# Enlaces cortos de Google Maps que requieren resolver la redirección HTTP.
-_ENLACES_CORTOS = ("maps.app.goo.gl", "goo.gl/maps", "g.co", "goo.gl")
-
 # Cuántos bytes del HTML escanear en busca de coordenadas (primeros 50 KB).
 _LIMITE_HTML = 50000
 
@@ -63,11 +60,6 @@ def _extraer_de_texto(texto):
             if r:
                 return r
     return None
-
-
-def _es_enlace_corto(url):
-    bajo = url.lower()
-    return any(d in bajo for d in _ENLACES_CORTOS)
 
 
 def _seguir_redireccion(url):

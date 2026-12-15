@@ -4,11 +4,11 @@ from datetime import date, timedelta
 
 from flask import Blueprint, flash, redirect, render_template, request, session, url_for
 
-from config import DEPORTES_NOMBRES, DIAS_SEMANA, hoy_colombia, telefono_whatsapp_co
-from db.canchas import enriquecer_cancha, obtener_agenda_dia
-from db.negocios import obtener_canchas_de_negocio, obtener_negocio_por_id
-from db.reservas import formatear_resumen_calificacion, obtener_resumen_calificaciones_negocio
-from db.usuarios import obtener_ids_favoritos
+from CanchaApp.config import DIAS_SEMANA, hoy_colombia, telefono_whatsapp_co
+from CanchaApp.db.canchas import enriquecer_cancha, obtener_agenda_dia
+from CanchaApp.db.negocios import obtener_canchas_de_negocio, obtener_negocio_por_id
+from CanchaApp.db.reservas import formatear_resumen_calificacion, obtener_resumen_calificaciones_negocio
+from CanchaApp.db.usuarios import obtener_ids_favoritos
 
 negocios_bp = Blueprint("negocios", __name__)
 

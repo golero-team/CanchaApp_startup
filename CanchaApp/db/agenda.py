@@ -4,7 +4,7 @@ import calendar
 from datetime import date, timedelta
 from urllib.parse import quote
 
-from config import (
+from CanchaApp.config import (
     DIAS_SEMANA,
     HORAS_DISPONIBLES,
     METODOS_PAGO,
@@ -16,8 +16,8 @@ from config import (
     normalizar_celular_colombiano,
     telefono_whatsapp_co,
 )
-from db.canchas import crear_reserva_atomica
-from db.connection import obtener_conexion
+from CanchaApp.db.canchas import crear_reserva_atomica
+from CanchaApp.db.connection import obtener_conexion
 
 
 # ---------------- FASE 4: CLIENTES FRECUENTES Y AUTOCOMPLETADO ----------------

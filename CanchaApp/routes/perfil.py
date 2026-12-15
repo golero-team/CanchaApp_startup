@@ -1,11 +1,11 @@
 """Blueprint de Perfil: datos personales, teléfono, foto, Mis equipos, suscripción Beta y ajustes."""
 
-import sqlite3
+from CanchaApp.db import errors as sqlite3
 
 from flask import Blueprint, flash, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from config import (
+from CanchaApp.config import (
     CATEGORIAS_EQUIPO,
     DEPORTES_CATALOGO,
     DEPORTES_NOMBRES,
@@ -14,7 +14,7 @@ from config import (
     modalidad_equipo_valida,
     normalizar_celular_colombiano,
 )
-from db.partidos import (
+from CanchaApp.db.partidos import (
     actualizar_equipo,
     agregar_integrante_equipo,
     crear_equipo,
@@ -24,7 +24,7 @@ from db.partidos import (
     obtener_equipos_por_capitan,
     obtener_integrantes_equipo,
 )
-from db.usuarios import (
+from CanchaApp.db.usuarios import (
     actualizar_contrasena_usuario,
     actualizar_correo_usuario,
     actualizar_perfil_usuario,
@@ -32,8 +32,8 @@ from db.usuarios import (
     buscar_usuario_por_id,
     obtener_suscripcion_admin,
 )
-from media import guardar_imagen_subida
-from security import requiere_login, requiere_rol
+from CanchaApp.media import guardar_imagen_subida
+from CanchaApp.security import requiere_login, requiere_rol
 
 perfil_bp = Blueprint("perfil", __name__)
 
@@ -71,10 +71,6 @@ def mi_perfil():
     if not usuario:
         session.clear()
         return redirect(url_for("auth.login"))
-
-    deportes_favoritos = [
-        d.strip() for d in (usuario["deportes_favoritos"] or "").split(",") if d.strip() in DEPORTES_NOMBRES
-    ]
 
     if request.method == "POST":
         seccion = request.form.get("seccion", "datos").strip()

@@ -2,7 +2,7 @@
 
 from flask import Blueprint, flash, redirect, render_template, request, session, url_for
 
-from config import (
+from CanchaApp.config import (
     CATEGORIAS_EQUIPO,
     DEPORTES_CATALOGO,
     DEPORTES_NOMBRES,
@@ -13,8 +13,8 @@ from config import (
     deporte_de_modalidad,
     hoy_colombia,
 )
-from db.canchas import obtener_canchas_activas_sistema, obtener_cancha_por_id
-from db.partidos import (
+from CanchaApp.db.canchas import obtener_canchas_activas_sistema, obtener_cancha_por_id
+from CanchaApp.db.partidos import (
     aceptar_solicitud_atomica,
     actualizar_estado_solicitud,
     crear_notificacion,
@@ -31,7 +31,7 @@ from db.partidos import (
     obtener_todos_los_partidos,
     tiene_conflicto_partido,
 )
-from security import requiere_rol
+from CanchaApp.security import requiere_rol
 
 partidos_bp = Blueprint("partidos", __name__)
 

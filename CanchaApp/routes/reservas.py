@@ -1,11 +1,9 @@
 """Blueprint de Mis reservas: reserva confirmada inmediata, Próximas/Historial y regla 3h."""
 
-import sqlite3
 
 from flask import Blueprint, flash, redirect, render_template, request, session, url_for
 
-from config import (
-    HORAS_DISPONIBLES,
+from CanchaApp.config import (
     HORAS_MIN_CANCELACION,
     MODALIDADES_POR_DEPORTE,
     ahora_colombia,
@@ -13,87 +11,26 @@ from config import (
     modalidad_valida,
     normalizar_celular_colombiano,
 )
-from db.canchas import (
-    calcular_precio_turno,
+from CanchaApp.db.canchas import (
     cancelar_reserva,
     crear_reserva_atomica,
-    hora_dentro_horario_negocio,
     obtener_cancha_por_id,
     obtener_reservas_por_usuario,
     puede_cancelar_jugador,
 )
-from db.connection import obtener_conexion
-from db.partidos import crear_notificacion
-from db.reservas import crear_calificacion_reserva, puede_calificar_reserva
-from db.usuarios import actualizar_telefono_usuario, buscar_usuario_por_id
-from security import requiere_rol
+from CanchaApp.db.partidos import crear_notificacion
+from CanchaApp.db.reservas import crear_calificacion_reserva, puede_calificar_reserva
+from CanchaApp.db.usuarios import actualizar_telefono_usuario, buscar_usuario_por_id
+from CanchaApp.security import requiere_rol
 
 reservas_bp = Blueprint("reservas", __name__)
 
 
 def _crear_reserva_web_dos_horas(usuario_id, cancha, fecha_iso, hora_inicio, nombre_reserva, telefono, deporte, modalidad):
-    """Reserva 2 horas consecutivas en una sola transacción, validando ambas horas.
-
-    Devuelve (ok, mensaje, ids, precio_total).
-    """
-    try:
-        indice = HORAS_DISPONIBLES.index(hora_inicio)
-    except ValueError:
-        return False, "La hora seleccionada no es válida.", [], 0
-    if indice + 1 >= len(HORAS_DISPONIBLES):
-        return False, "No hay una hora siguiente disponible para reservar 2 horas.", [], 0
-    horas = [hora_inicio, HORAS_DISPONIBLES[indice + 1]]
-
-    conexion = obtener_conexion()
-    try:
-        conexion.execute("BEGIN IMMEDIATE")
-        cursor = conexion.cursor()
-        precios = []
-        for hora in horas:
-            if not hora_dentro_horario_negocio(hora, cancha_id=cancha["id"], conexion_externa=conexion):
-                conexion.rollback()
-                return False, f"La hora {hora} está fuera del horario del negocio.", [], 0
-            bloqueada = cursor.execute(
-                "SELECT id FROM horarios WHERE cancha_id=? AND fecha=? AND hora=? AND bloqueado=1",
-                (cancha["id"], fecha_iso, hora),
-            ).fetchone()
-            if bloqueada:
-                conexion.rollback()
-                return False, f"La hora {hora} está bloqueada por la cancha.", [], 0
-            ocupada = cursor.execute(
-                "SELECT id FROM reservas WHERE cancha_id=? AND fecha=? AND hora=? "
-                "AND estado IN ('confirmada','pendiente')",
-                (cancha["id"], fecha_iso, hora),
-            ).fetchone()
-            if ocupada:
-                conexion.rollback()
-                return False, f"Para reservar 2 horas necesitas que estén libres {horas[0]} y {hora}.", [], 0
-            precios.append(int(calcular_precio_turno(cancha["id"], fecha_iso, hora, cancha["precio"], conexion) or 0))
-
-        total = sum(precios)
-        ids = []
-        for hora, precio in zip(horas, precios):
-            cursor.execute(
-                """
-                INSERT INTO reservas (
-                    usuario_id, cancha_id, fecha, hora, estado,
-                    nombre_reserva, deporte_reserva, modalidad_reserva,
-                    origen, estado_pago, monto_abonado, precio_aplicado, telefono_reserva
-                ) VALUES (?, ?, ?, ?, 'confirmada', ?, ?, ?, 'web', 'pendiente', 0, ?, ?)
-                """,
-                (usuario_id, cancha["id"], fecha_iso, hora, nombre_reserva, deporte, modalidad, precio, telefono),
-            )
-            ids.append(cursor.lastrowid)
-        conexion.commit()
-        return True, f"Reserva de 2 horas confirmada ({horas[0]}–{horas[1]}).", ids, total
-    except sqlite3.IntegrityError:
-        conexion.rollback()
-        return False, "Ese turno acaba de ser reservado por otra persona.", [], 0
-    except sqlite3.OperationalError:
-        conexion.rollback()
-        return False, "El horario no está disponible en este momento. Intenta de nuevo.", [], 0
-    finally:
-        conexion.close()
+    from CanchaApp.services.reservas import crear_reserva_web_dos_horas
+    return crear_reserva_web_dos_horas(
+        usuario_id, cancha, fecha_iso, hora_inicio, nombre_reserva, telefono, deporte, modalidad,
+    )
 
 
 @reservas_bp.route("/reservar", methods=["POST"])

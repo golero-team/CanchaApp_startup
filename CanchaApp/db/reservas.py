@@ -2,8 +2,8 @@
 
 from datetime import timedelta
 
-from config import ahora_colombia, fecha_hora_colombia
-from db.connection import obtener_conexion
+from CanchaApp.config import ahora_colombia, fecha_hora_colombia
+from CanchaApp.db.connection import obtener_conexion
 
 
 ESTADOS_NO_CALIFICABLES = {"cancelada", "no_asistio"}

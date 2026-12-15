@@ -2,8 +2,8 @@
 
 import re
 
-from config import ahora_colombia
-from db.connection import obtener_conexion
+from CanchaApp.config import ahora_colombia
+from CanchaApp.db.connection import obtener_conexion
 
 COLOR_MARCA_DEFECTO = "#0066EE"
 

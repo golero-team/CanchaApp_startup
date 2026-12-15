@@ -1,10 +1,10 @@
 """Operaciones de base de datos para usuarios, perfil, favoritos y suscripciones."""
 
 from datetime import timedelta
-import sqlite3
+from CanchaApp.db import errors as sqlite3
 
-from config import MESES_GRATIS_BETA, hoy_colombia
-from db.connection import obtener_conexion
+from CanchaApp.config import MESES_GRATIS_BETA, hoy_colombia
+from CanchaApp.db.connection import obtener_conexion
 
 
 def registrar_usuario(nombre, correo, contrasena_hash, tipo_usuario, telefono=""):

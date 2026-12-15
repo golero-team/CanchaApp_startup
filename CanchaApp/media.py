@@ -6,7 +6,7 @@ import time
 
 from werkzeug.utils import secure_filename
 
-from config import CARPETA_IMAGENES, EXTENSIONES_PERMITIDAS
+from CanchaApp.config import CARPETA_IMAGENES, EXTENSIONES_PERMITIDAS
 
 try:  # Pillow ya viene instalado en el entorno; si no está, se guarda sin recompresión.
     from PIL import Image, ImageOps

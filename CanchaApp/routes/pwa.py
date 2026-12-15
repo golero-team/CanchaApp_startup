@@ -5,8 +5,8 @@ import os
 
 from flask import Blueprint, jsonify, make_response, request, send_from_directory, session
 
-from config import BASE_DIR, ahora_colombia, hoy_colombia
-from db.partidos import (
+from CanchaApp.config import BASE_DIR, ahora_colombia, hoy_colombia
+from CanchaApp.db.partidos import (
     actualizar_ultimo_recordatorio,
     crear_notificacion,
     marcar_notificaciones_enviadas,
@@ -14,7 +14,7 @@ from db.partidos import (
     obtener_notificaciones_recientes,
     obtener_resumen_novedades,
 )
-from db.usuarios import buscar_usuario_por_id
+from CanchaApp.db.usuarios import buscar_usuario_por_id
 
 pwa_bp = Blueprint("pwa", __name__)
 

@@ -4,7 +4,7 @@ from email.message import EmailMessage
 import os
 import smtplib
 
-from config import cargar_archivo_env
+from CanchaApp.config import cargar_archivo_env
 
 
 def enviar_correo_recuperacion(destinatario, codigo):
