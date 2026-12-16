@@ -25,12 +25,15 @@
         <div class="hero-contenido">
             <div class="hero-acento-linea" aria-hidden="true"></div>
             {% if session.get("usuario_id") %}
-                <h1>Hola, {{ session.get("usuario_nombre") }}</h1>
-                <p>Elige tu deporte y reserva tu próximo turno.</p>
+                <p class="eyebrow">Hola, {{ session.get("usuario_nombre") }}</p>
+                <h1 data-scramble>Tu próximo partido<br>empieza aquí.</h1>
+                <p>Elige tu deporte. Encuentra tu cancha. Vuelve a jugar.</p>
             {% else %}
-                <h1>Hola, bienvenido</h1>
+                <p class="eyebrow">Menos vueltas. Más juego.</p>
+                <h1 data-scramble>Tu próximo partido<br>empieza aquí.</h1>
                 <p>Encuentra canchas disponibles y arma tu partido.</p>
             {% endif %}
+            <a href="/canchas" class="btn btn-primario hero-cta">Encontrar cancha <span aria-hidden="true">↗</span></a>
         </div>
     </section>
 
@@ -99,7 +102,7 @@
                             {% if neg.logo %}
                                 <img src="{{ url_for('static', filename=neg.logo) }}" alt="{{ neg.nombre }}" style="width:100%;height:100%;border-radius:50%;object-fit:cover;">
                             {% else %}
-                                <span style="width:100%;height:100%;border-radius:50%;background:var(--blue);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:18px;">{{ (neg.nombre or '?')[:2] | upper }}</span>
+                                <span style="width:100%;height:100%;border-radius:50%;background:var(--action);color:var(--action-text);display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:18px;">{{ (neg.nombre or '?')[:2] | upper }}</span>
                             {% endif %}
                         </div>
                     </div>
@@ -172,7 +175,7 @@
             return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
         }
 
-        // Pin Ready Match: naranja #FF6B00 con borde navy #0B192C
+        // Pin Ready Match con los colores semánticos del tema.
         function pin() {
             return L.divIcon({
                 className: 'rm-pin',
@@ -208,16 +211,16 @@
                 var foto = n.foto_perfil || n.logo || '';
                 var logo = foto
                     ? '<img src="/static/' + esc(foto) + '" alt="" style="width:40px;height:40px;border-radius:8px;object-fit:cover;flex:none;">'
-                    : '<span style="width:40px;height:40px;border-radius:8px;background:#0B192C;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:800;flex:none;">' + esc((n.nombre || '?').slice(0, 2).toUpperCase()) + '</span>';
-                var distTxt = dist != null ? '<div style="font-size:11px;color:#0066EE;font-weight:700;margin-top:3px;">A ' + dist.toFixed(1) + ' km de ti</div>' : '';
-                var ciudad = n.ciudad ? '<div style="font-size:11px;color:#536175;">' + esc(n.ciudad) + '</div>' : '';
+                    : '<span class="map-logo">' + esc((n.nombre || '?').slice(0, 2).toUpperCase()) + '</span>';
+                var distTxt = dist != null ? '<div class="map-distance">A ' + dist.toFixed(1) + ' km de ti</div>' : '';
+                var ciudad = n.ciudad ? '<div class="texto-apoyo">' + esc(n.ciudad) + '</div>' : '';
                 var html = '<div style="min-width:170px;font-family:inherit;display:flex;gap:8px;align-items:flex-start;">' +
                     '<div style="flex:none;">' + logo + '</div>' +
                     '<div style="min-width:0;">' +
                         '<strong style="display:block;margin:0 0 2px;text-transform:capitalize;">' + esc(n.nombre || '') + '</strong>' +
                         ciudad + distTxt +
                     '</div></div>' +
-                    '<a href="/negocio/' + n.id + '" style="display:block;margin-top:8px;background:#FF6B00;color:#fff;padding:7px 8px;border-radius:8px;text-align:center;font-weight:700;font-size:12px;text-decoration:none;">Ver canchas y reservar</a>';
+                    '<a href="/negocio/' + n.id + '" class="btn btn-primario map-cta">Ver canchas y reservar</a>';
                 L.marker([lat, lng], { icon: pin() }).addTo(capaMarcas).bindPopup(html);
             });
         }

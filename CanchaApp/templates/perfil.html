@@ -14,7 +14,7 @@
             <div class="avatar-inicial">{{ usuario.nombre[0] | upper }}</div>
         {% endif %}
         <div style="min-width: 0;">
-            <h1>{{ usuario.nombre }}</h1>
+            <h2>{{ usuario.nombre }}</h2>
             <p>{{ usuario.correo }}</p>
             {% if usuario.telefono %}
                 <p style="margin-top: 1px;">Cel: {{ usuario.telefono }}</p>
@@ -41,7 +41,7 @@
     {% endif %}
 
     {% if usuario.tipo_usuario == "administrador" %}
-    <a href="{{ url_for('perfil.cambiar_modo_vista', modo='jugador') }}" class="btn btn-primario btn-ancho" style="margin: 4px 16px 12px;">Cambiar a Vista de Jugador / Comprador</a>
+    <a href="{{ url_for('perfil.cambiar_modo_vista', modo='jugador') }}" class="btn btn-borde profile-view-switch">Explorar como jugador <span aria-hidden="true">↗</span></a>
     {% endif %}
 
     <!-- Lista de ajustes con iconos en círculos de tonos suaves -->

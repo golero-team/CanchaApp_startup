@@ -1,10 +1,13 @@
 /* Service Worker de Ready Match (PWA instalable, caché inteligente y notificaciones) */
 
-const CACHE_NOMBRE = "ready-match-v6";
+const CACHE_NOMBRE = "ready-match-v7";
 const ARCHIVOS_BASE = [
     "/",
     "/manifest.json",
     "/static/style.css",
+    "/static/design.css",
+    "/static/theme.js",
+    "/static/design.js",
     "/static/pwa.js",
     "/static/lightbox.js",
     "/static/imagenes/logo_ready_match.png",

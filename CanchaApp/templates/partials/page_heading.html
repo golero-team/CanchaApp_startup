@@ -1,0 +1,32 @@
+{# One consistent introduction for existing workspaces; no extra navigation. #}
+{% set headings = {
+    'admin.ver_clientes_admin': ('Relaciones que vuelven', 'Tus clientes', 'Encuentra a tus jugadores y consulta su historial.'),
+    'admin.ver_reportes_admin': ('Tu negocio en números', 'Rendimiento', 'Revisa ingresos, cobros y ocupación en un solo lugar.'),
+    'admin.ver_recordatorios_admin': ('Antes del próximo partido', 'Avisa a tiempo', 'Contacta a tus clientes y lleva el control de los avisos.'),
+    'reservas.mis_reservas': ('Todo listo para jugar', 'Tus próximos partidos', 'Tus reservas confirmadas y el historial de tus canchas.'),
+    'perfil.ver_equipos': ('El partido empieza contigo', 'Tu plantilla, lista', 'Organiza tu equipo y prepárate para el próximo encuentro.'),
+    'perfil.mi_perfil': ('Tu espacio', 'Todo en un solo lugar', 'Tus datos, preferencias y accesos, siempre a mano.'),
+    'canchas.ver_canchas': ('Encuentra tu próximo partido', 'Elige dónde jugar', 'Explora canchas, compara horarios y reserva tu turno.'),
+    'partidos.buscar_rivales': ('Nos vemos en la cancha', 'Encuentra tu rival', 'Conecta con otros equipos y organiza el próximo encuentro.'),
+    'auth.login': ('Vuelve al juego', 'Qué bueno verte.', 'Entra a tu cuenta para continuar.'),
+    'auth.registro': ('Tu próximo equipo te espera', 'Empieza a jugar.', 'Crea tu cuenta en Ready Match.'),
+    'auth.olvide_contrasena': ('Recupera tu acceso', 'Volvamos al juego.', 'Te ayudamos a recuperar tu cuenta.'),
+    'auth.restablecer_contrasena': ('Un nuevo comienzo', 'Nueva contraseña', 'Elige una contraseña para volver a entrar.')
+} %}
+{% set heading = headings.get(request.endpoint) %}
+{% if request.endpoint == 'admin.panel_administrador' %}
+    {% if tab_activo == 'canchas' %}
+        {% set heading = ('Centro de gestión', 'Tus espacios deportivos', 'Tus negocios y canchas, organizados en un solo lugar.') %}
+    {% elif tab_activo == 'equipo' %}
+        {% set heading = ('Personas que hacen equipo', 'Quienes trabajan contigo', 'Gestiona los accesos de tu equipo de trabajo.') %}
+    {% else %}
+        {% set heading = ('Centro de gestión', 'Tu agenda, en orden.', 'Elige una cancha, revisa sus turnos y organiza el día.') %}
+    {% endif %}
+{% endif %}
+{% if heading and not cliente_detalle %}
+<header class="workspace-heading{% if request.endpoint == 'admin.panel_administrador' and cancha_activa %} workspace-heading-compact{% endif %}">
+    <p class="eyebrow">{{ heading[0] }}</p>
+    <h1>{{ heading[1] }}</h1>
+    <p>{{ heading[2] }}</p>
+</header>
+{% endif %}

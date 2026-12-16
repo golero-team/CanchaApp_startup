@@ -1,8 +1,9 @@
 {% extends "base.html" %}
 {% from "partials/negocio_macros.html" import logo_negocio, campos_negocio %}
 
-{% block titulo %}{{ 'Mi negocio' if tab_activo == 'canchas' else 'Agenda' }} - Ready Match{% endblock %}
-{% block encabezado_titulo %}{{ 'Mi negocio' if tab_activo == 'canchas' else 'Agenda' }}{% endblock %}
+{% set titulo_panel = 'Mi negocio' if tab_activo == 'canchas' else ('Equipo' if tab_activo == 'equipo' else 'Agenda') %}
+{% block titulo %}{{ titulo_panel }} - Ready Match{% endblock %}
+{% block encabezado_titulo %}{{ titulo_panel }}{% endblock %}
 
 {% block header_accion %}
     {% if tab_activo == "canchas" and puede_gestionar %}
@@ -83,10 +84,16 @@
                 >{{ c.nombre }}</a>
                 {% endfor %}
             </div>
-            <div class="barra-selector-cancha" style="justify-content: space-between;">
+            <div class="barra-selector-cancha agenda-toolbar">
                 <strong class="subtitulo">Agenda de {{ cancha_activa.nombre }}</strong>
                 {% if puede_gestionar and not modo_lectura %}
-                <button type="button" class="btn btn-borde btn-sm" onclick="abrirSheet('sheetReservaFija')">+ Reserva fija</button>
+                <details class="agenda-tools">
+                    <summary>Herramientas de agenda</summary>
+                    <div class="agenda-tools-menu">
+                        <button type="button" class="btn btn-borde btn-sm" onclick="abrirSheet('sheetReservaFija')">Crear reserva fija</button>
+                        <button type="button" class="btn btn-borde btn-sm" onclick="abrirSheet('sheetBloqueoMasivo')">Bloquear por lluvia o mantenimiento</button>
+                    </div>
+                </details>
                 {% endif %}
             </div>
 
@@ -121,7 +128,7 @@
                 <a href="/administrador?fecha={{ fecha_sel }}&vista=parrilla" class="{% if vista == 'parrilla' %}activo{% endif %}" role="tab">Vista Parrilla Horaria</a>
             </div>
 
-            {% if not modo_lectura and cancha_activa %}
+            {% if not modo_lectura and cancha_activa and not puede_gestionar %}
             <div class="bloqueo-masivo-barra">
                 <button type="button" class="btn btn-borde btn-sm" onclick="abrirSheet('sheetBloqueoMasivo')">
                     Bloqueo masivo · Lluvia / Mantenimiento

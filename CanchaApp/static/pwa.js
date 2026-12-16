@@ -55,13 +55,20 @@
         if (!items.length) return;
         // El ancho del indicador se adapta al número real de destinos (dueño/empleado/jugador).
         indicador.style.width = (100 / items.length) + "%";
-        var indiceActivo = 0;
+        var indiceActivo = -1;
         for (var i = 0; i < items.length; i++) {
             if (items[i].classList.contains("activo")) {
                 indiceActivo = i;
                 break;
             }
         }
+        // Sin destino activo (p. ej. pestaña Equipo) no se marca ninguno.
+        if (indiceActivo < 0) {
+            indicador.style.display = "none";
+            sessionStorage.removeItem("rm_nav_idx");
+            return;
+        }
+        indicador.style.display = "";
         // Si venimos de otra pestaña, animamos desde el índice previo guardado
         var previo = parseInt(sessionStorage.getItem("rm_nav_idx") || String(indiceActivo), 10);
         if (!reducirMovimiento && !isNaN(previo) && previo !== indiceActivo) {
@@ -202,28 +209,43 @@
     iniciarCarruselDestacadas();
 
     // 6. Control global de paneles inferiores (bottom sheets)
+    var sheetTriggers = new WeakMap();
+    function sheetFocusables(el) {
+        return Array.from(el.querySelectorAll('a[href], button, input, select, textarea, summary, [tabindex="0"]'))
+            .filter(function (item) { return !item.disabled && item.getClientRects().length; });
+    }
     window.abrirSheet = function (idSheet) {
         var el = document.getElementById(idSheet);
         if (!el) return;
+        sheetTriggers.set(el, document.activeElement);
         if (el.parentElement !== document.body) {
             document.body.appendChild(el);
             el.offsetWidth;
         }
         el.classList.add("abierto");
         document.body.style.overflow = "hidden";
+        el.setAttribute("role", "dialog");
+        el.setAttribute("aria-modal", "true");
+        if (!el.hasAttribute("aria-label") && !el.hasAttribute("aria-labelledby")) {
+            var heading = el.querySelector('.sheet-header h2');
+            if (heading) el.setAttribute('aria-label', heading.textContent.trim());
+        }
+        var first = sheetFocusables(el)[0];
+        if (first) first.focus({ preventScroll: true });
     };
 
     window.cerrarSheet = function (idSheet) {
         var el = document.getElementById(idSheet);
         if (!el) return;
         el.classList.remove("abierto");
-        document.body.style.overflow = "";
+        document.body.style.overflow = document.querySelector('.sheet-backdrop.abierto') ? 'hidden' : '';
+        var trigger = sheetTriggers.get(el);
+        if (trigger && trigger.isConnected) trigger.focus({ preventScroll: true });
     };
 
     document.addEventListener("click", function (e) {
         if (e.target && e.target.classList && e.target.classList.contains("sheet-backdrop")) {
-            e.target.classList.remove("abierto");
-            document.body.style.overflow = "";
+            window.cerrarSheet(e.target.id);
         }
         // Efecto "pop" al tocar el corazón de favorita
         var favBtn = e.target && e.target.closest ? e.target.closest(".btn-fav-mini") : null;
@@ -231,6 +253,25 @@
             favBtn.classList.remove("pop");
             favBtn.offsetWidth;
             favBtn.classList.add("pop");
+        }
+    });
+
+    document.addEventListener('keydown', function (event) {
+        var sheets = document.querySelectorAll('.sheet-backdrop.abierto');
+        var active = sheets[sheets.length - 1];
+        if (!active) return;
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            window.cerrarSheet(active.id);
+        } else if (event.key === 'Tab') {
+            var items = sheetFocusables(active);
+            if (!items.length) return;
+            var first = items[0], last = items[items.length - 1];
+            if (event.shiftKey && (document.activeElement === first || !active.contains(document.activeElement))) {
+                event.preventDefault(); last.focus();
+            } else if (!event.shiftKey && (document.activeElement === last || !active.contains(document.activeElement))) {
+                event.preventDefault(); first.focus();
+            }
         }
     });
 

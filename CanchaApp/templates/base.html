@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="theme-color" content="#0D182C">
+    <meta name="theme-color" content="#EEEAE2">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="Ready Match">
@@ -16,6 +16,8 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='design.css') }}">
+    <script src="{{ url_for('static', filename='theme.js') }}"></script>
     <script>
         /* Formatea horas internas HH:MM (24h) solo para mostrarlas como H:MM AM/PM. */
         function formatHora12h(hora24) {
@@ -35,7 +37,8 @@
         }
     </script>
 </head>
-<body data-usuario-logueado="{{ '1' if session.get('usuario_id') else '0' }}">
+<body data-page="{{ request.endpoint }}" data-usuario-logueado="{{ '1' if session.get('usuario_id') else '0' }}">
+    <a href="#contenido" class="skip-link">Saltar al contenido</a>
 
     <div class="app-shell">
         <!-- Encabezado compacto de app móvil: título, volver opcional y máximo una acción -->
@@ -65,6 +68,9 @@
                     <a href="/login" class="btn-texto-barra">Entrar</a>
                 {% endif %}
             {% endblock %}
+            <button type="button" id="themeToggle" class="btn-icono-barra theme-toggle" aria-label="Cambiar tema" title="Cambiar tema" hidden>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20.5 13A8.5 8.5 0 0 1 11 3.5 8.5 8.5 0 1 0 20.5 13Z"/></svg>
+            </button>
         </header>
 
         <!-- Avisos flash discretos tipo toast -->
@@ -90,7 +96,8 @@
         {% endif %}
 
         <!-- Pantalla activa -->
-        <main class="app-screen">
+        <main class="app-screen" id="contenido" tabindex="-1">
+            {% include 'partials/page_heading.html' %}
             {% block contenido %}{% endblock %}
         </main>
 
@@ -217,5 +224,6 @@
 
     <script src="{{ url_for('static', filename='pwa.js') }}"></script>
     <script src="{{ url_for('static', filename='lightbox.js') }}"></script>
+    <script src="{{ url_for('static', filename='design.js') }}"></script>
 </body>
 </html>

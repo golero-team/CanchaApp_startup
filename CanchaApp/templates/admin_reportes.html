@@ -5,7 +5,7 @@
 
 {% block contenido %}
     <!-- Filtros de cancha y periodo -->
-    <form method="GET" action="/administrador/reportes" class="seccion-compacta" style="background: var(--surface); border-bottom: 1px solid var(--border);">
+    <form method="GET" action="/administrador/reportes" class="seccion-compacta report-filters">
         <input type="hidden" name="modo" value="{{ modo }}">
 
         {% set segmentado_opciones = [
