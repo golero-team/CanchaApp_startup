@@ -121,7 +121,11 @@ button:not(:disabled), summary { cursor: pointer; }
 .workspace-heading > p:last-child { color: var(--muted); font-size: 15px; max-width: 580px; }
 .workspace-heading.workspace-heading-compact { padding-bottom: 20px; }
 .workspace-heading-compact h1 { font-size: clamp(28px, 3vw, 38px); }
-.topbar-marca { background: #1F2428; border-radius: 999px; padding-inline: 12px; }
+/* Marca sin fondo: el lockup usa letras oscuras en tema claro y blancas en oscuro. */
+.topbar-marca { padding-inline: 4px; border-radius: 12px; }
+.logo-letras-claras { display: none; }
+:root[data-theme="dark"] .logo-letras-claras { display: block; }
+:root[data-theme="dark"] .logo-letras-oscuras { display: none; }
 .titulo-pantalla { font-size: 28px; letter-spacing: -.035em; }
 .subtitulo, .nd-seccion-titulo { font-size: 19px; letter-spacing: -.025em; }
 .texto-apoyo { font-size: 13px; line-height: 1.6; }
