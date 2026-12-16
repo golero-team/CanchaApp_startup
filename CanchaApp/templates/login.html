@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block titulo %}Iniciar sesión - Ready Match{% endblock %}
+{% block titulo %}Iniciar sesión - Golero{% endblock %}
 {% block topbar_clase %}topbar-clara{% endblock %}
 
 {% block volver %}
@@ -19,7 +19,7 @@
     {% set error_actual = campo_error if campo_error is defined and campo_error else '' %}
     <section class="seccion">
         <p class="texto-apoyo" style="margin-bottom: 16px;">
-            Ingresa con tu correo y contraseña para acceder a Ready Match.
+            Ingresa con tu correo y contraseña para acceder a Golero.
         </p>
 
         <form method="POST" action="/login" id="formLogin" novalidate>

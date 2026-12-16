@@ -1,4 +1,4 @@
-# Sistema visual de Ready Match
+# Sistema visual de Golero
 
 La interfaz adapta la composición de la referencia BIO CWT a las pantallas
 existentes de reservas: espacio entre secciones, titulares con jerarquía,

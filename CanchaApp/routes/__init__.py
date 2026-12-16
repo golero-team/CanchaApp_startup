@@ -1,4 +1,4 @@
-"""Registro de blueprints organizados por pantalla de Ready Match."""
+"""Registro de blueprints organizados por pantalla de Golero."""
 
 from CanchaApp.routes.admin import admin_bp
 from CanchaApp.routes.auth import auth_bp

@@ -1,4 +1,4 @@
-# Arquitectura y operación de Ready Match
+# Arquitectura y operación de Golero
 
 ## Estructura
 

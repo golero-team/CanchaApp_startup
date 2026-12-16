@@ -568,7 +568,7 @@ def aceptar_solicitud_atomica(solicitud_id, capitan_publicador_id):
                 conexion.rollback()
                 return False, "Esta cancha ya fue ocupada en ese horario; acuerden otra hora o cancha", None
 
-            nombre_reserva = f"Partido Ready Match: {solicitud['nombre_publicador']} vs {solicitud['nombre_retador']}"[:120]
+            nombre_reserva = f"Partido Golero: {solicitud['nombre_publicador']} vs {solicitud['nombre_retador']}"[:120]
             precio_aplicado = conexion.execute(
                 """
                 SELECT precio FROM tarifas_cancha

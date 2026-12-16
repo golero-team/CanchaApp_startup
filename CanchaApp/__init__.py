@@ -1,4 +1,4 @@
-"""Fábrica de la aplicación Ready Match."""
+"""Fábrica de la aplicación Golero."""
 
 import os
 

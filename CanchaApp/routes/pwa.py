@@ -33,12 +33,12 @@ def _construir_mensaje_recordatorio():
         )
     if ultima_cancha and total_turnos > 0:
         return (
-            "Turnos disponibles en Ready Match",
+            "Turnos disponibles en Golero",
             f"{ultima_cancha['nombre']} y {total_turnos} horarios activos te esperan.",
             "/canchas",
         )
     return (
-        "Vuelve a jugar con Ready Match",
+        "Vuelve a jugar con Golero",
         "Explora canchas de fútbol, baloncesto y voleibol y arma tu partido.",
         "/canchas",
     )

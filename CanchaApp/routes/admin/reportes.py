@@ -130,7 +130,7 @@ def exportar_reporte_excel():
     azul_fill = PatternFill("solid", fgColor="0D1B34")
     blanco_bold = Font(color="FFFFFF", bold=True)
 
-    ws.append(["Ready Match — Reporte de Ganancias"])
+    ws.append(["Golero — Reporte de Ganancias"])
     ws["A1"].font = Font(size=13, bold=True, color="0D1B34")
     ws.append(["Cancha:", nombre_cancha, "Periodo:", f"{modo.capitalize()} {periodo}"])
     ws.append([])
@@ -186,7 +186,7 @@ def exportar_reporte_excel():
     return send_file(
         salida,
         as_attachment=True,
-        download_name=f"ready_match_reporte_{periodo}.xlsx",
+        download_name=f"golero_reporte_{periodo}.xlsx",
         mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     )
 
@@ -209,7 +209,7 @@ def exportar_reporte_pdf():
     estilos = getSampleStyleSheet()
     elementos = []
 
-    elementos.append(Paragraph("Ready Match — Reporte de Ganancias y Control", estilos["Title"]))
+    elementos.append(Paragraph("Golero — Reporte de Ganancias y Control", estilos["Title"]))
     elementos.append(Paragraph(f"Establecimiento: <b>{nombre_cancha}</b> | Periodo: <b>{modo.capitalize()} {periodo}</b>", estilos["Normal"]))
     elementos.append(Spacer(1, 12))
 
@@ -293,6 +293,6 @@ def exportar_reporte_pdf():
     return send_file(
         salida,
         as_attachment=True,
-        download_name=f"ready_match_reporte_{periodo}.pdf",
+        download_name=f"golero_reporte_{periodo}.pdf",
         mimetype="application/pdf",
     )

@@ -1,4 +1,4 @@
-/* Ready Match — PWA, notificaciones, paneles inferiores y microinteracciones vanilla */
+/* Golero — PWA, notificaciones, paneles inferiores y microinteracciones vanilla */
 
 (function () {
     var registroSW = null;
@@ -282,7 +282,7 @@
             body: notif.mensaje,
             icon: "/static/imagenes/icon-192.png",
             badge: "/static/imagenes/icon-192.png",
-            tag: "ready-match-" + notif.id,
+            tag: "golero-" + notif.id,
             data: { url: notif.url || "/" }
         };
         if (registroSW && typeof registroSW.showNotification === "function") {
@@ -391,7 +391,7 @@
             });
     };
 
-    window.activarNotificacionesReadyMatch = function () {
+    window.activarNotificacionesGolero = function () {
         if (!("Notification" in window)) return;
         Notification.requestPermission().then(function (permiso) {
             actualizarEstadoNotifUI();
@@ -399,9 +399,9 @@
         });
     };
 
-    window.probarNotificacionReadyMatch = function () {
+    window.probarNotificacionGolero = function () {
         if (!("Notification" in window) || Notification.permission !== "granted") {
-            window.activarNotificacionesReadyMatch();
+            window.activarNotificacionesGolero();
             return;
         }
         fetch("/api/notificaciones/prueba", {

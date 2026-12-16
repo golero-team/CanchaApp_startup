@@ -27,7 +27,7 @@ def _verificar_sqlite_existe(app):
     if ruta.exists() or app.config.get("TESTING") or os.environ.get("INICIALIZAR_BD", "0") == "1":
         return
     raise FileNotFoundError(
-        f"[Ready Match] No se encontró la base de datos en la ruta esperada: {ruta}\n"
+        f"[Golero] No se encontró la base de datos en la ruta esperada: {ruta}\n"
         "La aplicación se detuvo para evitar crear una base vacía por accidente.\n"
         "Restaura una copia desde backups/ o inicia intencionalmente una base nueva con "
         "INICIALIZAR_BD=1 python app.py."

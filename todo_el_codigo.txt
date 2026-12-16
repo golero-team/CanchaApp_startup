@@ -603,7 +603,7 @@ def construir_enlace_whatsapp_recordatorio(nombre_cliente, telefono, nombre_canc
         return ""
     mensaje = (
         f"Hola {nombre_cliente}, te recordamos tu reserva en {nombre_cancha} "
-        f"el {fecha_iso} a las {hora_hm}. Â¡Te esperamos! â€” Ready Match"
+        f"el {fecha_iso} a las {hora_hm}. Â¡Te esperamos! â€” Golero"
     )
     return f"https://wa.me/{tel_wa}?text={quote(mensaje)}"
 
@@ -1609,7 +1609,7 @@ def obtener_reservas_por_usuario(usuario_id):
 
 ==================== C:\Users\jhoan\Desktop\CanchaApp_startup-main\CanchaApp\db\connection.py ====================
 
-"""ConexiÃ³n SQLite protegida y migraciones consolidadas, seguras e idempotentes de Ready Match."""
+"""ConexiÃ³n SQLite protegida y migraciones consolidadas, seguras e idempotentes de Golero."""
 
 from datetime import timedelta
 import os
@@ -1631,7 +1631,7 @@ def _verificar_bd_existe(ruta=RUTA_BD, permitir_crear=False):
     if permitir_crear or os.environ.get("INICIALIZAR_BD", "0") == "1":
         return
     raise FileNotFoundError(
-        f"[Ready Match] No se encontrÃ³ la base de datos en la ruta esperada: {ruta}\n"
+        f"[Golero] No se encontrÃ³ la base de datos en la ruta esperada: {ruta}\n"
         "La aplicaciÃ³n se detuvo para evitar crear una base vacÃ­a por accidente.\n"
         "Restaura una copia desde backups/ o inicia intencionalmente una base nueva con "
         "INICIALIZAR_BD=1 python app.py."
@@ -2755,7 +2755,7 @@ def obtener_ids_favoritos(usuario_id):
 
 ==================== C:\Users\jhoan\Desktop\CanchaApp_startup-main\CanchaApp\db\__init__.py ====================
 
-"""Paquete de acceso a datos SQLite de Ready Match (importar directamente desde cada submÃ³dulo)."""
+"""Paquete de acceso a datos SQLite de Golero (importar directamente desde cada submÃ³dulo)."""
 
 ==================== C:\Users\jhoan\Desktop\CanchaApp_startup-main\CanchaApp\routes\admin.py ====================
 
@@ -3365,7 +3365,7 @@ def exportar_reporte_excel():
     blanco_bold = Font(color="FFFFFF", bold=True)
     bold = Font(bold=True)
 
-    ws.append(["Ready Match â€” Reporte de Ganancias"])
+    ws.append(["Golero â€” Reporte de Ganancias"])
     ws["A1"].font = Font(size=13, bold=True, color="0D1B34")
     ws.append(["Cancha:", nombre_cancha, "Periodo:", f"{modo.capitalize()} {periodo}"])
     ws.append([])
@@ -3416,7 +3416,7 @@ def exportar_reporte_excel():
     return send_file(
         salida,
         as_attachment=True,
-        download_name=f"ready_match_reporte_{periodo}.xlsx",
+        download_name=f"golero_reporte_{periodo}.xlsx",
         mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     )
 
@@ -3439,7 +3439,7 @@ def exportar_reporte_pdf():
     estilos = getSampleStyleSheet()
     elementos = []
 
-    elementos.append(Paragraph("Ready Match â€” Reporte de Ganancias y Control", estilos["Title"]))
+    elementos.append(Paragraph("Golero â€” Reporte de Ganancias y Control", estilos["Title"]))
     elementos.append(Paragraph(f"Establecimiento: <b>{nombre_cancha}</b> | Periodo: <b>{modo.capitalize()} {periodo}</b>", estilos["Normal"]))
     elementos.append(Spacer(1, 12))
 
@@ -3507,7 +3507,7 @@ def exportar_reporte_pdf():
     return send_file(
         salida,
         as_attachment=True,
-        download_name=f"ready_match_reporte_{periodo}.pdf",
+        download_name=f"golero_reporte_{periodo}.pdf",
         mimetype="application/pdf",
     )
 
@@ -4373,7 +4373,7 @@ def responder_solicitud_rival(solicitud_id):
         actualizar_estado_solicitud(solicitud_id, "aceptada")
         crear_notificacion(
             solicitud["capitan_retador_id"],
-            "Partido aceptado en Ready Match",
+            "Partido aceptado en Golero",
             f"{solicitud['nombre_publicador']} aceptÃ³ jugar contra {solicitud['nombre_retador']} el {solicitud['fecha']} a las {solicitud['hora']}.",
             "/rivales?tab=solicitudes",
             "partido",
@@ -4690,12 +4690,12 @@ def _construir_mensaje_recordatorio():
         )
     if ultima_cancha and total_turnos > 0:
         return (
-            "Turnos disponibles en Ready Match",
+            "Turnos disponibles en Golero",
             f"{ultima_cancha['nombre']} y {total_turnos} horarios activos te esperan.",
             "/canchas",
         )
     return (
-        "Vuelve a jugar con Ready Match",
+        "Vuelve a jugar con Golero",
         "Explora canchas de fÃºtbol, baloncesto y voleibol y arma tu partido.",
         "/canchas",
     )
@@ -5011,7 +5011,7 @@ def cancelar_mi_reserva(reserva_id):
 
 ==================== C:\Users\jhoan\Desktop\CanchaApp_startup-main\CanchaApp\routes\__init__.py ====================
 
-"""Registro de blueprints organizados por pantalla de Ready Match."""
+"""Registro de blueprints organizados por pantalla de Golero."""
 
 from routes.admin import admin_bp
 from routes.auth import auth_bp
@@ -5040,8 +5040,8 @@ def registrar_rutas(app):
 
 {
   "id": "/",
-  "name": "Ready Match â€” Canchas y Partidos",
-  "short_name": "Ready Match",
+  "name": "Golero â€” Canchas y Partidos",
+  "short_name": "Golero",
   "description": "Reserva canchas de fÃºtbol, baloncesto y voleibol, organiza tu equipo y encuentra rivales.",
   "start_url": "/",
   "scope": "/",
@@ -5082,7 +5082,7 @@ def registrar_rutas(app):
 
 ==================== C:\Users\jhoan\Desktop\CanchaApp_startup-main\CanchaApp\static\pwa.js ====================
 
-/* Ready Match â€” PWA, notificaciones, paneles inferiores y microinteracciones vanilla */
+/* Golero â€” PWA, notificaciones, paneles inferiores y microinteracciones vanilla */
 
 (function () {
     var registroSW = null;
@@ -5322,7 +5322,7 @@ def registrar_rutas(app):
             body: notif.mensaje,
             icon: "/static/imagenes/icon-192.png",
             badge: "/static/imagenes/icon-192.png",
-            tag: "ready-match-" + notif.id,
+            tag: "golero-" + notif.id,
             data: { url: notif.url || "/" }
         };
         if (registroSW && typeof registroSW.showNotification === "function") {
@@ -5431,7 +5431,7 @@ def registrar_rutas(app):
             });
     };
 
-    window.activarNotificacionesReadyMatch = function () {
+    window.activarNotificacionesGolero = function () {
         if (!("Notification" in window)) return;
         Notification.requestPermission().then(function (permiso) {
             actualizarEstadoNotifUI();
@@ -5439,9 +5439,9 @@ def registrar_rutas(app):
         });
     };
 
-    window.probarNotificacionReadyMatch = function () {
+    window.probarNotificacionGolero = function () {
         if (!("Notification" in window) || Notification.permission !== "granted") {
-            window.activarNotificacionesReadyMatch();
+            window.activarNotificacionesGolero();
             return;
         }
         fetch("/api/notificaciones/prueba", {
@@ -5487,7 +5487,7 @@ def registrar_rutas(app):
 
 ==================== C:\Users\jhoan\Desktop\CanchaApp_startup-main\CanchaApp\static\style.css ====================
 
-/* Ready Match â€” Sistema visual mobile-first: orden en estructura, vida en superficie */
+/* Golero â€” Sistema visual mobile-first: orden en estructura, vida en superficie */
 
 :root {
     /* Azules de marca */
@@ -7763,13 +7763,13 @@ textarea {
 
 ==================== C:\Users\jhoan\Desktop\CanchaApp_startup-main\CanchaApp\static\sw.js ====================
 
-/* Service Worker de Ready Match (PWA instalable y notificaciones) */
+/* Service Worker de Golero (PWA instalable y notificaciones) */
 
-const CACHE_NOMBRE = "ready-match-v5";
+const CACHE_NOMBRE = "golero-v1";
 const ARCHIVOS_BASE = [
     "/static/style.css",
     "/static/pwa.js",
-    "/static/imagenes/logo_ready_match.png",
+    "/static/imagenes/logo_golero.png",
     "/static/imagenes/icon-192.png",
     "/static/imagenes/icon-512.png"
 ];
@@ -8037,7 +8037,7 @@ self.addEventListener("notificationclick", function (evento) {
 {% extends "base.html" %}
 {% from "partials/negocio_macros.html" import logo_negocio %}
 
-{% block titulo %}{{ 'Mi negocio' if tab_activo == 'canchas' else 'Agenda' }} - Ready Match{% endblock %}
+{% block titulo %}{{ 'Mi negocio' if tab_activo == 'canchas' else 'Agenda' }} - Golero{% endblock %}
 {% block encabezado_titulo %}{{ 'Mi negocio' if tab_activo == 'canchas' else 'Agenda' }}{% endblock %}
 
 {% block header_accion %}
@@ -8901,7 +8901,7 @@ self.addEventListener("notificationclick", function (evento) {
 
 {% extends "base.html" %}
 
-{% block titulo %}Clientes - Ready Match{% endblock %}
+{% block titulo %}Clientes - Golero{% endblock %}
 
 {% block volver %}
     {% if cliente_detalle %}
@@ -9000,7 +9000,7 @@ self.addEventListener("notificationclick", function (evento) {
 
 {% extends "base.html" %}
 
-{% block titulo %}Recordatorios - Ready Match{% endblock %}
+{% block titulo %}Recordatorios - Golero{% endblock %}
 
 {% block volver %}
     <a href="/administrador" class="btn-icono-barra" aria-label="Volver a Agenda">
@@ -9078,7 +9078,7 @@ self.addEventListener("notificationclick", function (evento) {
 
 {% extends "base.html" %}
 
-{% block titulo %}Reportes - Ready Match{% endblock %}
+{% block titulo %}Reportes - Golero{% endblock %}
 {% block encabezado_titulo %}Reportes{% endblock %}
 
 {% block contenido %}
@@ -9242,9 +9242,9 @@ self.addEventListener("notificationclick", function (evento) {
     <meta name="theme-color" content="#0D182C">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
-    <meta name="apple-mobile-web-app-title" content="Ready Match">
+    <meta name="apple-mobile-web-app-title" content="Golero">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>{% block titulo %}Ready Match{% endblock %}</title>
+    <title>{% block titulo %}Golero{% endblock %}</title>
     <link rel="manifest" href="/manifest.json">
     <link rel="icon" type="image/png" href="{{ url_for('static', filename='imagenes/icon-192.png') }}">
     <link rel="apple-touch-icon" href="{{ url_for('static', filename='imagenes/icon-192.png') }}">
@@ -9261,7 +9261,7 @@ self.addEventListener("notificationclick", function (evento) {
             <div class="topbar-izq">
                 {% block header_izq %}
                     {% block volver %}{% endblock %}
-                    <span class="topbar-titulo">{% block encabezado_titulo %}Ready Match{% endblock %}</span>
+                    <span class="topbar-titulo">{% block encabezado_titulo %}Golero{% endblock %}</span>
                 {% endblock %}
             </div>
 
@@ -9408,10 +9408,10 @@ self.addEventListener("notificationclick", function (evento) {
             <div class="sheet-body">
                 <p id="estadoNotifTexto" class="texto-apoyo" style="margin-bottom: 10px;">Comprobando estado...</p>
                 <div class="fila-botones" style="margin-top: 0; margin-bottom: 14px;">
-                    <button type="button" id="btnActivarNotif" class="btn btn-primario btn-sm" onclick="activarNotificacionesReadyMatch()" style="display: none;">
+                    <button type="button" id="btnActivarNotif" class="btn btn-primario btn-sm" onclick="activarNotificacionesGolero()" style="display: none;">
                         Activar avisos
                     </button>
-                    <button type="button" id="btnProbarNotif" class="btn btn-borde btn-sm" onclick="probarNotificacionReadyMatch()" style="display: none;">
+                    <button type="button" id="btnProbarNotif" class="btn btn-borde btn-sm" onclick="probarNotificacionGolero()" style="display: none;">
                         Probar aviso
                     </button>
                 </div>
@@ -9429,7 +9429,7 @@ self.addEventListener("notificationclick", function (evento) {
 
 {% extends "base.html" %}
 
-{% block titulo %}Canchas - Ready Match{% endblock %}
+{% block titulo %}Canchas - Golero{% endblock %}
 {% block encabezado_titulo %}Canchas{% endblock %}
 
 {% block header_accion %}
@@ -9700,7 +9700,7 @@ self.addEventListener("notificationclick", function (evento) {
 
 {% extends "base.html" %}
 
-{% block titulo %}Mis equipos - Ready Match{% endblock %}
+{% block titulo %}Mis equipos - Golero{% endblock %}
 
 {% block volver %}
     <a href="/perfil" class="btn-icono-barra" aria-label="Volver a Perfil">
@@ -9923,11 +9923,11 @@ self.addEventListener("notificationclick", function (evento) {
 
 {% extends "base.html" %}
 
-{% block titulo %}Ready Match{% endblock %}
+{% block titulo %}Golero{% endblock %}
 
 {% block header_izq %}
-    <a href="/" class="topbar-marca" aria-label="Ready Match">
-        <img src="{{ url_for('static', filename='imagenes/logo_ready_match.png') }}" alt="Ready Match" class="topbar-logo-img" width="120" height="30">
+    <a href="/" class="topbar-marca" aria-label="Golero">
+        <img src="{{ url_for('static', filename='imagenes/logo_golero.png') }}" alt="Golero" class="topbar-logo-img" width="120" height="30">
     </a>
 {% endblock %}
 
@@ -10076,7 +10076,7 @@ self.addEventListener("notificationclick", function (evento) {
 
 {% extends "base.html" %}
 
-{% block titulo %}Iniciar sesiÃ³n - Ready Match{% endblock %}
+{% block titulo %}Iniciar sesiÃ³n - Golero{% endblock %}
 {% block topbar_clase %}topbar-clara{% endblock %}
 
 {% block volver %}
@@ -10093,7 +10093,7 @@ self.addEventListener("notificationclick", function (evento) {
 {% block contenido %}
     <section class="seccion">
         <p class="texto-apoyo" style="margin-bottom: 16px;">
-            Ingresa con tu correo y contraseÃ±a para acceder a Ready Match.
+            Ingresa con tu correo y contraseÃ±a para acceder a Golero.
         </p>
 
         <form method="POST" action="/login">
@@ -10124,7 +10124,7 @@ self.addEventListener("notificationclick", function (evento) {
 
 {% extends "base.html" %}
 
-{% block titulo %}Mis reservas - Ready Match{% endblock %}
+{% block titulo %}Mis reservas - Golero{% endblock %}
 {% block encabezado_titulo %}Mis reservas{% endblock %}
 
 {% block contenido %}
@@ -10184,7 +10184,7 @@ self.addEventListener("notificationclick", function (evento) {
 {% extends "base.html" %}
 {% from "partials/negocio_macros.html" import logo_negocio %}
 
-{% block titulo %}{{ negocio.nombre }} - Ready Match{% endblock %}
+{% block titulo %}{{ negocio.nombre }} - Golero{% endblock %}
 
 {% block volver %}
     <a href="/canchas" class="btn-icono-barra" aria-label="Volver a canchas">
@@ -10242,7 +10242,7 @@ self.addEventListener("notificationclick", function (evento) {
 
 {% extends "base.html" %}
 
-{% block titulo %}Recuperar contraseÃ±a - Ready Match{% endblock %}
+{% block titulo %}Recuperar contraseÃ±a - Golero{% endblock %}
 {% block topbar_clase %}topbar-clara{% endblock %}
 
 {% block volver %}
@@ -10281,7 +10281,7 @@ self.addEventListener("notificationclick", function (evento) {
 
 {% extends "base.html" %}
 
-{% block titulo %}Perfil - Ready Match{% endblock %}
+{% block titulo %}Perfil - Golero{% endblock %}
 {% block encabezado_titulo %}Perfil{% endblock %}
 
 {% block contenido %}
@@ -10536,7 +10536,7 @@ self.addEventListener("notificationclick", function (evento) {
 
 {% extends "base.html" %}
 
-{% block titulo %}Crear cuenta - Ready Match{% endblock %}
+{% block titulo %}Crear cuenta - Golero{% endblock %}
 {% block topbar_clase %}topbar-clara{% endblock %}
 
 {% block volver %}
@@ -10588,7 +10588,7 @@ self.addEventListener("notificationclick", function (evento) {
 
             <div class="campo" id="bloque-codigo-admin" style="display: none;">
                 <label for="codigo_admin">CÃ³digo de administrador</label>
-                <input type="password" id="codigo_admin" name="codigo_admin" placeholder="CÃ³digo entregado por Ready Match">
+                <input type="password" id="codigo_admin" name="codigo_admin" placeholder="CÃ³digo entregado por Golero">
             </div>
 
             <button type="submit" class="btn btn-primario btn-ancho" style="margin-top: 6px;">Registrarme</button>
@@ -10621,7 +10621,7 @@ self.addEventListener("notificationclick", function (evento) {
 {% extends "base.html" %}
 {% from "partials/negocio_macros.html" import logo_negocio %}
 
-{% block titulo %}{{ cancha.nombre }} - Ready Match{% endblock %}
+{% block titulo %}{{ cancha.nombre }} - Golero{% endblock %}
 
 {% block volver %}
     <a href="/canchas" class="btn-icono-barra" aria-label="Volver a canchas">
@@ -10849,7 +10849,7 @@ self.addEventListener("notificationclick", function (evento) {
 
 {% extends "base.html" %}
 
-{% block titulo %}Restablecer contraseÃ±a - Ready Match{% endblock %}
+{% block titulo %}Restablecer contraseÃ±a - Golero{% endblock %}
 {% block topbar_clase %}topbar-clara{% endblock %}
 
 {% block volver %}
@@ -10896,7 +10896,7 @@ self.addEventListener("notificationclick", function (evento) {
 
 {% extends "base.html" %}
 
-{% block titulo %}Partidos - Ready Match{% endblock %}
+{% block titulo %}Partidos - Golero{% endblock %}
 {% block encabezado_titulo %}Partidos{% endblock %}
 
 {% block header_accion %}
@@ -11230,7 +11230,7 @@ self.addEventListener("notificationclick", function (evento) {
 
 ==================== C:\Users\jhoan\Desktop\CanchaApp_startup-main\CanchaApp\app.py ====================
 
-"""Punto de entrada principal de Ready Match (Flask + SQLite + PWA)."""
+"""Punto de entrada principal de Golero (Flask + SQLite + PWA)."""
 
 import os
 
@@ -11306,7 +11306,7 @@ if __name__ == "__main__":
 
 ==================== C:\Users\jhoan\Desktop\CanchaApp_startup-main\CanchaApp\config.py ====================
 
-"""ConfiguraciÃ³n centralizada y catÃ¡logos deportivos de Ready Match."""
+"""ConfiguraciÃ³n centralizada y catÃ¡logos deportivos de Golero."""
 
 from datetime import datetime, timedelta, timezone
 import os
@@ -11462,7 +11462,7 @@ def obtener_secret_key():
     if clave:
         return clave
     print(
-        "[Ready Match - Advertencia] SECRET_KEY no estÃ¡ definida en .env. "
+        "[Golero - Advertencia] SECRET_KEY no estÃ¡ definida en .env. "
         "Se usarÃ¡ una clave temporal solo para esta ejecuciÃ³n. Configura SECRET_KEY en .env."
     )
     return secrets.token_hex(32)
@@ -11473,7 +11473,7 @@ def obtener_codigo_admin():
     codigo = (os.environ.get("CODIGO_ADMIN_RM") or "").strip()
     if not codigo:
         print(
-            "[Ready Match - Advertencia] CODIGO_ADMIN_RM no estÃ¡ definido en .env. "
+            "[Golero - Advertencia] CODIGO_ADMIN_RM no estÃ¡ definido en .env. "
             "El registro de nuevos administradores permanecerÃ¡ bloqueado hasta configurarlo."
         )
     return codigo
@@ -11499,7 +11499,7 @@ def imagen_por_defecto_deporte(deporte):
 
 ==================== C:\Users\jhoan\Desktop\CanchaApp_startup-main\CanchaApp\mailer.py ====================
 
-"""EnvÃ­o de correo de recuperaciÃ³n de contraseÃ±a para Ready Match."""
+"""EnvÃ­o de correo de recuperaciÃ³n de contraseÃ±a para Golero."""
 
 from email.message import EmailMessage
 import os
@@ -11516,16 +11516,16 @@ def enviar_correo_recuperacion(destinatario, codigo):
     clave_aplicacion = os.environ.get("CLAVE_CORREO_APP", "").replace(" ", "").strip()
 
     if not correo_remitente or not clave_aplicacion:
-        print(f"[Ready Match - Gmail sin configurar] CÃ³digo de recuperaciÃ³n para {destinatario}: {codigo}")
+        print(f"[Golero - Gmail sin configurar] CÃ³digo de recuperaciÃ³n para {destinatario}: {codigo}")
         return False
 
     mensaje = EmailMessage()
-    mensaje["Subject"] = "CÃ³digo de recuperaciÃ³n de contraseÃ±a - Ready Match"
-    mensaje["From"] = f"Ready Match <{correo_remitente}>"
+    mensaje["Subject"] = "CÃ³digo de recuperaciÃ³n de contraseÃ±a - Golero"
+    mensaje["From"] = f"Golero <{correo_remitente}>"
     mensaje["To"] = destinatario
     mensaje.set_content(
         f"Hola,\n\n"
-        f"Recibimos una solicitud para cambiar tu contraseÃ±a en Ready Match.\n"
+        f"Recibimos una solicitud para cambiar tu contraseÃ±a en Golero.\n"
         f"Tu cÃ³digo de recuperaciÃ³n es: {codigo}\n\n"
         f"Este cÃ³digo vence en 15 minutos.\n"
         f"Si no solicitaste este cambio, puedes ignorar este correo.\n"
@@ -11537,7 +11537,7 @@ def enviar_correo_recuperacion(destinatario, codigo):
             servidor.send_message(mensaje)
         return True
     except Exception as error:
-        print(f"[Ready Match - Error SMTP] No se pudo enviar el correo: {error}")
+        print(f"[Golero - Error SMTP] No se pudo enviar el correo: {error}")
         return False
 
 ==================== C:\Users\jhoan\Desktop\CanchaApp_startup-main\CanchaApp\media.py ====================

@@ -34,7 +34,7 @@ def obtener_agenda_dia(cancha_id, fecha_iso):
         return []
     precio_base = int(cancha["precio"])
     negocio_id = cancha["negocio_id"]
-    nombre_negocio = cancha["negocio_nombre"] or cancha["cancha_nombre"] or "Ready Match"
+    nombre_negocio = cancha["negocio_nombre"] or cancha["cancha_nombre"] or "Golero"
 
     # Filtrar franjas al horario maestro del negocio [hora_apertura, hora_cierre]
     horas_rango = list(HORAS_DISPONIBLES)

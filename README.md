@@ -1,4 +1,4 @@
-# Ready Match
+# Golero
 
 Aplicación Flask para reservar canchas sintéticas, organizar equipos amateur y
 gestionar la agenda de cada negocio.

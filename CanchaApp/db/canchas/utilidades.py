@@ -37,7 +37,7 @@ def construir_enlace_comprobante_whatsapp(
     saldo = max(0, precio - pagado)
     estado = "Confirmada 100%" if confirmada else "Reservada (pendiente de confirmación)"
     lineas = [
-        f"*{nombre_negocio or 'Ready Match'}*",
+        f"*{nombre_negocio or 'Golero'}*",
         "Comprobante de reserva",
         "",
         f"Cliente: {nombre_cliente or 'Cliente'}",
@@ -49,7 +49,7 @@ def construir_enlace_comprobante_whatsapp(
         f"Saldo pendiente en cancha: ${saldo:,}".replace(",", "."),
         f"Estado: {estado}",
         "",
-        "¡Te esperamos! — Ready Match",
+        "¡Te esperamos! — Golero",
     ]
     return f"https://wa.me/{tel_wa}?text={quote(chr(10).join(lineas), safe='')}"
 

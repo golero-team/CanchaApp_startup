@@ -747,7 +747,7 @@ def construir_enlace_whatsapp_recordatorio(nombre_cliente, telefono, nombre_canc
         return ""
     mensaje = (
         f"Hola {nombre_cliente}, te recordamos tu reserva en {nombre_cancha} "
-        f"el {fecha_iso} a las {hora_hm}. ¡Te esperamos! — Ready Match"
+        f"el {fecha_iso} a las {hora_hm}. ¡Te esperamos! — Golero"
     )
     return f"https://wa.me/{tel_wa}?text={quote(mensaje)}"
 

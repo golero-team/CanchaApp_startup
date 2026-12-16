@@ -1,1 +1,1 @@
-"""Migraciones versionadas de Ready Match."""
+"""Migraciones versionadas de Golero."""

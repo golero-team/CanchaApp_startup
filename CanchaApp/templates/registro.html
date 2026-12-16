@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block titulo %}Crear cuenta - Ready Match{% endblock %}
+{% block titulo %}Crear cuenta - Golero{% endblock %}
 {% block topbar_clase %}topbar-clara{% endblock %}
 
 {% block volver %}
@@ -74,7 +74,7 @@
 
             <div class="campo{% if error_actual == 'codigo_admin' %} campo-con-error{% endif %}" id="bloque-codigo-admin" style="display: {% if tipo_sel == 'administrador' %}block{% else %}none{% endif %};">
                 <label for="codigo_admin">Código de administrador</label>
-                <input type="password" id="codigo_admin" name="codigo_admin" placeholder="Código entregado por Ready Match"
+                <input type="password" id="codigo_admin" name="codigo_admin" placeholder="Código entregado por Golero"
                        autocomplete="off" aria-invalid="{{ 'true' if error_actual == 'codigo_admin' else 'false' }}"
                        aria-describedby="error-codigo_admin"{% if error_actual == 'codigo_admin' %} autofocus{% endif %}>
                 <p class="campo-error" id="error-codigo_admin" role="alert"{% if error_actual != 'codigo_admin' %} hidden{% endif %}>{{ mensaje_error if error_actual == 'codigo_admin' else '' }}</p>

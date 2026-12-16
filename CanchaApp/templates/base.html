@@ -6,9 +6,9 @@
     <meta name="theme-color" content="#EEEAE2">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
-    <meta name="apple-mobile-web-app-title" content="Ready Match">
+    <meta name="apple-mobile-web-app-title" content="Golero">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>{% block titulo %}Ready Match{% endblock %}</title>
+    <title>{% block titulo %}Golero{% endblock %}</title>
     <link rel="manifest" href="/manifest.json">
     <link rel="icon" type="image/png" href="{{ url_for('static', filename='imagenes/icon-192.png') }}">
     <link rel="apple-touch-icon" href="{{ url_for('static', filename='imagenes/icon-192.png') }}">
@@ -46,7 +46,7 @@
             <div class="topbar-izq">
                 {% block header_izq %}
                     {% block volver %}{% endblock %}
-                    <span class="topbar-titulo">{% block encabezado_titulo %}Ready Match{% endblock %}</span>
+                    <span class="topbar-titulo">{% block encabezado_titulo %}Golero{% endblock %}</span>
                 {% endblock %}
             </div>
 
@@ -209,10 +209,10 @@
             <div class="sheet-body">
                 <p id="estadoNotifTexto" class="texto-apoyo" style="margin-bottom: 10px;">Comprobando estado...</p>
                 <div class="fila-botones" style="margin-top: 0; margin-bottom: 14px;">
-                    <button type="button" id="btnActivarNotif" class="btn btn-primario btn-sm" onclick="activarNotificacionesReadyMatch()" style="display: none;">
+                    <button type="button" id="btnActivarNotif" class="btn btn-primario btn-sm" onclick="activarNotificacionesGolero()" style="display: none;">
                         Activar avisos
                     </button>
-                    <button type="button" id="btnProbarNotif" class="btn btn-borde btn-sm" onclick="probarNotificacionReadyMatch()" style="display: none;">
+                    <button type="button" id="btnProbarNotif" class="btn btn-borde btn-sm" onclick="probarNotificacionGolero()" style="display: none;">
                         Probar aviso
                     </button>
                 </div>

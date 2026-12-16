@@ -211,7 +211,7 @@ def obtener_canchas_de_negocio(negocio_id):
 
 
 def obtener_negocios_con_ubicacion():
-    """Negocios activos con latitud/longitud para el mapa interactivo (solo Ready Match con ubicación)."""
+    """Negocios activos con latitud/longitud para el mapa interactivo (solo los que tienen ubicación)."""
     conexion = obtener_conexion()
     filas = conexion.execute(
         """

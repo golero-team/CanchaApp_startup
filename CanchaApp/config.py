@@ -1,4 +1,4 @@
-"""Configuración centralizada y catálogos deportivos de Ready Match."""
+"""Configuración centralizada y catálogos deportivos de Golero."""
 
 from datetime import datetime, timedelta, timezone
 import os
@@ -177,7 +177,7 @@ def obtener_secret_key():
     if clave:
         return clave
     print(
-        "[Ready Match - Advertencia] SECRET_KEY no está definida en .env. "
+        "[Golero - Advertencia] SECRET_KEY no está definida en .env. "
         "Se usará una clave temporal solo para esta ejecución. Configura SECRET_KEY en .env."
     )
     return secrets.token_hex(32)
@@ -188,7 +188,7 @@ def obtener_codigo_admin():
     codigo = (os.environ.get("CODIGO_ADMIN_RM") or "").strip()
     if not codigo:
         print(
-            "[Ready Match - Advertencia] CODIGO_ADMIN_RM no está definido en .env. "
+            "[Golero - Advertencia] CODIGO_ADMIN_RM no está definido en .env. "
             "El registro de nuevos administradores permanecerá bloqueado hasta configurarlo."
         )
     return codigo

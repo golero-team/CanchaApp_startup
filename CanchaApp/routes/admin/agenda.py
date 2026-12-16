@@ -339,7 +339,7 @@ def bloquear_rango_agenda():
         nombre = (reserva["nombre_cliente"] or "Cliente").strip()
         tel = reserva["telefono"] or ""
         wa = telefono_whatsapp_co(tel)
-        complejo = reserva["negocio_nombre"] or reserva["cancha_nombre"] or "Ready Match"
+        complejo = reserva["negocio_nombre"] or reserva["cancha_nombre"] or "Golero"
         texto = (
             f"Hola {nombre}, te escribimos de {complejo}. "
             f"Por {motivo.lower()} tu turno del {reserva['fecha']} a las {reserva['hora']} "

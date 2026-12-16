@@ -1,4 +1,4 @@
-/* Lightbox en pantalla completa para galería de fotos (Ready Match). */
+/* Lightbox en pantalla completa para galería de fotos (Golero). */
 (function () {
     var overlay, imgEl, counterEl, prevBtn, nextBtn, closeBtn;
     var galeria = [];
@@ -87,5 +87,5 @@
         if (r.lista && r.lista.length) { e.preventDefault(); open(r.lista, r.i); }
     });
 
-    window.ReadyMatchLightbox = { open: open, close: close };
+    window.GoleroLightbox = { open: open, close: close };
 })();

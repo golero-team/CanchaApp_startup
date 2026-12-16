@@ -1,14 +1,14 @@
 {
   "id": "/",
-  "name": "Ready Match — Canchas y Partidos",
-  "short_name": "Ready Match",
+  "name": "Golero — Canchas y Partidos",
+  "short_name": "Golero",
   "description": "Reserva canchas de fútbol, baloncesto y voleibol, organiza tu equipo y encuentra rivales.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#070C17",
-  "theme_color": "#0D182C",
+  "background_color": "#1F2428",
+  "theme_color": "#EEEAE2",
   "lang": "es-CO",
   "icons": [
     {

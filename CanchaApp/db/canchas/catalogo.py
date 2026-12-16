@@ -454,7 +454,7 @@ def eliminar_foto_cancha(foto_id, administrador_id=None):
 
 
 def obtener_canchas_activas_sistema():
-    """Canchas activas para seleccionar al publicar un partido (sistema Ready Match)."""
+    """Canchas activas para seleccionar al publicar un partido (sistema Golero)."""
     conexion = obtener_conexion()
     filas = conexion.execute(
         """

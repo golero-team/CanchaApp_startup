@@ -1,10 +1,10 @@
 {% extends "base.html" %}
 
-{% block titulo %}Ready Match{% endblock %}
+{% block titulo %}Golero{% endblock %}
 
 {% block header_izq %}
-    <a href="/" class="topbar-marca" aria-label="Ready Match">
-        <img src="{{ url_for('static', filename='imagenes/logo_ready_match.png') }}" alt="Ready Match" class="topbar-logo-img" width="120" height="30">
+    <a href="/" class="topbar-marca" aria-label="Golero">
+        <img src="{{ url_for('static', filename='imagenes/logo_golero.png') }}" alt="Golero" class="topbar-logo-img" width="91" height="30">
     </a>
 {% endblock %}
 
@@ -175,7 +175,7 @@
             return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
         }
 
-        // Pin Ready Match con los colores semánticos del tema.
+        // Pin Golero con los colores semánticos del tema.
         function pin() {
             return L.divIcon({
                 className: 'rm-pin',

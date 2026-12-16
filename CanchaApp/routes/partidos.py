@@ -260,7 +260,7 @@ def responder_solicitud_rival(solicitud_id):
         sol = datos["solicitud"] if datos else solicitud
         crear_notificacion(
             sol["capitan_retador_id"],
-            "Partido aceptado en Ready Match",
+            "Partido aceptado en Golero",
             f"{sol['nombre_publicador']} aceptó jugar contra {sol['nombre_retador']} el {sol['fecha']} a las {sol['hora']}.",
             "/rivales?tab=solicitudes",
             "partido",
