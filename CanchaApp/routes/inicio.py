@@ -44,6 +44,7 @@ def _negocio_mapa_json(n):
         "foto_perfil": foto,
         "logo": foto,
         "precio_minimo": n.get("precio_minimo"),
+        "deportes": n.get("deportes") or [],
     }
 
 

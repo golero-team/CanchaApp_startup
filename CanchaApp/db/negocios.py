@@ -239,8 +239,13 @@ def obtener_negocios_con_ubicacion():
         ORDER BY negocios.nombre ASC
         """
     ).fetchall()
+    salida = []
+    for f in filas:
+        item = dict(f)
+        item["deportes"] = _deportes_del_negocio(conexion, f["id"])
+        salida.append(item)
     conexion.close()
-    return [dict(f) for f in filas]
+    return salida
 
 
 def obtener_negocios_destacados(limite=5):
@@ -262,23 +267,28 @@ def obtener_negocios_destacados(limite=5):
     ).fetchall()
     salida = []
     for n in filas:
-        canchas = conexion.execute(
-            "SELECT deporte FROM canchas WHERE negocio_id = ? AND COALESCE(activa,1)=1", (n["id"],)
-        ).fetchall()
-        deportes = []
-        for c in canchas:
-            d = c["deporte"] or "Fútbol"
-            if d not in deportes:
-                deportes.append(d)
-        extra = conexion.execute(
-            "SELECT DISTINCT cancha_deportes.deporte FROM cancha_deportes JOIN canchas ON cancha_deportes.cancha_id=canchas.id "
-            "WHERE canchas.negocio_id = ? AND COALESCE(canchas.activa,1)=1", (n["id"],)
-        ).fetchall()
-        for e in extra:
-            if e["deporte"] not in deportes:
-                deportes.append(e["deporte"])
         item = dict(n)
-        item["deportes"] = deportes
+        item["deportes"] = _deportes_del_negocio(conexion, n["id"])
         salida.append(item)
     conexion.close()
     return salida
+
+
+def _deportes_del_negocio(conexion, negocio_id):
+    """Deportes que ofrecen las canchas activas de un negocio (sin repetir, en orden)."""
+    canchas = conexion.execute(
+        "SELECT deporte FROM canchas WHERE negocio_id = ? AND COALESCE(activa,1)=1", (negocio_id,)
+    ).fetchall()
+    deportes = []
+    for c in canchas:
+        d = c["deporte"] or "Fútbol"
+        if d not in deportes:
+            deportes.append(d)
+    extra = conexion.execute(
+        "SELECT DISTINCT cancha_deportes.deporte FROM cancha_deportes JOIN canchas ON cancha_deportes.cancha_id=canchas.id "
+        "WHERE canchas.negocio_id = ? AND COALESCE(canchas.activa,1)=1", (negocio_id,)
+    ).fetchall()
+    for e in extra:
+        if e["deporte"] not in deportes:
+            deportes.append(e["deporte"])
+    return deportes

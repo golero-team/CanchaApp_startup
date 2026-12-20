@@ -498,3 +498,13 @@ body[data-page^="auth."] .app-screen > .seccion { background: var(--surface); pa
 @media (hover: hover) and (pointer: fine) {
     .carrusel-flechas { display: flex; }
 }
+
+/* Mapa de inicio: "Estás aquí" bien visible (punto azul fuerte con borde blanco y etiqueta). */
+.rm-pin-user-dot { width: 18px; height: 18px; margin: -9px 0 0 -9px; background: #1A73E8; border: 3px solid #FFFFFF; box-shadow: 0 1px 6px rgba(0, 0, 0, .45); z-index: 1; }
+.rm-pin-user-halo { width: 44px; height: 44px; margin: -22px 0 0 -22px; background: rgba(26, 115, 232, .28); }
+.leaflet-tooltip.rm-pin-user-etiqueta { background: #1A73E8; color: #FFFFFF; border: none; border-radius: 999px; padding: 3px 10px; font-weight: 700; font-size: 12px; box-shadow: 0 1px 6px rgba(0, 0, 0, .3); }
+.leaflet-tooltip-bottom.rm-pin-user-etiqueta::before { border-bottom-color: #1A73E8; }
+
+/* Mapa de inicio: pines verdes; mitad verde y mitad rojo claro si el negocio tiene voleibol (pedido de Jhoans). */
+.rm-pin.rm-pin-verde span { background: #12853B; border-color: #FFFFFF; }
+.rm-pin.rm-pin-mixto span { background: linear-gradient(135deg, #12853B 50%, #FF8A80 50%); border-color: #FFFFFF; }

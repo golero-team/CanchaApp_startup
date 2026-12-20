@@ -186,9 +186,12 @@
         }
 
         // Pin Golero con los colores semánticos del tema.
-        function pin() {
+        // Pin verde para las sintéticas; mitad verde y mitad rojo claro si también hay voleibol.
+        function pin(n) {
+            const deportes = (n && n.deportes || []).map(d => String(d).toLowerCase());
+            const voleibol = deportes.some(d => d.includes('voleibol') || d.includes('vóleibol'));
             return L.divIcon({
-                className: 'rm-pin',
+                className: 'rm-pin ' + (voleibol ? 'rm-pin-mixto' : 'rm-pin-verde'),
                 html: '<span></span>',
                 iconSize: [18, 18], iconAnchor: [9, 20], popupAnchor: [0, -20]
             });
@@ -198,8 +201,9 @@
         function pinUsuario() {
             return L.divIcon({
                 className: 'rm-pin-user',
-                html: '<span class="rm-pin-user-dot"></span><span class="rm-pin-user-halo"></span>',
-                iconSize: [22, 22], iconAnchor: [11, 11]
+                // El halo va primero para que el punto quede encima y se vea bien.
+                html: '<span class="rm-pin-user-halo"></span><span class="rm-pin-user-dot"></span>',
+                iconSize: [44, 44], iconAnchor: [22, 22]
             });
         }
 
@@ -343,7 +347,7 @@
             lienzo.addEventListener('pointerdown', () => { explorando = true; });
             lienzo.addEventListener('keydown', () => { explorando = true; });
             negocios.forEach((n, i) => {
-                L.marker(puntos[i], { icon: pin(), title: n.nombre, alt: n.nombre })
+                L.marker(puntos[i], { icon: pin(n), title: n.nombre, alt: n.nombre })
                     .addTo(mapa).bindPopup(() => ficha(n), {
                         maxWidth: 180, autoPanPaddingTopLeft: [12, 60], autoPanPaddingBottomRight: [12, 24]
                     });
@@ -364,7 +368,9 @@
             } else {
                 marcaUsuario = L.marker(ubicacion, {
                     icon: pinUsuario(), zIndexOffset: 1000, title: 'Tu ubicación', alt: 'Tu ubicación', keyboard: false
-                }).addTo(mapa).bindPopup('Tu ubicación');
+                }).addTo(mapa).bindTooltip('Estás aquí', {
+                    permanent: true, direction: 'bottom', offset: [0, 14], className: 'rm-pin-user-etiqueta'
+                });
             }
             const precision = Math.min(pos.coords.accuracy || 0, 2000);
             if (circuloPrecision) mapa.removeLayer(circuloPrecision);
