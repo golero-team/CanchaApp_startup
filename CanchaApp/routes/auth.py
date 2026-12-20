@@ -11,7 +11,9 @@ from CanchaApp.config import ahora_colombia, normalizar_celular_colombiano, obte
 from CanchaApp.db.agenda import generar_reservas_fijas_pendientes
 from CanchaApp.db.usuarios import (
     actualizar_contrasena_usuario,
+    buscar_usuario_por_cedula,
     buscar_usuario_por_correo,
+    es_correo_interno,
     guardar_codigo_recuperacion,
     verificar_codigo_recuperacion,
     registrar_usuario,
@@ -154,7 +156,7 @@ def login():
         if not correo:
             return render_template(
                 "login.html", datos=request.form, campo_error="correo",
-                mensaje_error="Ingresa tu correo electrónico.",
+                mensaje_error="Ingresa tu correo o tu cédula.",
             )
         if not contrasena:
             return render_template(
@@ -162,7 +164,11 @@ def login():
                 mensaje_error="Ingresa tu contraseña.",
             )
 
-        usuario = buscar_usuario_por_correo(correo)
+        # Sin "@" se toma como cédula (empleados que entran con cédula y contraseña).
+        if "@" in correo:
+            usuario = buscar_usuario_por_correo(correo)
+        else:
+            usuario = buscar_usuario_por_cedula(correo)
         if usuario and check_password_hash(usuario["contrasena"], contrasena):
             # Cuenta de empleado desactivada por el dueño: no puede iniciar sesión.
             if _empleado_desactivado(usuario):
@@ -175,7 +181,7 @@ def login():
 
         return render_template(
             "login.html", datos=request.form, campo_error="contrasena",
-            mensaje_error="Correo o contraseña incorrectos.",
+            mensaje_error="Correo/cédula o contraseña incorrectos.",
         )
 
     return render_template("login.html")
@@ -220,7 +226,9 @@ def olvide_contrasena():
             flash("Ingresa un correo electrónico válido.", "error")
             return render_template("olvide_contrasena.html")
 
-        usuario = buscar_usuario_por_correo(correo)
+        # El correo de relleno de un empleado sin correo nunca recibe códigos:
+        # ese empleado debe pedirle ayuda al dueño del negocio.
+        usuario = None if es_correo_interno(correo) else buscar_usuario_por_correo(correo)
         if usuario and not _codigo_pedido_hace_poco(usuario):
             codigo = str(secrets.randbelow(900000) + 100000)
             fecha_expira = (ahora_colombia() + timedelta(minutes=MINUTOS_VIGENCIA_CODIGO)).isoformat()
