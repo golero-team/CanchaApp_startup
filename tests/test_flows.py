@@ -192,7 +192,7 @@ def test_owner_screens_and_employee_limits(app):
     client = app.test_client()
     with client.session_transaction() as session:
         session.update(usuario_id=1, tipo_usuario="administrador", nombre="Dueño")
-    assert "Vista general".encode() in client.get("/administrador").data
+    assert "Resumen de hoy".encode() in client.get("/administrador").data
     assert client.get("/administrador/cancha/1").status_code == 200
     assert "Cierre de caja".encode() in client.get("/administrador/caja").data
     with app.app_context():
