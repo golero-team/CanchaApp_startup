@@ -25,7 +25,7 @@ def registrar_pago_reserva(reserva_id, administrador_id, monto, metodo_pago="Efe
     if monto <= 0:
         return False, "El monto del pago debe ser mayor a cero.", {}
     if metodo_pago not in METODOS_PAGO:
-        return False, "Selecciona un método de pago válido (Efectivo, Nequi, Daviplata o Transferencia).", {}
+        return False, "Selecciona un método de pago válido (Efectivo, Transferencia o Tarjeta).", {}
 
     conexion = obtener_conexion()
     try:

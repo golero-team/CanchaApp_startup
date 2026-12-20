@@ -1,6 +1,6 @@
 """Gastos del negocio (arriendo, luz, arbitraje, aseo...) para calcular la caja neta."""
 
-from CanchaApp.config import METODOS_PAGO, ahora_colombia
+from CanchaApp.config import METODOS_PAGO, ahora_colombia, metodo_pago_normalizado
 from CanchaApp.db.connection import obtener_conexion
 
 MAX_MONTO_GASTO = 100_000_000
@@ -81,7 +81,7 @@ def obtener_gastos(administrador_id, desde, hasta, negocio_id=None, registrado_p
             "fecha": f["fecha"],
             "concepto": f["concepto"],
             "monto": int(f["monto"] or 0),
-            "metodo": f["metodo_pago"],
+            "metodo": metodo_pago_normalizado(f["metodo_pago"]),
             "negocio": f["negocio"] or "General",
             "registrado_por": f["registrado_por_nombre"] or "",
         }

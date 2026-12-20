@@ -1,6 +1,6 @@
 """Cierre de caja diario y resumen operativo (Vista General) del negocio."""
 
-from CanchaApp.config import METODOS_PAGO, METODO_PAGO_HISTORICO
+from CanchaApp.config import METODOS_PAGO, METODO_PAGO_HISTORICO, metodo_pago_normalizado
 from CanchaApp.db.connection import obtener_conexion
 
 
@@ -53,7 +53,7 @@ def obtener_cierre_caja(administrador_id, fecha_iso, negocio_id=None, registrado
     for m in movimientos:
         monto = int(m["monto"] or 0)
         es_devolucion = (m["tipo_movimiento"] or "pago") == "devolucion" or monto < 0
-        metodo = m["metodo_pago"] if m["metodo_pago"] in METODOS_PAGO else METODO_PAGO_HISTORICO
+        metodo = metodo_pago_normalizado(m["metodo_pago"])
         if es_devolucion:
             devoluciones += abs(monto)
         else:

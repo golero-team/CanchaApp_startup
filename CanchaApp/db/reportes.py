@@ -15,7 +15,7 @@ import calendar
 from datetime import date, timedelta
 from urllib.parse import quote
 
-from CanchaApp.config import METODOS_PAGO, METODO_PAGO_HISTORICO, hoy_colombia
+from CanchaApp.config import METODOS_PAGO, METODO_PAGO_HISTORICO, hoy_colombia, metodo_pago_normalizado
 from CanchaApp.db.connection import obtener_conexion
 from CanchaApp.db.gastos import obtener_gastos
 from CanchaApp.media import formatear_precio
@@ -308,7 +308,7 @@ def obtener_reporte(administrador_id, desde, hasta, agrupar="dia", cancha_id=Non
     devoluciones = 0
     for m in movimientos:
         total = int(m["total"] or 0)
-        metodo = m["metodo"] if m["metodo"] in METODOS_PAGO else METODO_PAGO_HISTORICO
+        metodo = metodo_pago_normalizado(m["metodo"])
         p = punto(_clave(m["dia"], "", "mes" if agrupar == "mes" else "dia")) if agrupar != "hora" else None
         if m["tipo"] == "devolucion":
             devoluciones += abs(total)
@@ -355,7 +355,9 @@ def obtener_reporte(administrador_id, desde, hasta, agrupar="dia", cancha_id=Non
         "por_cancha": sorted(por_cancha.values(), key=lambda x: -x["total_ingresos"]),
         "por_cliente": sorted(por_cliente.values(), key=lambda x: (-x["total"], x["cliente"].lower())),
         # La caja (por fecha del pago).
-        "desglose_metodos": [{"metodo": m, "total": por_metodo[m]} for m in metodos],
+        # "No especificado" solo aparece si hay pagos viejos sin método.
+        "desglose_metodos": [{"metodo": m, "total": por_metodo[m]} for m in metodos
+                             if m in METODOS_PAGO or por_metodo[m]],
         "caja": {
             "ingresos": ingresos,
             "devoluciones": devoluciones,
