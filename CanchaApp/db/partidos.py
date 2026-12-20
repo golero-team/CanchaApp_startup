@@ -548,9 +548,12 @@ def aceptar_solicitud_atomica(solicitud_id, capitan_publicador_id):
                 return False, "Esta cancha ya no está disponible; acuerden otra hora o cancha", None
 
             negocio = conexion.execute(
-                "SELECT hora_apertura, hora_cierre FROM negocios WHERE id=?",
+                "SELECT hora_apertura, hora_cierre, activo FROM negocios WHERE id=?",
                 (cancha["negocio_id"],),
             ).fetchone() if cancha["negocio_id"] else None
+            if negocio and not int(negocio["activo"] if negocio["activo"] is not None else 1):
+                conexion.rollback()
+                return False, "Esta cancha ya no está disponible; acuerden otra hora o cancha", None
             if negocio and negocio["hora_apertura"] and negocio["hora_cierre"]:
                 if not (negocio["hora_apertura"] <= hora < negocio["hora_cierre"]):
                     conexion.rollback()

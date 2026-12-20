@@ -1,5 +1,7 @@
 """Operaciones de base de datos para usuarios, perfil, favoritos y suscripciones."""
 
+import hashlib
+import hmac
 from datetime import timedelta
 from CanchaApp.db import errors as sqlite3
 
@@ -95,19 +97,68 @@ def actualizar_telefono_usuario(usuario_id, telefono):
     conexion.close()
 
 
+MAX_INTENTOS_RECUPERACION = 5
+
+
+def _huella_codigo(usuario_id, codigo):
+    """Huella del código de recuperación: en la base nunca queda el código en claro."""
+    texto = f"golero-recuperacion:{usuario_id}:{(codigo or '').strip()}"
+    return "sha256$" + hashlib.sha256(texto.encode("utf-8")).hexdigest()
+
+
 def guardar_codigo_recuperacion(usuario_id, codigo, fecha_expira):
-    """Guarda el código temporal de recuperación y su vencimiento."""
+    """Guarda la huella del código temporal, su vencimiento y reinicia los intentos."""
     conexion = obtener_conexion()
     conexion.execute(
         """
         UPDATE usuarios
-        SET codigo_recuperacion = ?, codigo_expira = ?
+        SET codigo_recuperacion = ?, codigo_expira = ?, intentos_recuperacion = 0
         WHERE id = ?
         """,
-        (codigo, fecha_expira, usuario_id),
+        (_huella_codigo(usuario_id, codigo), fecha_expira, usuario_id),
     )
     conexion.commit()
     conexion.close()
+
+
+def verificar_codigo_recuperacion(usuario_id, codigo):
+    """Gasta un intento y compara el código.
+
+    Devuelve 'ok', 'incorrecto' o 'bloqueado'. Tras MAX_INTENTOS_RECUPERACION fallos
+    el código se anula y hay que pedir uno nuevo. El intento se descuenta con un
+    UPDATE condicional, así que dos peticiones simultáneas no pueden pasarse del límite.
+    """
+    conexion = obtener_conexion()
+    cursor = conexion.execute(
+        """
+        UPDATE usuarios
+        SET intentos_recuperacion = COALESCE(intentos_recuperacion, 0) + 1
+        WHERE id = ? AND codigo_recuperacion <> ''
+          AND COALESCE(intentos_recuperacion, 0) < ?
+        """,
+        (usuario_id, MAX_INTENTOS_RECUPERACION),
+    )
+    if cursor.rowcount == 0:
+        conexion.commit()
+        conexion.close()
+        return "bloqueado"
+    fila = conexion.execute(
+        "SELECT codigo_recuperacion, intentos_recuperacion FROM usuarios WHERE id = ?",
+        (usuario_id,),
+    ).fetchone()
+    guardado = (fila["codigo_recuperacion"] or "") if fila else ""
+    correcto = bool(guardado) and hmac.compare_digest(guardado, _huella_codigo(usuario_id, codigo))
+    if not correcto and fila and int(fila["intentos_recuperacion"] or 0) >= MAX_INTENTOS_RECUPERACION:
+        conexion.execute(
+            "UPDATE usuarios SET codigo_recuperacion = '', codigo_expira = '' WHERE id = ?",
+            (usuario_id,),
+        )
+        conexion.commit()
+        conexion.close()
+        return "bloqueado"
+    conexion.commit()
+    conexion.close()
+    return "ok" if correcto else "incorrecto"
 
 
 def actualizar_contrasena_usuario(usuario_id, nueva_contrasena_hash):
@@ -116,7 +167,8 @@ def actualizar_contrasena_usuario(usuario_id, nueva_contrasena_hash):
     conexion.execute(
         """
         UPDATE usuarios
-        SET contrasena = ?, codigo_recuperacion = '', codigo_expira = ''
+        SET contrasena = ?, codigo_recuperacion = '', codigo_expira = '',
+            intentos_recuperacion = 0
         WHERE id = ?
         """,
         (nueva_contrasena_hash, usuario_id),

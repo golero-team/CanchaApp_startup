@@ -55,6 +55,9 @@ def crear_reserva_atomica(
         if not cancha:
             conexion.rollback()
             return False, "La cancha seleccionada no existe.", None, 0
+        if not cancha_recibe_reservas(conexion, cancha_id):
+            conexion.rollback()
+            return False, MENSAJE_CANCHA_NO_DISPONIBLE, None, 0
 
         # No se permite agendar fuera del horario maestro del negocio [hora_apertura, hora_cierre]
         if not hora_dentro_horario_negocio(
@@ -233,6 +236,8 @@ def resolver_abono_cancelado(reserva_id, administrador_id, destino, actor_id=Non
     if destino not in DESTINOS_ABONO:
         return False, "Elige si retienes o devuelves el abono."
     conexion = obtener_conexion()
+    # Bloqueo antes de leer: dos clics casi simultáneos no pueden registrar dos devoluciones.
+    conexion.begin_atomic()
     cursor = conexion.cursor()
     reserva = cursor.execute(
         """
@@ -261,6 +266,9 @@ def cancelar_reserva(reserva_id, actor_rol, actor_id, motivo="", destino_abono=N
     queda libre en cualquier caso porque la reserva sale de los estados activos.
     """
     conexion = obtener_conexion()
+    # Bloqueo antes de leer el estado: si llegan dos cancelaciones a la vez, la segunda
+    # espera y ve la reserva ya cancelada, así que el abono no se devuelve dos veces.
+    conexion.begin_atomic()
     cursor = conexion.cursor()
     reserva = cursor.execute(
         """
@@ -404,6 +412,22 @@ def obtener_reservas_por_usuario(usuario_id):
 
 
 # Consultas de turnos compartidas por reservas web y agenda administrativa.
+
+MENSAJE_CANCHA_NO_DISPONIBLE = "Esta cancha no está recibiendo reservas por ahora."
+
+
+def cancha_recibe_reservas(conexion, cancha_id):
+    """True si la cancha existe, está activa y su negocio (si tiene) está activo."""
+    fila = conexion.execute(
+        """
+        SELECT COALESCE(canchas.activa, 1) AS activa, COALESCE(negocios.activo, 1) AS negocio_activo
+        FROM canchas LEFT JOIN negocios ON canchas.negocio_id = negocios.id
+        WHERE canchas.id = ?
+        """,
+        (cancha_id,),
+    ).fetchone()
+    return bool(fila) and int(fila["activa"]) == 1 and int(fila["negocio_activo"]) == 1
+
 
 def estado_turno(conexion, cancha_id, fecha, hora):
     bloqueado = conexion.execute(

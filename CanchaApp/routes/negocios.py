@@ -21,6 +21,10 @@ def ver_negocio(negocio_id):
     if not negocio:
         flash("El negocio que buscas no existe.", "error")
         return redirect(url_for("canchas.ver_canchas"))
+    negocio_activo = negocio["activo"] if negocio["activo"] is not None else 1
+    if not int(negocio_activo) and session.get("usuario_id") != negocio["administrador_id"]:
+        flash("Este negocio no está recibiendo reservas por ahora.", "error")
+        return redirect(url_for("canchas.ver_canchas"))
 
     hoy = hoy_colombia()
     fecha_hoy = hoy.isoformat()
