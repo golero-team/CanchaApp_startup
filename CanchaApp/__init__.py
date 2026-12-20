@@ -6,6 +6,7 @@ from flask import Flask, flash, jsonify, redirect, request, url_for
 
 from CanchaApp.config import TAMANO_MAX_ARCHIVO, cargar_archivo_env, obtener_secret_key
 from CanchaApp.media import clase_deporte, formatear_precio, partes_fecha_calendario
+from CanchaApp.horas import formato_12h
 from CanchaApp.security import campo_csrf_html, obtener_token_csrf, validar_csrf_peticion
 
 
@@ -40,34 +41,6 @@ def create_app(config=None):
     app.register_error_handler(404, pagina_no_encontrada)
     app.register_error_handler(413, archivo_demasiado_grande)
     return app
-
-
-def formato_12h(valor):
-    """Convierte una hora interna ``HH:MM`` (24h) a texto legible ``H:MM AM/PM``.
-
-    En la base de datos y en los ``value`` de los formularios se conserva siempre
-    el formato de 24 horas. Este filtro se usa únicamente para mostrar la hora
-    al usuario. Si el valor no es una hora válida se devuelve tal cual para no
-    romper textos ya formateados (por ejemplo ``—``).
-    """
-    if valor is None:
-        return ""
-    texto = str(valor).strip()
-    if not texto:
-        return ""
-    partes = texto.split(":")
-    if len(partes) < 2:
-        return texto
-    try:
-        hora = int(partes[0])
-        minuto = int(str(partes[1])[:2])
-    except (TypeError, ValueError):
-        return texto
-    if not (0 <= hora <= 23 and 0 <= minuto <= 59):
-        return texto
-    sufijo = "AM" if hora < 12 else "PM"
-    hora_12 = hora % 12 or 12
-    return f"{hora_12}:{minuto:02d} {sufijo}"
 
 
 def proteger_csrf():

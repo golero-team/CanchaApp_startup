@@ -1,5 +1,6 @@
 """Blueprint de Partidos: Explorar, Mis partidos, Solicitudes y publicar rival."""
 
+from CanchaApp.horas import formato_12h
 from flask import Blueprint, flash, redirect, render_template, request, session, url_for
 
 from CanchaApp.config import (
@@ -225,7 +226,7 @@ def enviar_solicitud_rival(partido_id):
     crear_notificacion(
         partido["capitan_id"],
         f"Nuevo reto de {deporte_partido}",
-        f"{equipo['nombre']} quiere jugar contra {partido['nombre_equipo']} el {partido['fecha']} a las {partido['hora']}.",
+        f"{equipo['nombre']} quiere jugar contra {partido['nombre_equipo']} el {partido['fecha']} a las {formato_12h(partido['hora'])}.",
         "/rivales?tab=solicitudes",
         "partido",
         ahora_colombia().isoformat(),
@@ -261,7 +262,7 @@ def responder_solicitud_rival(solicitud_id):
         crear_notificacion(
             sol["capitan_retador_id"],
             "Partido aceptado en Golero",
-            f"{sol['nombre_publicador']} aceptó jugar contra {sol['nombre_retador']} el {sol['fecha']} a las {sol['hora']}.",
+            f"{sol['nombre_publicador']} aceptó jugar contra {sol['nombre_retador']} el {sol['fecha']} a las {formato_12h(sol['hora'])}.",
             "/rivales?tab=solicitudes",
             "partido",
             ahora_colombia().isoformat(),
@@ -275,7 +276,7 @@ def responder_solicitud_rival(solicitud_id):
         crear_notificacion(
             solicitud["capitan_retador_id"],
             "Solicitud no aceptada",
-            f"{solicitud['nombre_publicador']} no pudo aceptar el partido del {solicitud['fecha']} a las {solicitud['hora']}.",
+            f"{solicitud['nombre_publicador']} no pudo aceptar el partido del {solicitud['fecha']} a las {formato_12h(solicitud['hora'])}.",
             "/rivales?tab=solicitudes",
             "partido",
             ahora_colombia().isoformat(),

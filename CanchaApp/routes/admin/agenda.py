@@ -1,5 +1,7 @@
 """Vistas administrativas: agenda."""
 
+from CanchaApp.horas import formato_12h
+
 from .common import (
     HORAS_DISPONIBLES,
     METODOS_PAGO,
@@ -171,14 +173,22 @@ def cancelar_reserva_admin(reserva_id):
     cancha_id = request.form.get("cancha_id", "").strip()
     fecha = request.form.get("fecha", "").strip()
 
+    destino_abono = request.form.get("destino_abono", "").strip() or None
+
     actor_rol = session.get("tipo_usuario", "administrador")
-    ok, msg, reserva = cancelar_reserva(reserva_id, actor_rol, session["usuario_id"], motivo)
+    ok, msg, reserva = cancelar_reserva(
+        reserva_id, actor_rol, session["usuario_id"], motivo, destino_abono=destino_abono
+    )
+    if ok and destino_abono == "retener":
+        msg = "Reserva cancelada. El abono quedó retenido en caja y el horario está libre."
+    elif ok and destino_abono == "devolver":
+        msg = "Reserva cancelada. La devolución del abono quedó registrada en caja y el horario está libre."
     if ok and reserva and reserva["origen"] != "admin" and reserva["usuario_id"] != session["usuario_id"]:
         texto_motivo = f" Motivo: {motivo}." if motivo else ""
         crear_notificacion(
             reserva["usuario_id"],
             "Reserva cancelada por la cancha",
-            f"Tu turno en {reserva['nombre_cancha']} ({reserva['fecha']} · {reserva['hora']}) fue cancelado.{texto_motivo}",
+            f"Tu turno en {reserva['nombre_cancha']} ({reserva['fecha']} · {formato_12h(reserva['hora'])}) fue cancelado.{texto_motivo}",
             "/mis_reservas?tab=historial",
             "reserva",
             ahora_colombia().isoformat(),
@@ -342,7 +352,7 @@ def bloquear_rango_agenda():
         complejo = reserva["negocio_nombre"] or reserva["cancha_nombre"] or "Golero"
         texto = (
             f"Hola {nombre}, te escribimos de {complejo}. "
-            f"Por {motivo.lower()} tu turno del {reserva['fecha']} a las {reserva['hora']} "
+            f"Por {motivo.lower()} tu turno del {reserva['fecha']} a las {formato_12h(reserva['hora'])} "
             f"en {reserva['cancha_nombre']} fue afectado. Te contactaremos para reprogramar."
         )
         lista_afectados.append({

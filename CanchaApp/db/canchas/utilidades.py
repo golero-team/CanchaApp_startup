@@ -1,5 +1,6 @@
 """Acceso y reglas de canchas: utilidades."""
 
+from CanchaApp.horas import formato_12h
 from urllib.parse import quote
 from CanchaApp.config import (
     METODOS_PAGO,
@@ -43,7 +44,7 @@ def construir_enlace_comprobante_whatsapp(
         f"Cliente: {nombre_cliente or 'Cliente'}",
         f"Cancha: {nombre_cancha}",
         f"Fecha: {fecha_iso}",
-        f"Hora: {hora_hm} · Duración: {duracion_min} minutos",
+        f"Hora: {formato_12h(hora_hm)} · Duración: {duracion_min} minutos",
         f"Valor total: ${precio:,}".replace(",", "."),
         f"Pagado / abonado: ${pagado:,}".replace(",", "."),
         f"Saldo pendiente en cancha: ${saldo:,}".replace(",", "."),

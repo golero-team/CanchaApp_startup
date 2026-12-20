@@ -1,5 +1,7 @@
 """Vistas administrativas: negocios."""
 
+from CanchaApp.db.caja import obtener_cierre_caja, obtener_resumen_operativo
+
 from .common import (
     ABREV_DIA,
     DEPORTES_CATALOGO,
@@ -168,6 +170,18 @@ def panel_administrador():
     if es_empleado or not (abrir_nueva_cancha.isdigit() and any(n["id"] == int(abrir_nueva_cancha) for n in negocios)):
         abrir_nueva_cancha = ""
 
+    # Vista General: resumen operativo de HOY visible al entrar (sin submenús).
+    vista_general = None
+    if tab_activo == "agenda" and not cancha_activa and canchas_activas:
+        vista_general = obtener_resumen_operativo(admin_id, fecha_hoy, hora_actual, negocio_id=negocio_empleado_id)
+        caja_hoy = obtener_cierre_caja(
+            admin_id, fecha_hoy, negocio_id=negocio_empleado_id,
+            registrado_por=session["usuario_id"] if es_empleado else None,
+        )
+        vista_general["recibido_hoy"] = caja_hoy["neto_caja"]
+        vista_general["saldo_pendiente"] = caja_hoy["saldo_pendiente"]
+        vista_general["movimientos"] = caja_hoy["movimientos"][:5]
+
     # Choques pendientes de confirmación si el admin intentó crear una reserva fija con fechas ocupadas
     choques_fija = session.pop("choques_fija_pendiente", None)
     bloqueo_masivo_resultado = session.pop("bloqueo_masivo_resultado", None)
@@ -176,6 +190,7 @@ def panel_administrador():
         "administrador.html",
         tab_activo=tab_activo,
         vista=vista,
+        vista_general=vista_general,
         es_empleado=es_empleado,
         puede_gestionar=not es_empleado,
         mis_canchas=mis_canchas,

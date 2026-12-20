@@ -16,14 +16,14 @@ from .common import (
     obtener_reporte_ganancias,
     render_template,
     request,
-    requiere_rol,
+    requiere_dueno,
     send_file,
     timedelta,
 )
 
 
 @admin_bp.route("/administrador/reportes")
-@requiere_rol("administrador", destino_error="inicio.inicio", permitir_empleado=True)
+@requiere_dueno(destino_error="inicio.inicio", mensaje="Los reportes e historial completo son exclusivos del dueño.")
 def ver_reportes_admin():
     admin_id, _negocio_empleado_id, _es_empleado = _contexto_operador()
     mis_canchas, cancha_id, nombre_cancha, modo, periodo = _leer_filtros_reporte(admin_id)
@@ -113,7 +113,7 @@ def ver_reportes_admin():
 
 
 @admin_bp.route("/administrador/reportes/exportar.xlsx")
-@requiere_rol("administrador", destino_error="inicio.inicio", permitir_empleado=True)
+@requiere_dueno(destino_error="inicio.inicio", mensaje="Los reportes e historial completo son exclusivos del dueño.")
 def exportar_reporte_excel():
     from openpyxl import Workbook
     from openpyxl.styles import Font, PatternFill
@@ -192,7 +192,7 @@ def exportar_reporte_excel():
 
 
 @admin_bp.route("/administrador/reportes/exportar.pdf")
-@requiere_rol("administrador", destino_error="inicio.inicio", permitir_empleado=True)
+@requiere_dueno(destino_error="inicio.inicio", mensaje="Los reportes e historial completo son exclusivos del dueño.")
 def exportar_reporte_pdf():
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import letter

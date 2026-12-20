@@ -1,5 +1,6 @@
 """Reservas de uno o dos turnos: validación y escritura en una transacción."""
 
+from CanchaApp.horas import formato_12h
 import logging
 
 from CanchaApp.config import HORAS_DISPONIBLES, ahora_colombia
@@ -32,17 +33,17 @@ def _reservar(usuario_id, cancha, fecha, inicio, duracion, nombre, telefono, *,
         for hora in horas:
             if not hora_dentro_horario_negocio(hora, cancha_id=cancha["id"], conexion_externa=conexion):
                 conexion.rollback()
-                return False, f"La hora {hora} está fuera del horario del negocio.", [], 0
+                return False, f"La hora {formato_12h(hora)} está fuera del horario del negocio.", [], 0
             estado = estado_turno(conexion, cancha["id"], fecha, hora)
             if estado == "bloqueado":
                 conexion.rollback()
-                return False, f"La hora {hora} está bloqueada por la cancha.", [], 0
+                return False, f"La hora {formato_12h(hora)} está bloqueada por la cancha.", [], 0
             if estado == "ocupado":
                 conexion.rollback()
                 if origen == "web":
-                    mensaje = f"Para reservar 2 horas necesitas que estén libres {horas[0]} y {hora}."
+                    mensaje = f"Para reservar 2 horas necesitas que estén libres {formato_12h(horas[0])} y {formato_12h(hora)}."
                 elif duracion == 2:
-                    mensaje = f"La duración de 2 horas necesita ambas horas libres; el turno de {hora} ya está ocupado."
+                    mensaje = f"La duración de 2 horas necesita ambas horas libres; el turno de {formato_12h(hora)} ya está ocupado."
                 else:
                     mensaje = "Ese turno ya fue reservado. Elige otra hora."
                 return False, mensaje, [], 0

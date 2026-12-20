@@ -6,3 +6,4 @@ from . import agenda as agenda
 from . import canchas as canchas
 from . import clientes as clientes
 from . import reportes as reportes
+from . import caja as caja
