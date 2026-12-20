@@ -134,20 +134,20 @@ button:not(:disabled), summary { cursor: pointer; }
 
 /* One dominant action, quieter outlines, distinct destructive actions. */
 .btn, .nd-btn, .btn-mini-inline { border-radius: 999px; min-height: 44px; padding: 10px 20px; font-weight: 700; line-height: 1.35; }
-.btn-primario, .btn-whatsapp, .btn-whatsapp-admin, .cp-preview-cta {
+.btn-primario, .btn-whatsapp, .cp-preview-cta {
     background: var(--action); border: 1px solid var(--action); color: var(--action-text);
     box-shadow: 0 3px 0 var(--action-shadow);
 }
 .btn-primario:hover, .btn-whatsapp:hover { background: var(--action); filter: brightness(.94); }
 .btn-azul { background: var(--panel); color: var(--panel-text); border-color: var(--panel); box-shadow: none; }
-.btn-borde, .nd-btn, .btn-mini-inline, .btn-confirmar-reserva {
+.btn-borde, .nd-btn, .btn-mini-inline {
     background: transparent; color: var(--text); border: 1px solid var(--border); box-shadow: none;
 }
 .btn-borde:hover, .nd-btn:hover, .btn-mini-inline:hover { background: var(--support); border-color: var(--muted); }
 .btn-peligro { background: var(--err-bg); color: var(--err-text); border: 1px solid var(--err-border); box-shadow: none; }
 .btn-sm { font-size: 13px; min-height: 44px; }
 .btn:disabled { cursor: not-allowed; opacity: .5; box-shadow: none; }
-.campo input, .campo select, .campo textarea, .det-motivo, .buscador input, .input-busqueda {
+.campo input, .campo select, .campo textarea, .det-motivo, .input-busqueda {
     background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 14px;
     min-height: 48px; font-size: 16px;
 }
@@ -279,7 +279,6 @@ body[data-page="inicio.inicio"] .acceso-todas { animation-delay: 180ms; }
 .celda-bloqueada, .celda-cancelada, .hora-publica.ocupada { background: var(--support); color: var(--muted); }
 .celda-libre:hover { background: var(--ok-bg); border-color: var(--action); }
 .parrilla-horaria .ph-hora { background: var(--panel); color: var(--panel-text); }
-.cg-acciones .btn-mini-inline, .cg-no-show-btn { min-height: 36px; font-size: 12px; }
 .turno-bloqueo-detalle[open] > summary { border-color: var(--action); color: var(--action); }
 
 /* Reports, customers, teams and profile share a compact information hierarchy. */
@@ -308,21 +307,15 @@ body[data-page="inicio.inicio"] .acceso-todas { animation-delay: 180ms; }
 .emp-avatar { background: var(--panel); color: #2CCC6B; }
 .ajuste-item { background: var(--surface); border-color: var(--border); padding-block: 18px; }
 .ajuste-item:hover { background: var(--support); }
-.perfil-header, .perfil-cabecera { background: var(--surface); color: var(--text); border-radius: 28px; }
-.perfil-header h1, .perfil-cabecera h1 { color: var(--text); }
+.perfil-cabecera { background: var(--surface); color: var(--text); border-radius: 28px; }
+.perfil-cabecera h1 { color: var(--text); }
 .perfil-banner { background: var(--panel); color: var(--panel-text); border-radius: 28px; padding: 32px; }
 .perfil-banner h2 { color: #F1EEE8; font-size: 24px; letter-spacing: -.03em; }
 .perfil-banner p { color: #D8D5CD; overflow-wrap: anywhere; }
 .profile-view-switch { display: flex; width: fit-content; margin: 20px 0; gap: 16px; }
 .lista-ajustes { margin: 24px 0; }
-.calor-0 { background: var(--support); color: var(--muted); }
-.calor-1 { background: var(--ok-bg); color: var(--ok-text); }
-.calor-2 { background: var(--action); color: var(--action-text); }
-.calor-3 { background: #0B5E28; color: #FFFFFF; }
-:root[data-theme="dark"] .calor-3 { background: #2CCC6B; color: #1F2428; }
 body[data-page^="auth."] .app-screen { max-width: 560px; margin-inline: auto; }
 body[data-page^="auth."] .app-screen > .seccion { background: var(--surface); padding: 28px; border: 1px solid var(--border); border-radius: 24px; }
-.auth-contenedor { max-width: 480px; margin-inline: auto; }
 .badge-red-flag, .aviso-red-flag, .aviso-no-show-reporte, .modal-alerta { background: var(--err-bg); color: var(--err-text); border-color: var(--err-border); }
 
 @media (hover: hover) {
