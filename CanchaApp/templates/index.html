@@ -164,7 +164,7 @@
         const RADIO_KM = 10;
         const negocios = datos.filter(n => n.latitud != null && n.longitud != null &&
             Math.abs(n.latitud) <= 90 && Math.abs(n.longitud) <= 180);
-        let mapa, ubicacion, encuadre, puntos, marcaUsuario, circuloPrecision, circuloRadio;
+        let mapa, ubicacion, encuadre, puntos, marcaUsuario, circuloPrecision;
         let buscando = false;
         let explorando = false;
 
@@ -360,14 +360,9 @@
                 ? L.circle(ubicacion, { radius: precision, weight: 1, fillOpacity: 0.08, interactive: false }).addTo(mapa)
                 : null;
 
-            // Círculo de 10 km alrededor de la persona y vista encuadrada en ese radio.
+            // Vista encuadrada en un radio de 10 km alrededor de la persona.
             // Zoom y arrastre quedan libres para alejarse o moverse.
             const radioM = RADIO_KM * 1000;
-            const colorRadio = getComputedStyle(document.documentElement).getPropertyValue('--action').trim() || '#12853B';
-            if (circuloRadio) mapa.removeLayer(circuloRadio);
-            circuloRadio = L.circle(ubicacion, {
-                radius: radioM, color: colorRadio, weight: 1.5, dashArray: '6 6', fillOpacity: 0.04, interactive: false
-            }).addTo(mapa);
             const caja = L.latLng(ubicacion).toBounds(radioM * 2);
             encuadre = [caja.getSouthWest(), caja.getNorthEast()];
 
