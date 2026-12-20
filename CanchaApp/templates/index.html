@@ -90,7 +90,7 @@
 
     <section class="seccion-compacta destacadas">
         <div class="fila-encabezado">
-            <h2 class="subtitulo">Canchas destacadas</h2>
+            <h2 class="subtitulo" id="tituloDestacadas">Canchas destacadas</h2>
             <button type="button" id="btnVerZona" class="btn btn-borde btn-sm ver-cerca-btn"
                     aria-expanded="true" aria-controls="contenedor-mapa-zona">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 12-9 12s-9-5-9-12a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
@@ -98,21 +98,12 @@
             </button>
         </div>
         <div class="explorar-zona">
-            <aside id="contenedor-mapa-zona" aria-label="Canchas en tu zona">
-                <button type="button" id="mapaCerrar" class="mapa-cerrar-x" aria-label="Cerrar mapa">&times;</button>
-                <div id="canchasCerca" class="cerca-tira-wrap" hidden>
-                    <p class="cerca-titulo" id="canchasCercaTitulo">Canchas a menos de 10 km</p>
-                    <div class="cerca-tira" role="list" aria-labelledby="canchasCercaTitulo"></div>
-                </div>
-                <div id="mapaNegocios" class="mapa-negocios"></div>
-                <button type="button" id="btnCercaDeMi" class="btn btn-borde btn-sm btn-ancho" hidden>📍 Ver canchas cerca de mí</button>
-                <p id="mapaAviso" class="texto-apoyo" role="status"></p>
-            </aside>
             <div class="resultados-zona">
                 {% if negocios_destacados %}
-                    <div class="negocio-cards-grid">
+                    <div class="negocio-cards-grid" id="gridDestacadas">
                         {% for neg in negocios_destacados %}
-                        <a href="/negocio/{{ neg.id }}" class="negocio-destacada" aria-label="{{ neg.nombre }}">
+                        <a href="/negocio/{{ neg.id }}" class="negocio-destacada" aria-label="{{ neg.nombre }}"
+                           data-lat="{{ neg.latitud if neg.latitud is not none else '' }}" data-lng="{{ neg.longitud if neg.longitud is not none else '' }}">
                             <div class="nd-portada-wrap">
                                 {% if neg.portada %}
                                 <div class="nd-portada" style="background-image: url('{{ url_for('static', filename=neg.portada) }}');" role="img" aria-label="Portada de {{ neg.nombre }}"></div>
@@ -130,6 +121,7 @@
                             <div class="negocio-destacada-body">
                                 <strong class="nd-nombre">{{ neg.nombre }}</strong>
                                 <span class="fila-cancha-meta">{{ neg.direccion }}{% if neg.ciudad %}, {{ neg.ciudad }}{% endif %}</span>
+                                <span class="fila-cancha-meta" data-distancia hidden></span>
                                 <div class="nd-cancha-badges">
                                     {% for dep in neg.deportes %}
                                         <span class="etiqueta etiqueta-{{ dep | clase_deporte }}">{{ dep }}</span>
@@ -151,6 +143,13 @@
                 {% endif %}
                 <a href="/canchas" class="acceso-todas">Ver todas las canchas</a>
             </div>
+            {# El mapa va después de las tarjetas: en celular queda debajo; en computador sigue a la derecha. #}
+            <aside id="contenedor-mapa-zona" aria-label="Canchas en tu zona">
+                <button type="button" id="mapaCerrar" class="mapa-cerrar-x" aria-label="Cerrar mapa">&times;</button>
+                <div id="mapaNegocios" class="mapa-negocios"></div>
+                <button type="button" id="btnCercaDeMi" class="btn btn-borde btn-sm btn-ancho" hidden>📍 Ver canchas cerca de mí</button>
+                <p id="mapaAviso" class="texto-apoyo" role="status"></p>
+            </aside>
         </div>
     </section>
 
@@ -167,9 +166,8 @@
         const btnCerca = document.getElementById('btnCercaDeMi');
         const RADIO_KM = 10;        // canchas que salen en la tira de arriba
         const RADIO_MAPA_KM = 5;    // lo que se ve en el mapa al centrarse en la persona
-        const bloqueCerca = document.getElementById('canchasCerca');
-        const tiraCerca = bloqueCerca.querySelector('.cerca-tira');
-        const formatoPesos = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 });
+        const gridDestacadas = document.getElementById('gridDestacadas');
+        const tituloDestacadas = document.getElementById('tituloDestacadas');
         const negocios = datos.filter(n => n.latitud != null && n.longitud != null &&
             Math.abs(n.latitud) <= 90 && Math.abs(n.longitud) <= 180);
         let mapa, ubicacion, encuadre, puntos, marcaUsuario, circuloPrecision;
@@ -379,7 +377,7 @@
             const conDistancia = puntos.map((punto, indice) => ({ punto, indice, km: haversine(...ubicacion, ...punto) }))
                 .sort((a, b) => a.km - b.km);
             const cercanas = conDistancia.filter(c => c.km <= RADIO_KM);
-            pintarCercanas(cercanas);
+            ordenarDestacadas();
             if (!conDistancia.length) {
                 aviso.textContent = 'Aún no hay canchas con ubicación en el mapa.';
             } else if (cercanas.length) {
@@ -394,51 +392,22 @@
             ajustarMapa();
         }
 
-        // Tira horizontal (se desliza con el dedo) con las canchas dentro del radio, de la más
-        // cercana a la más lejana. Se arma con textContent para no inyectar HTML.
-        function pintarCercanas(cercanas) {
-            tiraCerca.replaceChildren();
-            if (!cercanas.length) { bloqueCerca.hidden = true; return; }
-            cercanas.forEach(c => {
-                const n = negocios[c.indice];
-                const tarjeta = document.createElement('a');
-                tarjeta.className = 'cerca-card';
-                tarjeta.href = `/negocio/${n.id}`;
-                tarjeta.setAttribute('role', 'listitem');
-                const foto = n.foto_perfil || n.logo || '';
-                if (foto) {
-                    const img = document.createElement('img');
-                    img.src = '/static/' + foto;
-                    img.alt = '';
-                    img.loading = 'lazy';
-                    tarjeta.append(img);
-                } else {
-                    const inic = document.createElement('span');
-                    inic.className = 'cerca-inic';
-                    inic.textContent = (n.nombre || '?').slice(0, 2).toUpperCase();
-                    tarjeta.append(inic);
+        // Ordena las tarjetas de "Canchas destacadas" de la más cercana a la más lejana y les
+        // pone la distancia. Las que no tienen ubicación quedan al final.
+        function ordenarDestacadas() {
+            if (!gridDestacadas || !ubicacion) return;
+            const tarjetas = [...gridDestacadas.querySelectorAll('.negocio-destacada')].map(t => {
+                const lat = parseFloat(t.dataset.lat), lng = parseFloat(t.dataset.lng);
+                const km = isNaN(lat) || isNaN(lng) ? Infinity : haversine(...ubicacion, lat, lng);
+                const dato = t.querySelector('[data-distancia]');
+                if (dato) {
+                    dato.hidden = km === Infinity;
+                    dato.textContent = km === Infinity ? '' : `📍 A ${km.toFixed(1)} km de ti`;
                 }
-                const info = document.createElement('span');
-                info.className = 'cerca-info';
-                const nombre = document.createElement('strong');
-                nombre.className = 'cerca-nombre';
-                nombre.textContent = n.nombre;
-                const dist = document.createElement('span');
-                dist.className = 'cerca-dato';
-                dist.textContent = `A ${c.km.toFixed(1)} km` + (n.ciudad ? ` · ${n.ciudad}` : '');
-                info.append(nombre, dist);
-                if (n.precio_minimo) {
-                    const precio = document.createElement('span');
-                    precio.className = 'cerca-precio';
-                    precio.textContent = `Desde ${formatoPesos.format(n.precio_minimo)} / h`;
-                    info.append(precio);
-                }
-                tarjeta.append(info);
-                tiraCerca.append(tarjeta);
+                return { t, km };
             });
-            bloqueCerca.hidden = false;
-            tiraCerca.scrollLeft = 0;
-            if (mapa) setTimeout(() => mapa.invalidateSize(), 0);
+            tarjetas.sort((a, b) => a.km - b.km).forEach(({ t }) => gridDestacadas.append(t));
+            if (tituloDestacadas && tarjetas.some(x => x.km <= RADIO_KM)) tituloDestacadas.textContent = 'Canchas cerca de ti';
         }
 
         function errorUbicacion(err) {

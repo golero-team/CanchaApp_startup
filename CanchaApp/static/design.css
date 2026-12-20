@@ -484,15 +484,3 @@ body[data-page^="auth."] .app-screen > .seccion { background: var(--surface); pa
     .af-acciones .btn { padding-inline: 10px; }
 }
 
-/* Canchas a menos de 10 km: tira horizontal encima del mapa de inicio (pedido de Jhoans, 20 dic). */
-.cerca-tira-wrap { padding: 8px 12px 4px; }
-.cerca-titulo { display: flex; align-items: center; min-height: 44px; margin: 0; padding-right: 52px; font-weight: 700; font-size: 14px; color: var(--text); }
-.cerca-tira { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; padding: 4px 0 10px; scrollbar-width: thin; }
-.cerca-card { flex: 0 0 min(220px, 72%); scroll-snap-align: start; display: flex; gap: 10px; align-items: center; padding: 10px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--text); text-decoration: none; min-width: 0; }
-.cerca-card:hover, .cerca-card:focus-visible { border-color: var(--action); }
-.cerca-card img, .cerca-inic { width: 44px; height: 44px; border-radius: 10px; object-fit: cover; flex: none; }
-.cerca-inic { display: inline-flex; align-items: center; justify-content: center; background: var(--action); color: var(--action-text); font-weight: 800; }
-.cerca-info { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.cerca-nombre { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-transform: capitalize; }
-.cerca-dato { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cerca-precio { font-size: 12px; font-weight: 700; color: var(--action); }

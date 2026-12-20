@@ -27,7 +27,7 @@ def inicio():
         canchas=canchas_destacadas,
         negocios_mapa=negocios_mapa,
         negocios_mapa_json=negocios_mapa_json,
-        negocios_destacados=obtener_negocios_destacados(5),
+        negocios_destacados=obtener_negocios_destacados(30),
     )
 
 
