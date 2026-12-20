@@ -164,7 +164,7 @@
         const RADIO_KM = 10;
         const negocios = datos.filter(n => n.latitud != null && n.longitud != null &&
             Math.abs(n.latitud) <= 90 && Math.abs(n.longitud) <= 180);
-        let mapa, ubicacion, encuadre, puntos, marcaUsuario, circuloPrecision;
+        let mapa, ubicacion, encuadre, puntos, marcaUsuario, circuloPrecision, circuloRadio;
         let buscando = false;
         let explorando = false;
 
@@ -338,15 +338,11 @@
                     });
             });
             new ResizeObserver(ajustarMapa).observe(lienzo);
-            // La ubicación solo se pide cuando la persona toca el botón (no al abrir la página).
+            // Por defecto el mapa se centra en la persona (radio de 10 km): la ubicación se pide
+            // al abrir el mapa. El botón queda para volver a centrar o reintentar si la negó.
             btnCerca.hidden = false;
             btnCerca.addEventListener('click', ubicarme);
-            // Si ya dio el permiso antes, se ubica sola sin volver a preguntar.
-            if (navigator.permissions && navigator.permissions.query) {
-                navigator.permissions.query({ name: 'geolocation' })
-                    .then(estado => { if (estado.state === 'granted') ubicarme(); })
-                    .catch(() => {});
-            }
+            ubicarme();
         }
 
         function mostrarUbicacion(pos) {
@@ -364,18 +360,27 @@
                 ? L.circle(ubicacion, { radius: precision, weight: 1, fillOpacity: 0.08, interactive: false }).addTo(mapa)
                 : null;
 
+            // Círculo de 10 km alrededor de la persona y vista encuadrada en ese radio.
+            // Zoom y arrastre quedan libres para alejarse o moverse.
+            const radioM = RADIO_KM * 1000;
+            const colorRadio = getComputedStyle(document.documentElement).getPropertyValue('--action').trim() || '#12853B';
+            if (circuloRadio) mapa.removeLayer(circuloRadio);
+            circuloRadio = L.circle(ubicacion, {
+                radius: radioM, color: colorRadio, weight: 1.5, dashArray: '6 6', fillOpacity: 0.04, interactive: false
+            }).addTo(mapa);
+            const caja = L.latLng(ubicacion).toBounds(radioM * 2);
+            encuadre = [caja.getSouthWest(), caja.getNorthEast()];
+
             const conDistancia = puntos.map(punto => ({ punto, km: haversine(...ubicacion, ...punto) }))
                 .sort((a, b) => a.km - b.km);
             const cercanas = conDistancia.filter(c => c.km <= RADIO_KM);
             if (cercanas.length) {
-                encuadre = [ubicacion, ...cercanas.map(c => c.punto)];
                 aviso.textContent = cercanas.length === 1
                     ? `Hay 1 cancha a menos de ${RADIO_KM} km de ti.`
                     : `Hay ${cercanas.length} canchas a menos de ${RADIO_KM} km de ti.`;
             } else {
-                encuadre = [ubicacion, ...conDistancia.slice(0, 3).map(c => c.punto)];
-                aviso.textContent = `No hay canchas a menos de ${RADIO_KM} km. Te mostramos las más cercanas ` +
-                    `(la primera a ${conDistancia[0].km.toFixed(1)} km).`;
+                aviso.textContent = `No hay canchas a menos de ${RADIO_KM} km. Aléjate en el mapa para ver las demás ` +
+                    `(la más cercana está a ${conDistancia[0].km.toFixed(1)} km).`;
             }
             explorando = false;
             ajustarMapa();
@@ -403,7 +408,7 @@
             navigator.geolocation.getCurrentPosition(pos => {
                 buscando = false;
                 btnCerca.disabled = false;
-                btnCerca.textContent = '📍 Actualizar mi ubicación';
+                btnCerca.textContent = '📍 Centrar en mí';
                 mostrarUbicacion(pos);
             }, err => {
                 buscando = false;
