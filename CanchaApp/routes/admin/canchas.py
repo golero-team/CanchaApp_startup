@@ -1,6 +1,7 @@
 """Vistas administrativas: canchas."""
 
 from .common import (
+    _construir_canchas_detalle,
     _guardar_fotos_extra,
     _leer_formulario_cancha,
     _negocio_propio_o_redirect,
@@ -13,14 +14,26 @@ from .common import (
     eliminar_foto_cancha,
     eliminar_tarifa_cancha,
     flash,
+    hoy_colombia,
+    obtener_conexion,
     obtener_cancha_por_id,
     obtener_negocio_por_id,
     redirect,
+    render_template,
     request,
+    requiere_dueno,
     requiere_rol,
     session,
     url_for,
 )
+
+
+def _volver_seguro(defecto):
+    """Regresa a la página indicada en el formulario solo si es una ruta interna del panel."""
+    volver = (request.form.get("volver") or "").strip()
+    if volver.startswith(("/administrador/cancha/", "/owner/negocio/", "/administrador/negocio/")) and "//" not in volver:
+        return redirect(volver)
+    return redirect(defecto)
 
 
 @admin_bp.route("/owner/negocio/<int:negocio_id>/cancha/crear", methods=["POST"])
@@ -78,11 +91,11 @@ def panel_negocio_cancha_toggle(negocio_id, cancha_id):
     cancha = obtener_cancha_por_id(cancha_id)
     if not cancha or cancha["administrador_id"] != admin_id or cancha["negocio_id"] != negocio_id:
         flash("No puedes gestionar una cancha que no te pertenece.", "error")
-        return redirect(url_for("admin.panel_negocio", negocio_id=negocio_id))
+        return _volver_seguro(url_for("admin.panel_negocio", negocio_id=negocio_id))
 
     nuevo = alternar_cancha_activa(cancha_id, admin_id)
     flash("Cancha activada." if nuevo else "Cancha desactivada.", "exito")
-    return redirect(url_for("admin.panel_negocio", negocio_id=negocio_id))
+    return _volver_seguro(url_for("admin.panel_negocio", negocio_id=negocio_id))
 
 
 @admin_bp.route("/administrador/tarifas/agregar", methods=["POST"])
@@ -102,7 +115,7 @@ def agregar_tarifa_admin():
         int(cancha_id), session["usuario_id"], dias, hora_inicio, hora_fin, int(precio_txt)
     )
     flash(msg, "exito" if ok else "error")
-    return redirect(url_for("admin.panel_administrador", tab="canchas"))
+    return _volver_seguro(url_for("admin.panel_administrador", tab="canchas"))
 
 
 @admin_bp.route("/administrador/tarifas/eliminar/<int:tarifa_id>", methods=["POST"])
@@ -112,7 +125,7 @@ def eliminar_tarifa_admin(tarifa_id):
         flash("Tarifa eliminada.", "exito")
     else:
         flash("No se pudo eliminar esa tarifa.", "error")
-    return redirect(url_for("admin.panel_administrador", tab="canchas"))
+    return _volver_seguro(url_for("admin.panel_administrador", tab="canchas"))
 
 
 @admin_bp.route("/administrador/cancha-foto/<int:foto_id>/eliminar", methods=["POST"])
@@ -204,8 +217,8 @@ def editar_cancha(cancha_id):
         precio_hora_2=datos["precio_hora_2"],
     )
     _guardar_fotos_extra(cancha_id, datos)
-    flash(f"Cancha '{datos['nombre']}' actualizada.", "exito")
-    return redirect(url_for("admin.panel_administrador", tab="canchas"))
+    flash(f"Cancha '{datos['nombre']}' actualizada. Las reservas ya creadas conservan su precio.", "exito")
+    return _volver_seguro(url_for("admin.panel_administrador", tab="canchas"))
 
 
 @admin_bp.route("/administrador/eliminar_cancha/<int:cancha_id>", methods=["POST"])
@@ -216,3 +229,38 @@ def eliminar_cancha_admin(cancha_id):
     else:
         flash("No puedes eliminar una cancha que no te pertenece.", "error")
     return redirect(url_for("admin.panel_administrador", tab="canchas"))
+
+
+@admin_bp.route("/administrador/cancha/<int:cancha_id>")
+@requiere_dueno(destino_error="inicio.inicio")
+def perfil_cancha_admin(cancha_id):
+    """Perfil de una cancha del dueño: datos, tarifas por franja, fotos y próximas reservas."""
+    admin_id = session["usuario_id"]
+    cancha = obtener_cancha_por_id(cancha_id)
+    if not cancha or cancha["administrador_id"] != admin_id:
+        flash("No puedes ver una cancha que no te pertenece.", "error")
+        return redirect(url_for("admin.panel_administrador", tab="canchas"))
+    item = _construir_canchas_detalle(admin_id, [cancha])[0]
+    negocio = obtener_negocio_por_id(cancha["negocio_id"]) if cancha["negocio_id"] else None
+    hoy = hoy_colombia().isoformat()
+    conexion = obtener_conexion()
+    proximas = conexion.execute(
+        """
+        SELECT id, fecha, hora, estado_pago, precio_aplicado,
+               COALESCE(NULLIF(cliente_nombre, ''), NULLIF(nombre_reserva, ''), 'Cliente') AS cliente
+        FROM reservas
+        WHERE cancha_id = ? AND fecha >= ? AND estado IN ('confirmada', 'pendiente')
+          AND COALESCE(es_bloqueo, 0) = 0
+        ORDER BY fecha, hora LIMIT 10
+        """,
+        (cancha_id, hoy),
+    ).fetchall()
+    conexion.close()
+    return render_template(
+        "admin_cancha.html",
+        item=item,
+        c=cancha,
+        negocio=negocio,
+        proximas=proximas,
+        fecha_hoy=hoy,
+    )

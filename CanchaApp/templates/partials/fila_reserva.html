@@ -32,6 +32,12 @@
         </div>
     </div>
 
+    {% if reserva.wa_confirmacion %}
+        <div class="fila-botones">
+            <a href="{{ reserva.wa_confirmacion }}" class="btn btn-whatsapp btn-sm" target="_blank" rel="noopener">Confirmar por WhatsApp</a>
+        </div>
+    {% endif %}
+
     {% if mostrar_cancelar and reserva.estado == "confirmada" %}
         {% if reserva.puede_cancelar %}
         <form

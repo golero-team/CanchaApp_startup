@@ -127,3 +127,83 @@ def test_missing_sqlite_file_is_not_created_silently(tmp_path, monkeypatch):
     aplicacion = create_app({"SECRET_KEY": "test-only", "DATABASE_URL": "sqlite:///" + ruta.as_posix()})
     aplicacion.extensions["database"].dispose()
 
+
+
+def _hoy():
+    from CanchaApp.config import hoy_colombia
+    return hoy_colombia().isoformat()
+
+
+def _reserva_con_abono(app, hora="20:00", fecha=None):
+    with app.app_context():
+        ok, _msg, reserva_id = crear_reserva_atomica(2, 1, fecha or FECHA, hora)[:3]
+        assert ok
+        assert registrar_pago_reserva(reserva_id, 1, 30000, "Efectivo", "Abono", 1)[0]
+        return reserva_id
+
+
+def test_cancel_with_deposit_requires_decision_and_retains(app):
+    reserva_id = _reserva_con_abono(app)
+    with app.app_context():
+        ok, msg, _ = cancelar_reserva(reserva_id, "administrador", 1, "")
+        assert not ok and "abono" in msg
+        ok, _, _ = cancelar_reserva(reserva_id, "administrador", 1, "Lluvia", destino_abono="retener")
+        assert ok
+        c = obtener_conexion()
+        r = c.execute("SELECT estado, estado_abono, monto_retenido FROM reservas WHERE id=?", (reserva_id,)).fetchone()
+        assert (r[0], r[1], r[2]) == ("cancelada", "retenido", 30000)
+        c.close()
+        # El horario vuelve a quedar libre.
+        assert crear_reserva_atomica(2, 1, FECHA, "20:00")[0]
+
+
+def test_refund_registers_cash_out_and_only_owner_can_refund(app):
+    from CanchaApp.db.caja import obtener_cierre_caja
+    reserva_id = _reserva_con_abono(app, "19:00", fecha=_hoy())
+    with app.app_context():
+        c = obtener_conexion()
+        c.execute("INSERT INTO usuarios (nombre,correo,contrasena,tipo_usuario,negocio_id,activo) "
+                  "VALUES ('Emp','emp@test.invalid','x','empleado',1,1)")
+        emp_id = c.execute("SELECT id FROM usuarios WHERE correo='emp@test.invalid'").fetchone()[0]
+        c.commit()
+        c.close()
+        ok, _, _ = cancelar_reserva(reserva_id, "empleado", emp_id, "", destino_abono="devolver")
+        assert not ok
+        ok, _, _ = cancelar_reserva(reserva_id, "administrador", 1, "", destino_abono="devolver")
+        assert ok
+        caja = obtener_cierre_caja(1, _hoy())
+        assert caja["efectivo_recibido"] == 30000
+        assert caja["devoluciones"] == 30000
+        assert caja["neto_caja"] == 0
+        assert caja["abonos_retenidos"] == 0
+
+
+def test_cash_close_pending_balance(app):
+    from CanchaApp.db.caja import obtener_cierre_caja
+    _reserva_con_abono(app, "18:00", fecha=_hoy())
+    with app.app_context():
+        caja = obtener_cierre_caja(1, _hoy())
+        assert caja["saldo_pendiente"] == 100000 - 30000
+
+
+def test_owner_screens_and_employee_limits(app):
+    _reserva_con_abono(app, "18:00", fecha=_hoy())
+    client = app.test_client()
+    with client.session_transaction() as session:
+        session.update(usuario_id=1, tipo_usuario="administrador", nombre="Dueño")
+    assert "Vista general".encode() in client.get("/administrador").data
+    assert client.get("/administrador/cancha/1").status_code == 200
+    assert "Cierre de caja".encode() in client.get("/administrador/caja").data
+    with app.app_context():
+        c = obtener_conexion()
+        c.execute("INSERT INTO usuarios (nombre,correo,contrasena,tipo_usuario,negocio_id,activo) "
+                  "VALUES ('Emp','emp2@test.invalid','x','empleado',1,1)")
+        emp_id = c.execute("SELECT id FROM usuarios WHERE correo='emp2@test.invalid'").fetchone()[0]
+        c.commit()
+        c.close()
+    with client.session_transaction() as session:
+        session.clear()
+        session.update(usuario_id=emp_id, tipo_usuario="empleado", nombre="Emp", dueno_id=1, negocio_id=1)
+    assert client.get("/administrador/caja").status_code == 200
+    assert client.get("/administrador/reportes").status_code == 302
+    assert client.get("/administrador/cancha/1").status_code == 302
