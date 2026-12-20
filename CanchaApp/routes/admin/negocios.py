@@ -1,13 +1,41 @@
 """Vistas administrativas: negocios."""
 
-from .common import (
-    ABREV_DIA,
+from datetime import date, timedelta
+
+from flask import flash, redirect, render_template, request, session, url_for
+
+from CanchaApp.config import (
     DEPORTES_CATALOGO,
     DIAS_SEMANA,
     HORAS_DISPONIBLES,
     METODOS_PAGO,
     MODALIDADES_POR_DEPORTE,
     TIPOS_CANCHA,
+    ahora_colombia,
+    hoy_colombia,
+)
+from CanchaApp.db.agenda import (
+    generar_reservas_fijas_pendientes,
+    obtener_recordatorios_admin,
+    sugerir_clientes_admin,
+)
+from CanchaApp.db.caja import obtener_cierre_caja, obtener_resumen_operativo
+from CanchaApp.db.canchas import obtener_agenda_dia, obtener_parrilla_horaria
+from CanchaApp.db.connection import obtener_conexion
+from CanchaApp.db.negocios import (
+    actualizar_negocio,
+    crear_negocio,
+    eliminar_negocio,
+    obtener_negocio_por_id,
+    obtener_negocios_por_administrador,
+)
+from CanchaApp.db.usuarios import listar_empleados
+from CanchaApp.maps_util import extraer_coordenadas_google_maps
+from CanchaApp.media import guardar_imagen_subida
+from CanchaApp.security import requiere_dueno, requiere_rol
+
+from .common import (
+    ABREV_DIA,
     _campo_error_negocio,
     _canchas_activas,
     _canchas_del_operador,
@@ -19,33 +47,7 @@ from .common import (
     _lng_extraida_o_manual,
     _negocio_propio_o_redirect,
     _validar_horario_negocio,
-    actualizar_negocio,
     admin_bp,
-    ahora_colombia,
-    crear_negocio,
-    date,
-    eliminar_negocio,
-    extraer_coordenadas_google_maps,
-    flash,
-    generar_reservas_fijas_pendientes,
-    guardar_imagen_subida,
-    hoy_colombia,
-    listar_empleados,
-    obtener_agenda_dia,
-    obtener_conexion,
-    obtener_negocio_por_id,
-    obtener_negocios_por_administrador,
-    obtener_parrilla_horaria,
-    obtener_recordatorios_admin,
-    redirect,
-    render_template,
-    request,
-    requiere_dueno,
-    requiere_rol,
-    session,
-    sugerir_clientes_admin,
-    timedelta,
-    url_for,
 )
 
 
@@ -168,6 +170,18 @@ def panel_administrador():
     if es_empleado or not (abrir_nueva_cancha.isdigit() and any(n["id"] == int(abrir_nueva_cancha) for n in negocios)):
         abrir_nueva_cancha = ""
 
+    # Vista General: resumen operativo de HOY visible al entrar (sin submenús).
+    vista_general = None
+    if tab_activo == "agenda" and not cancha_activa and canchas_activas:
+        vista_general = obtener_resumen_operativo(admin_id, fecha_hoy, hora_actual, negocio_id=negocio_empleado_id)
+        caja_hoy = obtener_cierre_caja(
+            admin_id, fecha_hoy, negocio_id=negocio_empleado_id,
+            registrado_por=session["usuario_id"] if es_empleado else None,
+        )
+        vista_general["recibido_hoy"] = caja_hoy["neto_caja"]
+        vista_general["saldo_pendiente"] = caja_hoy["saldo_pendiente"]
+        vista_general["movimientos"] = caja_hoy["movimientos"][:5]
+
     # Choques pendientes de confirmación si el admin intentó crear una reserva fija con fechas ocupadas
     choques_fija = session.pop("choques_fija_pendiente", None)
     bloqueo_masivo_resultado = session.pop("bloqueo_masivo_resultado", None)
@@ -176,6 +190,7 @@ def panel_administrador():
         "administrador.html",
         tab_activo=tab_activo,
         vista=vista,
+        vista_general=vista_general,
         es_empleado=es_empleado,
         puede_gestionar=not es_empleado,
         mis_canchas=mis_canchas,

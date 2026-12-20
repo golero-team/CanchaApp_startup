@@ -561,6 +561,7 @@
 
         <!-- Acciones de cancha -->
         <div class="fila-botones nd-cancha-acciones">
+            <a href="{{ url_for('admin.perfil_cancha_admin', cancha_id=c.id) }}" class="btn btn-primario btn-sm">Ver perfil</a>
             <a href="/administrador?cancha_id={{ c.id }}" class="btn btn-azul btn-sm">Ver agenda</a>
             <button type="button" class="btn btn-borde btn-sm" onclick="abrirSheet('sheetEditarCancha-{{ c.id }}')">Editar</button>
             <form method="POST" action="{{ url_for('admin.panel_negocio_cancha_toggle', negocio_id=negocio.id, cancha_id=c.id) }}" style="display: inline;">
@@ -718,6 +719,7 @@
             </div>
             <form method="POST" action="/administrador/tarifas/agregar">
                 {{ csrf_input() }}
+                {% if request.args.get('volver') %}<input type="hidden" name="volver" value="{{ request.args.get('volver') }}">{% endif %}
                 <input type="hidden" name="cancha_id" value="{{ c.id }}">
                 <div class="campo">
                     <label>Días de la semana</label>
@@ -766,6 +768,7 @@
             {% set dep_actual = c.deporte or 'Fútbol' %}
             <form method="POST" action="/administrador/editar_cancha/{{ c.id }}" enctype="multipart/form-data" id="formEditarCancha-{{ c.id }}" data-cancha-form="1" data-preview-prefix="pv-edit-{{ c.id }}" data-preview-url="{{ url_for('canchas.detalle_cancha', cancha_id=c.id) }}" data-static-base="{{ url_for('static', filename='') }}" data-foto-inicial="{{ url_for('static', filename=c.imagen) }}">
                 {{ csrf_input() }}
+                {% if request.args.get('volver') %}<input type="hidden" name="volver" value="{{ request.args.get('volver') }}">{% endif %}
                 <div class="campo">
                     <label>Nombre de la cancha</label>
                     <input type="text" name="nombre" maxlength="60" value="{{ c.nombre }}" placeholder="Ej: Cancha 1" required>
@@ -1026,6 +1029,13 @@
 
     {% if abrir_nueva_cancha %}
     window.addEventListener("load", function () { abrirNuevaCancha({{ negocio.id | int }}); });
+    {% endif %}
+    {% set abrir_cancha_edit = request.args.get('editar_cancha', '') %}
+    {% set abrir_cancha_tarifa = request.args.get('tarifa', '') %}
+    {% if abrir_cancha_edit.isdigit() %}
+    window.addEventListener("load", function () { if (document.getElementById('sheetEditarCancha-{{ abrir_cancha_edit | int }}')) abrirSheet('sheetEditarCancha-{{ abrir_cancha_edit | int }}'); });
+    {% elif abrir_cancha_tarifa.isdigit() %}
+    window.addEventListener("load", function () { if (document.getElementById('sheetTarifa-{{ abrir_cancha_tarifa | int }}')) abrirSheet('sheetTarifa-{{ abrir_cancha_tarifa | int }}'); });
     {% endif %}
     {% if abrir_editar_negocio %}
     window.addEventListener("load", function () {

@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+
+{% block titulo %}Cierre de caja - Golero{% endblock %}
+{% block encabezado_titulo %}Cierre de caja{% endblock %}
+
+{% block header_accion %}
+    <a href="/administrador" class="btn-texto-barra">Agenda</a>
+{% endblock %}
+
+{% block contenido %}
+    <header class="workspace-heading">
+        <p class="eyebrow">{{ 'Caja de tu turno' if es_empleado else 'Cierre de caja diario' }}</p>
+        <h1>{{ 'Hoy' if es_hoy else fecha_sel }}</h1>
+        <p>{{ 'Solo se muestran los movimientos que registraste hoy.' if es_empleado else 'Efectivo recibido, abonos retenidos, devoluciones y saldo por cobrar en cancha.' }}</p>
+    </header>
+
+    {% if not es_empleado %}
+    <form method="GET" action="{{ url_for('admin.ver_cierre_caja') }}" class="seccion-compacta report-filters">
+        <div class="fila-dos">
+            <div class="campo">
+                <label for="caja_fecha">Día</label>
+                <input type="date" id="caja_fecha" name="fecha" value="{{ fecha_sel }}" onchange="this.form.submit()">
+            </div>
+            {% if negocios | length > 1 %}
+            <div class="campo">
+                <label for="caja_negocio">Negocio</label>
+                <select id="caja_negocio" name="negocio_id" onchange="this.form.submit()">
+                    <option value="">Todos mis negocios</option>
+                    {% for n in negocios %}
+                        <option value="{{ n.id }}" {% if negocio_id_sel == n.id %}selected{% endif %}>{{ n.nombre }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            {% endif %}
+        </div>
+    </form>
+    {% endif %}
+
+    <section class="grid-kpis-reporte" aria-label="Totales de caja">
+        <div class="kpi-box cobrado">
+            <span>Efectivo recibido</span>
+            <strong>{{ caja.efectivo_recibido | precio_cop }}</strong>
+        </div>
+        <div class="kpi-box">
+            <span>Abonos retenidos</span>
+            <strong>{{ caja.abonos_retenidos | precio_cop }}</strong>
+        </div>
+        <div class="kpi-box">
+            <span>Devoluciones</span>
+            <strong>{{ caja.devoluciones | precio_cop }}</strong>
+        </div>
+        <div class="kpi-box pendiente">
+            <span>Saldo por cobrar en cancha</span>
+            <strong>{{ caja.saldo_pendiente | precio_cop }}</strong>
+        </div>
+    </section>
+
+    <section class="seccion-compacta">
+        <div class="fila-registro">
+            <div class="fila-encabezado">
+                <h2 class="subtitulo">Recibido por método</h2>
+                <span class="texto-apoyo">Neto en caja: <strong>{{ caja.neto_caja | precio_cop }}</strong></span>
+            </div>
+            <div class="desglose-metodos">
+                {% for item in caja.por_metodo %}
+                <div class="metodo-item">
+                    <span>{{ item.metodo }}</span>
+                    <strong>{{ item.total | precio_cop }}</strong>
+                </div>
+                {% endfor %}
+            </div>
+            <p class="texto-apoyo">Total recibido {{ caja.total_recibido | precio_cop }} − devoluciones {{ caja.devoluciones | precio_cop }}. Los abonos retenidos ya están dentro de lo recibido el día en que se pagaron.</p>
+        </div>
+    </section>
+
+    {% if caja.por_definir %}
+    <section class="seccion-compacta">
+        <div class="fila-registro">
+            <div class="fila-encabezado">
+                <h2 class="subtitulo">Abonos por definir</h2>
+                <span class="texto-apoyo">Reservas canceladas por el jugador que tenían abono</span>
+            </div>
+            {% for r in caja.por_definir %}
+            <div class="fila-encabezado">
+                <span>{{ r.cliente }} · {{ r.cancha }} · {{ r.fecha }} {{ r.hora | formato_12h }} · <strong>{{ r.abono | precio_cop }}</strong></span>
+                <span class="fila-botones">
+                    <form method="POST" action="{{ url_for('admin.resolver_abono_admin', reserva_id=r.id) }}">
+                        {{ csrf_input() }}
+                        <input type="hidden" name="fecha" value="{{ fecha_sel }}">
+                        <input type="hidden" name="destino_abono" value="retener">
+                        <button type="submit" class="btn btn-borde btn-sm">Retener abono</button>
+                    </form>
+                    <form method="POST" action="{{ url_for('admin.resolver_abono_admin', reserva_id=r.id) }}" onsubmit="return confirm('¿Registrar la devolución de {{ r.abono | precio_cop }} como egreso de caja?');">
+                        {{ csrf_input() }}
+                        <input type="hidden" name="fecha" value="{{ fecha_sel }}">
+                        <input type="hidden" name="destino_abono" value="devolver">
+                        <button type="submit" class="btn btn-peligro btn-sm">Devolver abono</button>
+                    </form>
+                </span>
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+    {% endif %}
+
+    <section class="seccion-compacta">
+        <div class="fila-registro">
+            <div class="fila-encabezado">
+                <h2 class="subtitulo">Movimientos del día</h2>
+                <span class="texto-apoyo">{{ caja.movimientos | length }} movimiento{{ 's' if caja.movimientos | length != 1 else '' }}</span>
+            </div>
+            {% for m in caja.movimientos %}
+            <div class="fila-encabezado">
+                <span>
+                    <strong>{{ m.hora_registro | formato_12h }}</strong> · {{ m.cliente }} · {{ m.cancha }} ({{ m.fecha_reserva }} {{ m.hora_reserva | formato_12h }})
+                    <br><span class="texto-apoyo">{{ m.concepto }} · {{ m.metodo }}{% if m.registrado_por %} · {{ m.registrado_por }}{% endif %}</span>
+                </span>
+                <span class="etiqueta {{ 'etiqueta-gris' if m.es_devolucion else 'etiqueta-azul' }}">{{ '−' if m.es_devolucion else '+' }}{{ m.monto | precio_cop }}</span>
+            </div>
+            {% else %}
+            <p class="texto-apoyo">Sin movimientos de caja este día.</p>
+            {% endfor %}
+        </div>
+    </section>
+
+    {% if caja.retenidas %}
+    <section class="seccion-compacta">
+        <div class="fila-registro">
+            <div class="fila-encabezado">
+                <h2 class="subtitulo">Abonos retenidos por cancelación</h2>
+            </div>
+            {% for r in caja.retenidas %}
+            <div class="fila-encabezado">
+                <span>{{ r.cliente }} · {{ r.cancha }} · {{ r.fecha }} {{ r.hora | formato_12h }}</span>
+                <strong>{{ r.monto_retenido | precio_cop }}</strong>
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+    {% endif %}
+
+    <section class="seccion-compacta">
+        <div class="fila-registro">
+            <div class="fila-encabezado">
+                <h2 class="subtitulo">Saldo pendiente por cobrar en cancha</h2>
+                <span class="texto-apoyo">Reservas activas del día</span>
+            </div>
+            {% for p in caja.pendientes %}
+            <div class="fila-encabezado">
+                <span>{{ p.hora | formato_12h }} · {{ p.cliente }} · {{ p.cancha }} <span class="texto-apoyo">(pagado {{ p.pagado | precio_cop }} de {{ p.precio | precio_cop }})</span></span>
+                <strong>{{ p.saldo | precio_cop }}</strong>
+            </div>
+            {% else %}
+            <p class="texto-apoyo">No hay saldos pendientes para este día.</p>
+            {% endfor %}
+        </div>
+    </section>
+{% endblock %}

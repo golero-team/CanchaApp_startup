@@ -1,6 +1,9 @@
 """Blueprint de Mis reservas: reserva confirmada inmediata, Próximas/Historial y regla 3h."""
 
 
+from CanchaApp.horas import formato_12h
+from urllib.parse import quote
+
 from flask import Blueprint, flash, redirect, render_template, request, session, url_for
 
 from CanchaApp.config import (
@@ -10,6 +13,7 @@ from CanchaApp.config import (
     fecha_hora_colombia,
     modalidad_valida,
     normalizar_celular_colombiano,
+    telefono_whatsapp_co,
 )
 from CanchaApp.db.canchas import (
     cancelar_reserva,
@@ -119,18 +123,34 @@ def solicitar_reserva():
     crear_notificacion(
         cancha["administrador_id"],
         "Nueva reserva confirmada",
-        f"{nombre_reserva} reservó {cancha['nombre_completo']} el {fecha} a las {hora} ({duracion_txt}).",
+        f"{nombre_reserva} reservó {cancha['nombre_completo']} el {fecha} a las {formato_12h(hora)} ({duracion_txt}).",
         f"/administrador?cancha_id={cancha_id_num}&fecha={fecha}",
         "reserva",
         ahora_colombia().isoformat(),
     )
 
     flash(
-        f"Reserva confirmada en {cancha['nombre_completo']} ({fecha} · {hora} · {duracion_txt}). "
+        f"Reserva confirmada en {cancha['nombre_completo']} ({fecha} · {formato_12h(hora)} · {duracion_txt}). "
         f"Total: ${precio_total:,}".replace(",", ".") + ".",
         "exito",
     )
     return redirect(url_for("reservas.mis_reservas", tab="proximas", nueva="1"))
+
+
+def enlace_confirmacion_whatsapp(r):
+    """Enlace wa.me para que el jugador confirme su reserva con la cancha (hora en 12h)."""
+    tel = telefono_whatsapp_co(r["telefono_cancha"] or "")
+    if not tel:
+        return ""
+    precio = int(r["precio_aplicado"] or r["precio_cancha"] or 0)
+    mensaje = "\n".join([
+        f"Hola, confirmo mi reserva en {r['nombre_cancha']}.",
+        f"Fecha: {r['fecha']} · Hora: {formato_12h(r['hora'])}",
+        f"A nombre de: {r['nombre_reserva'] or session.get('usuario_nombre') or 'Jugador'}",
+        f"Valor: ${precio:,}".replace(",", "."),
+        f"Reserva #{r['id']} — Golero",
+    ])
+    return f"https://wa.me/{tel}?text={quote(mensaje, safe='')}"
 
 
 @reservas_bp.route("/mis_reservas")
@@ -180,6 +200,7 @@ def mis_reservas():
             "deporte_reserva": r["deporte_reserva"] or r["deporte_cancha"] or "Fútbol",
             "modalidad_reserva": r["modalidad_reserva"] or r["tipo_futbol"],
             "es_fija": bool(r["reserva_fija_id"]),
+            "wa_confirmacion": enlace_confirmacion_whatsapp(r) if es_futura_activa else "",
             "puede_cancelar": puede_canc,
             "motivo_no_cancelar": motivo_no_canc,
             "cancelada_por_rol": r["cancelada_por_rol"] or "",
@@ -218,7 +239,7 @@ def cancelar_mi_reserva(reserva_id):
         crear_notificacion(
             reserva["administrador_id"],
             "Reserva cancelada por jugador",
-            f"{reserva['nombre_reserva'] or session.get('usuario_nombre')} canceló {reserva['nombre_cancha']} ({reserva['fecha']} · {reserva['hora']}).",
+            f"{reserva['nombre_reserva'] or session.get('usuario_nombre')} canceló {reserva['nombre_cancha']} ({reserva['fecha']} · {formato_12h(reserva['hora'])}).",
             f"/administrador?cancha_id={reserva['cancha_id']}&fecha={reserva['fecha']}",
             "reserva",
             ahora_colombia().isoformat(),

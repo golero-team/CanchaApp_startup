@@ -11,6 +11,7 @@
             + Negocio
         </button>
     {% elif tab_activo == "agenda" and not es_empleado %}
+        <a href="/administrador/caja" class="btn-texto-barra">Caja</a>
         <a href="/administrador/recordatorios" class="btn-texto-barra {% if recordatorios_pend > 0 %}naranja{% endif %}">
             Recordatorios{% if recordatorios_pend > 0 %} ({{ recordatorios_pend }}){% endif %}
         </a>
@@ -44,6 +45,7 @@
                 {% endif %}
             </div>
         {% elif not cancha_activa %}
+            {% if vista_general %}{% with vg = vista_general %}{% include 'partials/vista_general.html' %}{% endwith %}{% endif %}
             <!-- Selector previo: elige una cancha antes de abrir su agenda -->
             <section class="selector-canchas-agenda">
                 <div class="selector-canchas-head">
@@ -613,10 +615,20 @@
                                 <input type="hidden" name="fecha" value="{{ fecha_sel }}">
                                 <button type="submit" class="btn btn-borde btn-sm">No asistió</button>
                             </form>
-                            <form id="formCancelarDetalle" method="POST" action="" onsubmit="return confirm('¿Seguro que deseas cancelar esta reserva? El horario volverá a quedar libre.');">
+                            <form id="formCancelarDetalle" method="POST" action="" onsubmit="return validarCancelacionAbono(this);">
                                 {{ csrf_input() }}
                                 <input type="hidden" name="cancha_id" value="{{ cancha_activa.id }}">
                                 <input type="hidden" name="fecha" value="{{ fecha_sel }}">
+                                <div id="detDestinoAbono" class="campo" hidden>
+                                    <label for="det_destino_abono">Esta reserva tiene un abono de <strong id="detAbonoMonto"></strong>. ¿Qué pasa con ese dinero?</label>
+                                    <select id="det_destino_abono" name="destino_abono">
+                                        <option value="">Elige una opción</option>
+                                        <option value="retener">Retener abono (ingreso por cancelación)</option>
+                                        {% if puede_gestionar %}
+                                        <option value="devolver">Devolver abono (egreso en caja)</option>
+                                        {% endif %}
+                                    </select>
+                                </div>
                                 <input type="text" id="det_motivo" name="motivo" placeholder="Motivo (opcional)" maxlength="180" class="det-motivo">
                                 <button type="submit" class="btn btn-peligro btn-sm">Cancelar</button>
                             </form>
@@ -1000,6 +1012,7 @@
     <script>
         var MODS_ADMIN = {{ modalidades_por_deporte | tojson }};
         var MODO_LECTURA = {{ 1 if modo_lectura else 0 }};
+        var PUEDE_GESTIONAR = {{ 1 if puede_gestionar else 0 }};
 
         // Navegación desde la tarjeta resumen: clic en cualquier zona abre el panel individual del negocio,
         // pero los botones internos (Editar, Administrar, enlaces, formularios) gestionan su propio evento.
@@ -1249,7 +1262,35 @@
                 if (elemento) elemento.hidden = !!MODO_LECTURA;
             });
             if (enlaceWa && MODO_LECTURA) enlaceWa.hidden = true;
+
+            // Cancelación con abono: hay que elegir si se retiene o se devuelve.
+            var destinoAbono = document.getElementById("detDestinoAbono");
+            var formCancelar = document.getElementById("formCancelarDetalle");
+            if (destinoAbono && formCancelar) {
+                formCancelar.setAttribute("data-abono", abono);
+                destinoAbono.hidden = abono <= 0;
+                document.getElementById("detAbonoMonto").textContent = formatoCop(abono);
+                document.getElementById("det_destino_abono").value = "";
+                // El empleado no puede cancelar reservas con dinero registrado (decide el dueño).
+                if (!PUEDE_GESTIONAR && abono > 0 && !MODO_LECTURA) formCancelar.hidden = true;
+            }
             abrirSheet("sheetDetalleReserva");
+        }
+
+        function validarCancelacionAbono(form) {
+            var abono = parseInt(form.getAttribute("data-abono"), 10) || 0;
+            if (abono > 0) {
+                var elegido = form.querySelector('select[name="destino_abono"]');
+                if (!elegido || !elegido.value) {
+                    alert("Elige si el abono se retiene o se devuelve antes de cancelar.");
+                    return false;
+                }
+                var texto = elegido.value === "devolver"
+                    ? "Se registrará la devolución de " + formatoCop(abono) + " como egreso de caja."
+                    : "El abono de " + formatoCop(abono) + " quedará retenido en caja.";
+                return confirm("¿Cancelar esta reserva? " + texto + " El horario volverá a quedar libre.");
+            }
+            return confirm("¿Seguro que deseas cancelar esta reserva? El horario volverá a quedar libre.");
         }
 
         function actualizarModsAdmin(selectDep, idSelectMod) {

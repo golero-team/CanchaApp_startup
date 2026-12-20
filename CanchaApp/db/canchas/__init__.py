@@ -42,4 +42,5 @@ from .tarifas import obtener_tarifas_cancha as obtener_tarifas_cancha
 from .catalogo import obtener_todas_las_canchas as obtener_todas_las_canchas
 from .pagos import perdonar_red_flag as perdonar_red_flag
 from .reservas import puede_cancelar_jugador as puede_cancelar_jugador
+from .reservas import resolver_abono_cancelado as resolver_abono_cancelado
 from .pagos import registrar_pago_reserva as registrar_pago_reserva

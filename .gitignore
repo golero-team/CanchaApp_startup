@@ -24,3 +24,13 @@ venv/
 *.zip
 .DS_Store
 .vscode/
+
+# Fotos que suben los usuarios (se guardan en static/imagenes al usar la app)
+CanchaApp/static/imagenes/cancha_[0-9]*
+CanchaApp/static/imagenes/logo_[0-9]*
+CanchaApp/static/imagenes/perfil_[0-9]*
+
+# Registros del lanzador Golero.bat
+golero.log
+golero-error.log
+.venv/.dependencias_ok

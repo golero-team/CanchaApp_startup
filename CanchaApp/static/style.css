@@ -613,21 +613,6 @@ textarea {
 }
 
 /* 5.3 Carrusel de canchas destacadas con scroll-snap, peek, Ken Burns e indicadores */
-.carrusel-destacadas {
-    display: flex;
-    gap: 12px;
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    scroll-behavior: smooth;
-    touch-action: pan-x pan-y;
-    padding: 4px var(--pad-x) 8px;
-    margin: 0 calc(var(--pad-x) * -1);
-    scrollbar-width: none;
-}
-
-.carrusel-destacadas::-webkit-scrollbar {
-    display: none;
-}
 
 .destacada-slide {
     flex: 0 0 82%;
@@ -662,50 +647,6 @@ textarea {
     to { transform: scale(1.07); }
 }
 
-.destacada-capa {
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(180deg, rgba(7, 13, 26, 0.08) 28%, rgba(7, 13, 26, 0.88) 100%);
-    padding: 12px 14px;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-}
-
-.destacada-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-}
-
-.destacada-bottom strong {
-    display: block;
-    font-size: 16px;
-    font-weight: 800;
-    color: var(--white);
-    line-height: 1.2;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.destacada-bottom-fila {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    margin-top: 6px;
-}
-
-.destacada-dir {
-    font-size: 12px;
-    color: #DCE6F5;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
 .chip-precio-naranja {
     background-color: var(--orange);
     color: var(--white);
@@ -714,14 +655,6 @@ textarea {
     padding: 4px 10px;
     border-radius: 999px;
     flex-shrink: 0;
-}
-
-.carrusel-puntos {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    gap: 6px;
-    margin-top: 10px;
 }
 
 .carrusel-punto {
@@ -1919,29 +1852,6 @@ textarea {
     color: var(--navy);
 }
 
-.pago-pills {
-    display: flex;
-    gap: 5px;
-    margin-top: 8px;
-    flex-wrap: wrap;
-}
-
-.pago-pill {
-    min-height: 30px;
-    padding: 0 10px;
-    border-radius: 999px;
-    border: 1px solid var(--border-strong);
-    background-color: var(--surface);
-    color: var(--muted);
-    font-size: 11.5px;
-    font-weight: 700;
-    cursor: pointer;
-}
-
-.pago-pill.activo-pendiente { background-color: var(--warn-bg); border-color: var(--warn-border); color: var(--warn-text); }
-.pago-pill.activo-abonado { background-color: var(--blue-soft); border-color: var(--blue-line); color: var(--blue); }
-.pago-pill.activo-pagado { background-color: var(--ok-bg); border-color: var(--ok-border); color: var(--ok-text); }
-
 /* Horarios jugador con precio por turno */
 .btn-hora-tarifa {
     display: flex;
@@ -2013,44 +1923,6 @@ textarea {
 .barra-seg-cobrado { background-color: var(--ok-text); height: 100%; }
 .barra-seg-pendiente { background-color: var(--orange); height: 100%; }
 
-.mapa-calor-wrap {
-    overflow-x: auto;
-}
-
-.mapa-calor-tabla {
-    width: 100%;
-    border-collapse: separate;
-    border-spacing: 3px;
-    font-size: 10.5px;
-}
-
-.mapa-calor-tabla th {
-    color: var(--muted);
-    font-weight: 700;
-    text-align: center;
-    padding-bottom: 4px;
-}
-
-.mapa-calor-tabla td.h-lbl {
-    font-weight: 700;
-    color: var(--navy);
-    white-space: nowrap;
-    padding-right: 4px;
-}
-
-.celda-calor {
-    height: 22px;
-    border-radius: 5px;
-    text-align: center;
-    font-weight: 700;
-    font-size: 10px;
-}
-
-.calor-0 { background-color: #EDF2F8; color: #7E8CA0; }
-.calor-1 { background-color: #CFE3FF; color: #0B3B8C; }
-.calor-2 { background-color: #4A95FF; color: var(--white); }
-.calor-3 { background-color: var(--orange); color: var(--white); }
-
 .aviso-beta {
     margin: 12px var(--pad-x) 0;
     padding: 11px 14px;
@@ -2101,17 +1973,12 @@ textarea {
         stroke-dashoffset: 0 !important;
     }
 
-    .carrusel-destacadas {
-        scroll-behavior: auto !important;
-    }
-
     *,
     *::before,
     *::after {
         transition-duration: 0.01ms !important;
     }
 }
-
 
 /* ---------------- NEGOCIOS (MARCA): logo, tarjeta de gestión y página pública ---------------- */
 .negocio-logo {
@@ -2315,7 +2182,6 @@ textarea {
     }
     .sheet-panel { max-height: 92vh; }
 }
-
 
 /* ================ TARJETA RESUMEN COMPACTA DE NEGOCIO (.negocio-summary-card) ================ */
 /* Tarjeta blanca compacta, clicable, con franja superior azul primario (no hereda --marca para el borde) */
@@ -2664,7 +2530,6 @@ textarea {
     .ns-footer { flex-wrap: wrap; }
     .ns-btn-principal { flex: 1 1 100%; }
 }
-
 
 /* ================ VISTA DETALLADA DE NEGOCIO (.negocio-detalle · /owner/negocio/<id>) ================ */
 
@@ -3032,7 +2897,6 @@ textarea {
     .nd-portada-btn span { display: none; }
 }
 
-
 /* ================ CUADRÍCULA TIPO VITRINA DE CANCHAS (.canchas-vitrina-grid / .cancha-vitrina-card) ================ */
 .canchas-vitrina-grid {
     display: grid;
@@ -3083,24 +2947,6 @@ textarea {
 .tarifa-compacta .tf-rango { color: var(--muted); font-weight: 600; }
 
 /* ---- WhatsApp admin (reservas) ---- */
-.btn-whatsapp-admin {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    min-height: 36px;
-    padding: 7px 12px;
-    border-radius: 10px;
-    background: var(--ok-text);
-    color: var(--white);
-    font-size: 12.5px;
-    font-weight: 700;
-    text-decoration: none;
-    border: none;
-    white-space: nowrap;
-}
-.btn-whatsapp-admin svg { width: 15px; height: 15px; }
-.btn-whatsapp-admin:hover { filter: brightness(0.95); }
 
 /* ================ SELECTOR EXPANDIBLE DE HORA (reserva pública) ================ */
 .tarifa-franjas {
@@ -3144,7 +2990,6 @@ textarea {
 .modo-vista-barra{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 16px 0;padding:9px 12px;border-radius:12px;background:var(--navy);color:var(--white);font-size:12.5px;font-weight:700;flex-wrap:wrap;}
 .modo-vista-volver{color:var(--orange);font-weight:800;text-decoration:none;}
 
-
 .mapa-negocios{height:300px;border-radius:14px;border:1px solid var(--border);overflow:hidden;background:var(--bg);max-width:100%;}
 .rm-pin{background:transparent;border:none;}
 .rm-pin span{display:block;width:18px;height:18px;border-radius:50% 50% 50% 0;background:#FF6B00;border:2px solid #0B192C;transform:rotate(-45deg);box-shadow:0 2px 6px rgba(13,27,52,.35);}
@@ -3158,12 +3003,8 @@ textarea {
 .cc-avatar{width:30px;height:30px;flex:none;border-radius:9px;background:var(--blue);color:var(--white);display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:12px;}
 .cc-nombre{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 
-
-.bloqueo-form{display:flex;flex-direction:column;gap:6px;}
 .bloqueo-motivo{width:100%;min-height:40px;border-radius:10px;border:1px solid var(--border-strong);background:var(--surface);padding:0 10px;font-size:13px;}
 
-.btn-confirmar-reserva{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:7px 12px;border-radius:10px;border:1.5px solid var(--blue);background:var(--surface);color:var(--blue);font-size:12.5px;font-weight:800;cursor:pointer;}
-.btn-confirmar-reserva:hover{background:var(--blue-soft);}
 .badge-confirmada-100{display:inline-flex;align-items:center;gap:5px;min-height:36px;padding:7px 12px;border-radius:10px;background:var(--ok-bg);color:var(--ok-text);border:1px solid var(--ok-border);font-size:12.5px;font-weight:800;}
 .badge-confirmada-por-cancha{display:inline-flex;align-items:center;gap:5px;margin-top:6px;padding:5px 10px;border-radius:999px;background:var(--ok-bg);color:var(--ok-text);border:1px solid var(--ok-border);font-size:12px;font-weight:800;}
 
@@ -3173,11 +3014,6 @@ textarea {
 
 .ver-cerca-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;}
 .ver-cerca-btn svg{width:18px;height:18px;}
-.mapa-modal-backdrop{position:fixed;inset:0;z-index:150;background:rgba(7,13,26,.55);display:flex;align-items:center;justify-content:center;padding:14px;}
-.mapa-modal-backdrop[hidden]{display:none;}
-.mapa-modal-panel{background:var(--surface);border-radius:16px;width:100%;max-width:560px;max-height:92vh;overflow:hidden;display:flex;flex-direction:column;box-shadow:var(--shadow-sheet);}
-.mapa-modal-header{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid var(--border);}
-.mapa-modal-panel .mapa-negocios{flex:1;border-radius:0;border:none;}
 
 /* Contenedor del mapa "Ver canchas en tu zona" (oculto por defecto; 360px; esquinas redondeadas; sombra limpia) */
 #contenedor-mapa-zona{display:none;position:relative;margin:12px 0 0;border-radius:16px;overflow:hidden;box-shadow:var(--shadow-card);background:var(--surface);border:1px solid var(--border);max-width:100%;}
@@ -3248,11 +3084,6 @@ textarea {
 .cg-pendiente-conf{color:var(--warn-text);font-weight:700;font-size:10.5px;}
 .celda-reservada .badge-confirmada-100{min-height:22px;padding:3px 7px;font-size:10px;border-radius:7px;}
 .cg-red{color:#B42318;font-weight:800;font-size:10.5px;}
-.cg-acciones{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px;}
-.cg-acciones .btn-mini-inline,.cg-no-show-btn{min-height:24px;padding:3px 7px;font-size:10.5px;}
-.cg-wa{color:var(--ok-text);text-decoration:none;}
-.cg-no-show{margin:0;}
-.cg-no-show-btn{background:var(--surface);border:1px solid var(--border-strong);border-radius:7px;color:var(--muted);cursor:pointer;}
 .celda-bloqueada{background:#EEF1F6;border-color:var(--border-strong);color:var(--muted);align-items:center;justify-content:center;font-weight:800;}
 .celda-no-asistio{background:var(--err-bg);border-color:#F3B7B7;color:#B42318;align-items:center;justify-content:center;font-weight:800;}
 .celda-cancelada{background:#F6F7FA;border-color:var(--border);color:var(--muted);align-items:center;justify-content:center;font-weight:700;}
@@ -3324,10 +3155,8 @@ textarea {
 .lista-canchas-publica{display:grid;grid-template-columns:1fr;gap:12px;}
 .cancha-publica-card{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:12px;box-shadow:var(--shadow-card);}
 .cancha-publica-card .fila-cancha-foto{width:76px;height:76px;flex:none;border-radius:10px;object-fit:cover;}
-.cp-info{flex:1;min-width:140px;}
 .cp-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:3px;}
 .cancha-publica-card .fila-cancha-titulo{margin:2px 0;}
-.cp-ver{flex:none;}
 .agenda-cancha-publica{margin:0 0 12px;padding:12px;background:var(--surface);border:1px solid var(--blue-line);border-radius:14px;box-shadow:var(--shadow-card);}
 .agenda-cancha-publica[hidden]{display:none;}
 .agenda-publica-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;align-items:center;margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid var(--border);}
@@ -3345,8 +3174,7 @@ button.hora-publica.libre:active{transform:scale(.98);}
 .rp-total{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:10px 0;padding:12px;border-radius:10px;background:var(--blue-soft);border:1px solid var(--blue-line);font-size:13px;color:var(--muted);}
 .rp-total strong{color:var(--orange);font-size:17px;}
 @media(min-width:620px){.lista-canchas-publica{grid-template-columns:repeat(2,minmax(0,1fr));}.horas-publicas{grid-template-columns:repeat(4,minmax(0,1fr));}}
-@media(max-width:400px){.cp-ver{width:100%;}.horas-publicas{grid-template-columns:repeat(2,minmax(0,1fr));}}
-
+@media(max-width:400px){.horas-publicas{grid-template-columns:repeat(2,minmax(0,1fr));}}
 
 /* ================= FASE 6 PARTE 2: SELECTOR, AGENDA MODERNA Y PERFIL DE CANCHA ================= */
 
@@ -3485,7 +3313,6 @@ button.hora-publica.libre:active{transform:scale(.98);}
 .cp-preview-cta{display:inline-flex;align-items:center;justify-content:center;min-height:38px;border-radius:10px;background:#0066FF;color:#fff;font-size:12.5px;font-weight:800;text-decoration:none;}
 .cp-preview-cta[aria-disabled="true"]{opacity:.5;pointer-events:none;}
 
-
 /* ================= FASE 6 PARTE 3: RENDIMIENTO Y HORAS MUERTAS POR CANCHA ================= */
 
 /* Selector de cancha para el análisis individual */
@@ -3531,8 +3358,6 @@ button.hora-publica.libre:active{transform:scale(.98);}
 @media(min-width:860px){.selector-analisis-canchas{grid-template-columns:repeat(3,minmax(0,1fr));}}
 @media(max-width:380px){.franja-actividad{grid-template-columns:46px 1fr 42px;padding:8px 9px;}.fa-hora{font-size:13px;}}
 
-
-
 /* ================= CALIFICACIONES (Lista #6, Punto 4) ================= */
 .calificacion-box{margin-top:10px;border:1px solid var(--border);border-radius:12px;background:#F8FAFF;}
 .calificacion-box > summary{list-style:none;cursor:pointer;padding:9px 12px;font-weight:800;color:#0066FF;}
@@ -3556,7 +3381,6 @@ button.hora-publica.libre:active{transform:scale(.98);}
 .calificacion-cancha.sin-resenas{color:var(--muted);font-weight:700;}
 .calificacion-cancha.sin-resenas .estrella{color:#94A3B8;}
 .calificacion-cancha .total{color:var(--muted);font-weight:700;}
-
 
 /* Partidos / solicitudes */
 .estado-no-disponible-cruce{background:#FEF3C7;color:#92400E;border:1px solid #FCD34D;}

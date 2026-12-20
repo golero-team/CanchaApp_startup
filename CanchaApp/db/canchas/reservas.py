@@ -175,10 +175,90 @@ def puede_cancelar_jugador(fecha_iso, hora_hm):
     return True, ""
 
 
-def cancelar_reserva(reserva_id, actor_rol, actor_id, motivo=""):
+DESTINOS_ABONO = ("retener", "devolver")
+
+
+def _abono_registrado(cursor, reserva):
+    """Dinero neto que la reserva tiene en caja (movimientos reales o abono histórico)."""
+    fila = cursor.execute(
+        "SELECT COUNT(*) AS n, COALESCE(SUM(monto), 0) AS total FROM reserva_pagos WHERE reserva_id = ?",
+        (reserva["id"],),
+    ).fetchone()
+    if fila and fila["n"]:
+        return max(0, int(fila["total"] or 0))
+    return max(0, int(reserva["monto_abonado"] or 0))
+
+
+def _metodo_principal_pago(cursor, reserva_id):
+    fila = cursor.execute(
+        """
+        SELECT metodo_pago FROM reserva_pagos
+        WHERE reserva_id = ? AND monto > 0
+        GROUP BY metodo_pago ORDER BY SUM(monto) DESC LIMIT 1
+        """,
+        (reserva_id,),
+    ).fetchone()
+    return fila["metodo_pago"] if fila else "Efectivo"
+
+
+def _aplicar_destino_abono(cursor, reserva_id, abono, destino, actor_id, ahora_iso):
+    """Deja registrado en caja qué pasó con el abono de una reserva cancelada."""
+    if destino == "devolver":
+        cursor.execute(
+            """
+            INSERT INTO reserva_pagos (reserva_id, monto, metodo_pago, concepto, fecha_registro, registrado_por, tipo_movimiento)
+            VALUES (?, ?, ?, 'Devolución de abono por cancelación', ?, ?, 'devolucion')
+            """,
+            (reserva_id, -abono, _metodo_principal_pago(cursor, reserva_id), ahora_iso, actor_id),
+        )
+        cursor.execute(
+            "UPDATE reservas SET estado_abono = 'devuelto', monto_devuelto = ?, monto_retenido = 0 WHERE id = ?",
+            (abono, reserva_id),
+        )
+    elif destino == "retener":
+        cursor.execute(
+            "UPDATE reservas SET estado_abono = 'retenido', monto_retenido = ?, monto_devuelto = 0 WHERE id = ?",
+            (abono, reserva_id),
+        )
+    else:
+        # Cancelada por el jugador: el dueño decide después desde el cierre de caja.
+        cursor.execute(
+            "UPDATE reservas SET estado_abono = 'por_definir', monto_retenido = 0, monto_devuelto = 0 WHERE id = ?",
+            (reserva_id,),
+        )
+
+
+def resolver_abono_cancelado(reserva_id, administrador_id, destino, actor_id=None):
+    """El dueño define si retiene o devuelve el abono de una reserva ya cancelada."""
+    if destino not in DESTINOS_ABONO:
+        return False, "Elige si retienes o devuelves el abono."
+    conexion = obtener_conexion()
+    cursor = conexion.cursor()
+    reserva = cursor.execute(
+        """
+        SELECT reservas.* FROM reservas JOIN canchas ON canchas.id = reservas.cancha_id
+        WHERE reservas.id = ? AND canchas.administrador_id = ?
+        """,
+        (reserva_id, administrador_id),
+    ).fetchone()
+    if not reserva or reserva["estado"] != "cancelada" or (reserva["estado_abono"] or "") != "por_definir":
+        conexion.close()
+        return False, "Esta reserva no tiene un abono pendiente por definir."
+    abono = _abono_registrado(cursor, reserva)
+    _aplicar_destino_abono(cursor, reserva_id, abono, destino, actor_id or administrador_id, ahora_colombia().isoformat())
+    conexion.commit()
+    conexion.close()
+    return True, "Abono retenido en caja." if destino == "retener" else "Devolución del abono registrada en caja."
+
+
+def cancelar_reserva(reserva_id, actor_rol, actor_id, motivo="", destino_abono=None):
     """
     Cancela una reserva validando rol, propiedad y regla de 3 horas para jugadores.
     Registra quién canceló, cuándo y motivo, y agrega excepción si pertenece a una reserva fija.
+
+    Si la reserva tiene abono, el negocio debe elegir ``destino_abono``: 'retener' (queda
+    como ingreso por cancelación) o 'devolver' (egreso en caja, solo el dueño). El turno
+    queda libre en cualquier caso porque la reserva sale de los estados activos.
     """
     conexion = obtener_conexion()
     cursor = conexion.cursor()
@@ -252,6 +332,15 @@ def cancelar_reserva(reserva_id, actor_rol, actor_id, motivo=""):
                 "Un empleado no puede eliminarla; pide autorización al dueño del negocio."
             ), reserva
 
+    abono = _abono_registrado(cursor, reserva)
+    if abono > 0 and actor_rol in ("administrador", "empleado"):
+        if destino_abono not in DESTINOS_ABONO:
+            conexion.close()
+            return False, "Esta reserva tiene un abono: elige si se retiene o se devuelve antes de cancelar.", reserva
+        if destino_abono == "devolver" and actor_rol != "administrador":
+            conexion.close()
+            return False, "Solo el dueño del negocio puede autorizar la devolución de un abono.", reserva
+
     ahora_iso = ahora_colombia().isoformat()
     motivo_limpio = (motivo or "").strip()[:200]
 
@@ -267,6 +356,10 @@ def cancelar_reserva(reserva_id, actor_rol, actor_id, motivo=""):
         """,
         (actor_rol, actor_id, ahora_iso, motivo_limpio, reserva_id),
     )
+    if abono > 0:
+        _aplicar_destino_abono(
+            cursor, reserva_id, abono, destino_abono if actor_rol != "jugador" else None, actor_id, ahora_iso
+        )
 
     # Si pertenece a una reserva fija, registramos la excepción para que no se regenere esa fecha
     if reserva["reserva_fija_id"]:
@@ -308,3 +401,37 @@ def obtener_reservas_por_usuario(usuario_id):
     ).fetchall()
     conexion.close()
     return reservas
+
+
+# Consultas de turnos compartidas por reservas web y agenda administrativa.
+
+def estado_turno(conexion, cancha_id, fecha, hora):
+    bloqueado = conexion.execute(
+        "SELECT id FROM horarios WHERE cancha_id=? AND fecha=? AND hora=? AND bloqueado=1",
+        (cancha_id, fecha, hora),
+    ).fetchone()
+    if bloqueado:
+        return "bloqueado"
+    ocupado = conexion.execute(
+        "SELECT id FROM reservas WHERE cancha_id=? AND fecha=? AND hora=? "
+        "AND estado IN ('confirmada','pendiente')", (cancha_id, fecha, hora),
+    ).fetchone()
+    return "ocupado" if ocupado else "libre"
+
+
+def insertar_turno(conexion, datos):
+    # Las claves proceden exclusivamente del servicio, nunca de una petición.
+    columnas = tuple(datos)
+    cursor = conexion.execute(
+        f"INSERT INTO reservas ({', '.join(columnas)}) VALUES ({','.join('?' for _ in columnas)})",
+        tuple(datos.values()),
+    )
+    return cursor.lastrowid
+
+
+def insertar_pago(conexion, reserva_id, monto, metodo, concepto, fecha, actor_id):
+    conexion.execute(
+        "INSERT INTO reserva_pagos "
+        "(reserva_id,monto,metodo_pago,concepto,fecha_registro,registrado_por) VALUES (?,?,?,?,?,?)",
+        (reserva_id, monto, metodo, concepto, fecha, actor_id),
+    )

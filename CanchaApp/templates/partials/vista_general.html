@@ -1,0 +1,52 @@
+{# Vista General: resumen operativo del día, primer contenido al entrar al panel. #}
+<section class="seccion-compacta" aria-label="Vista general de hoy">
+    <div class="fila-encabezado">
+        <h2 class="subtitulo">Vista general · Hoy</h2>
+        <span class="fila-botones">
+            <a href="{{ url_for('admin.ver_cierre_caja') }}" class="btn btn-borde btn-sm">Cierre de caja</a>
+        </span>
+    </div>
+    <div class="nd-metricas">
+        <div class="nd-metrica">
+            <span class="nd-metrica-num">{{ vg.reservas_activas }}</span>
+            <span class="nd-metrica-lbl">Reservas activas</span>
+        </div>
+        <div class="nd-metrica">
+            <span class="nd-metrica-num">{{ vg.canchas_ocupadas }}</span>
+            <span class="nd-metrica-lbl">Ocupadas ahora</span>
+        </div>
+        <div class="nd-metrica">
+            <span class="nd-metrica-num">{{ vg.canchas_disponibles }}</span>
+            <span class="nd-metrica-lbl">Disponibles ahora</span>
+        </div>
+        <div class="nd-metrica">
+            <span class="nd-metrica-num">{{ vg.recibido_hoy | precio_cop }}</span>
+            <span class="nd-metrica-lbl">{{ 'Recibido en tu turno' if es_empleado else 'Recibido hoy' }}</span>
+        </div>
+    </div>
+
+    {% if vg.proximas %}
+    <div class="chips-lista" aria-label="Próximas reservas">
+        {% for r in vg.proximas %}
+        <a class="chip-item" href="/administrador?cancha_id={{ r.cancha_id }}&fecha={{ fecha_hoy }}&vista=lista">
+            <strong>{{ r.hora | formato_12h }}</strong>&nbsp;{{ r.cancha }} · {{ r.cliente }}
+        </a>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    {% if vg.movimientos %}
+    <div class="fila-registro">
+        <div class="fila-encabezado">
+            <span class="texto-apoyo">Movimientos rápidos de caja</span>
+            <span class="texto-apoyo">Por cobrar en cancha: <strong>{{ vg.saldo_pendiente | precio_cop }}</strong></span>
+        </div>
+        {% for m in vg.movimientos %}
+        <div class="fila-encabezado">
+            <span>{{ m.hora_registro | formato_12h }} · {{ m.cliente }} · {{ m.metodo }}</span>
+            <span class="etiqueta {{ 'etiqueta-gris' if m.es_devolucion else 'etiqueta-azul' }}">{{ '−' if m.es_devolucion else '+' }}{{ m.monto | precio_cop }}</span>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+</section>

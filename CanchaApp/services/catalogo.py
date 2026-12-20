@@ -3,7 +3,7 @@
 from datetime import timedelta
 
 from CanchaApp.config import HORAS_DISPONIBLES, ahora_colombia, fecha_hora_colombia
-from CanchaApp.repositories.catalogo import cargar_catalogo
+from CanchaApp.db.canchas.catalogo import cargar_catalogo
 
 
 def enriquecer_canchas(canchas, fecha_hoy, favoritos_ids, deporte_contexto=None):

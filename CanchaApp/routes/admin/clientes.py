@@ -1,27 +1,21 @@
 """Vistas administrativas: clientes."""
 
-from .common import (
-    _contexto_operador,
-    admin_bp,
-    alternar_activo_empleado,
-    crear_empleado,
-    flash,
+from flask import flash, redirect, render_template, request, session, url_for
+from werkzeug.security import generate_password_hash
+
+from CanchaApp.config import normalizar_celular_colombiano
+from CanchaApp.db.agenda import (
     generar_reservas_fijas_pendientes,
-    generate_password_hash,
     marcar_recordatorio_enviado,
-    normalizar_celular_colombiano,
     obtener_clientes_frecuentes,
     obtener_detalle_cliente,
     obtener_recordatorios_admin,
-    perdonar_red_flag,
-    redirect,
-    render_template,
-    request,
-    requiere_dueno,
-    requiere_rol,
-    session,
-    url_for,
 )
+from CanchaApp.db.canchas import perdonar_red_flag
+from CanchaApp.db.usuarios import alternar_activo_empleado, crear_empleado
+from CanchaApp.security import requiere_dueno, requiere_rol
+
+from .common import _contexto_operador, admin_bp
 
 
 @admin_bp.route("/administrador/clientes")

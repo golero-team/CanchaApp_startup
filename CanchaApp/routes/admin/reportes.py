@@ -1,29 +1,26 @@
 """Vistas administrativas: reportes."""
 
-from .common import (
-    _construir_analisis_canchas,
-    _contexto_operador,
-    _leer_filtros_reporte,
-    admin_bp,
-    date,
-    formatear_precio,
-    hoy_colombia,
-    io,
+import io
+from datetime import date, timedelta
+
+from flask import render_template, request, send_file
+
+from CanchaApp.config import hoy_colombia
+from CanchaApp.db.agenda import (
     obtener_historial_turnos,
     obtener_mapa_calor_horas_muertas,
-    obtener_negocios_por_administrador,
     obtener_ocupacion_por_franja,
     obtener_reporte_ganancias,
-    render_template,
-    request,
-    requiere_rol,
-    send_file,
-    timedelta,
 )
+from CanchaApp.db.negocios import obtener_negocios_por_administrador
+from CanchaApp.media import formatear_precio
+from CanchaApp.security import requiere_dueno
+
+from .common import _construir_analisis_canchas, _contexto_operador, _leer_filtros_reporte, admin_bp
 
 
 @admin_bp.route("/administrador/reportes")
-@requiere_rol("administrador", destino_error="inicio.inicio", permitir_empleado=True)
+@requiere_dueno(destino_error="inicio.inicio", mensaje="Los reportes e historial completo son exclusivos del dueño.")
 def ver_reportes_admin():
     admin_id, _negocio_empleado_id, _es_empleado = _contexto_operador()
     mis_canchas, cancha_id, nombre_cancha, modo, periodo = _leer_filtros_reporte(admin_id)
@@ -113,7 +110,7 @@ def ver_reportes_admin():
 
 
 @admin_bp.route("/administrador/reportes/exportar.xlsx")
-@requiere_rol("administrador", destino_error="inicio.inicio", permitir_empleado=True)
+@requiere_dueno(destino_error="inicio.inicio", mensaje="Los reportes e historial completo son exclusivos del dueño.")
 def exportar_reporte_excel():
     from openpyxl import Workbook
     from openpyxl.styles import Font, PatternFill
@@ -192,7 +189,7 @@ def exportar_reporte_excel():
 
 
 @admin_bp.route("/administrador/reportes/exportar.pdf")
-@requiere_rol("administrador", destino_error="inicio.inicio", permitir_empleado=True)
+@requiere_dueno(destino_error="inicio.inicio", mensaje="Los reportes e historial completo son exclusivos del dueño.")
 def exportar_reporte_pdf():
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import letter
