@@ -6,6 +6,7 @@ from urllib.parse import quote
 from flask import flash, jsonify, redirect, request, session, url_for
 
 from CanchaApp.config import (
+    GRACIA_AGENDAR_MIN,
     HORAS_DISPONIBLES,
     METODOS_PAGO,
     ahora_colombia,
@@ -98,7 +99,7 @@ def agendar_manual():
         flash("Datos de turno no válidos.", "error")
         return redirect(_volver_agenda(None, fecha))
 
-    error_fecha = _error_turno_futuro(fecha, hora)
+    error_fecha = _error_turno_futuro(fecha, hora, gracia_min=GRACIA_AGENDAR_MIN)
     if error_fecha:
         flash(error_fecha, "error")
         return redirect(_volver_agenda(int(cancha_id), fecha))
@@ -159,6 +160,75 @@ def agendar_manual():
     )
     flash(msg if ok else msg, "exito" if ok else "error")
     return redirect(_volver_agenda(cancha_id_num, fecha))
+
+
+@admin_bp.route("/administrador/reserva/<int:reserva_id>/extender", methods=["POST"])
+@requiere_rol("administrador", destino_error="inicio.inicio", permitir_empleado=True)
+def extender_reserva_admin(reserva_id):
+    """Vende una hora más seguida al mismo cliente (queda como reserva aparte, pendiente de pago)."""
+    dueno_id, negocio_empleado_id, _es_empleado = _contexto_operador()
+    fecha_form = request.form.get("fecha", "").strip()
+    conexion = obtener_conexion()
+    try:
+        reserva = conexion.execute(
+            """
+            SELECT reservas.id, reservas.cancha_id, reservas.fecha, reservas.hora, reservas.estado,
+                   reservas.cliente_id, reservas.cliente_nombre, reservas.cliente_telefono,
+                   reservas.nombre_reserva, reservas.telefono_reserva,
+                   usuarios.nombre AS nombre_usuario, usuarios.telefono AS telefono_usuario
+            FROM reservas
+            JOIN canchas ON reservas.cancha_id = canchas.id
+            LEFT JOIN usuarios ON reservas.usuario_id = usuarios.id
+            WHERE reservas.id = ? AND canchas.administrador_id = ?
+              AND (CAST(? AS INTEGER) IS NULL OR canchas.negocio_id = ?)
+            """,
+            (reserva_id, dueno_id, negocio_empleado_id, negocio_empleado_id),
+        ).fetchone()
+    finally:
+        conexion.close()
+    if not reserva:
+        flash("No puedes extender una reserva que no te pertenece.", "error")
+        return redirect(_volver_agenda(None, fecha_form))
+    destino = _volver_agenda(reserva["cancha_id"], reserva["fecha"])
+    if reserva["estado"] not in ("confirmada", "pendiente"):
+        flash("Solo se puede agregar una hora a una reserva activa.", "error")
+        return redirect(destino)
+    try:
+        siguiente = HORAS_DISPONIBLES[HORAS_DISPONIBLES.index(reserva["hora"]) + 1]
+    except (ValueError, IndexError):
+        flash("No hay una hora siguiente dentro del horario del día.", "error")
+        return redirect(destino)
+    error_fecha = _error_turno_futuro(reserva["fecha"], siguiente, gracia_min=GRACIA_AGENDAR_MIN)
+    if error_fecha:
+        flash(error_fecha, "error")
+        return redirect(destino)
+    cancha = _cancha_del_operador(reserva["cancha_id"], dueno_id, negocio_empleado_id)
+    if not cancha:
+        flash("No puedes agendar en una cancha que no te pertenece.", "error")
+        return redirect(destino)
+
+    nombre = reserva["cliente_nombre"] or reserva["nombre_reserva"] or reserva["nombre_usuario"] or "Cliente"
+    telefono = (reserva["cliente_telefono"] or reserva["telefono_reserva"] or reserva["telefono_usuario"] or "")
+    ok, msg, _ids, _total = _crear_reservas_agenda(
+        dueno_id=dueno_id,
+        cancha=cancha,
+        fecha_iso=reserva["fecha"],
+        hora_inicio=siguiente,
+        duracion="1",
+        nombre_cliente=nombre,
+        telefono=telefono,
+        cliente_id=reserva["cliente_id"],
+        estado_pago="pendiente",
+        monto_abonado=0,
+        metodo_pago="Efectivo",
+        registrado_por=session["usuario_id"],
+    )
+    if ok:
+        msg = f"Se agregó 1 hora más para {nombre} ({formato_12h(siguiente)}). Queda pendiente de pago."
+    elif "ya fue reservado" in msg:
+        msg = f"La hora siguiente ({formato_12h(siguiente)}) ya está ocupada."
+    flash(msg, "exito" if ok else "error")
+    return redirect(destino)
 
 
 @admin_bp.route("/administrador/pago/<int:reserva_id>", methods=["POST"])
