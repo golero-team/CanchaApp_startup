@@ -103,45 +103,38 @@
     </div>
     {% endif %}
 
-    <!-- Caja: por fecha del pago (movimientos reales de reserva_pagos y gastos) -->
+    <!-- Caja: lo que entró en el período (por fecha del pago) menos devoluciones y gastos -->
+    {% set metodos_con_plata = reporte.desglose_metodos | selectattr('total') | list %}
     <section class="seccion-compacta">
         <div class="fila-registro">
             <div class="fila-encabezado">
                 <h2 class="subtitulo">Caja del período</h2>
-                <span class="texto-apoyo">Por fecha del pago</span>
+                <strong class="precio-destacado">{{ reporte.caja.neta | precio_cop }}</strong>
             </div>
+            {% if metodos_con_plata or reporte.caja.devoluciones or reporte.caja.gastos %}
             <div class="desglose-metodos">
-                {% for item in reporte.desglose_metodos %}
+                {% for item in metodos_con_plata %}
                 <div class="metodo-item">
                     <span>{{ item.metodo }}</span>
                     <strong>{{ item.total | precio_cop }}</strong>
                 </div>
                 {% endfor %}
-            </div>
-            <div class="desglose-metodos">
-                <div class="metodo-item">
-                    <span>Ingresos</span>
-                    <strong>{{ reporte.caja.ingresos | precio_cop }}</strong>
-                </div>
+                {% if reporte.caja.devoluciones %}
                 <div class="metodo-item">
                     <span>Devoluciones</span>
-                    <strong>{% if reporte.caja.devoluciones %}−{% endif %}{{ reporte.caja.devoluciones | precio_cop }}</strong>
+                    <strong>−{{ reporte.caja.devoluciones | precio_cop }}</strong>
                 </div>
+                {% endif %}
+                {% if reporte.caja.gastos %}
                 <div class="metodo-item">
                     <span>Gastos</span>
-                    <strong>{% if reporte.caja.gastos is none %}—{% else %}{% if reporte.caja.gastos %}−{% endif %}{{ reporte.caja.gastos | precio_cop }}{% endif %}</strong>
+                    <strong>−{{ reporte.caja.gastos | precio_cop }}</strong>
                 </div>
-                <div class="metodo-item">
-                    <span>Caja neta</span>
-                    <strong>{{ reporte.caja.neta | precio_cop }}</strong>
-                </div>
+                {% endif %}
             </div>
-            <p class="texto-apoyo">
-                Caja neta = ingresos − devoluciones − gastos.
-                {% if reporte.caja.gastos is none %}Con una cancha elegida no se restan gastos, porque un gasto no es de una sola cancha.{% endif %}
-                {% if reporte.caja.historico %}Incluye {{ reporte.caja.historico | precio_cop }} de pagos viejos sin fecha de pago ("No especificado"), contados el día de la reserva.{% endif %}
-                Los gastos se anotan en el <a href="{{ url_for('admin.ver_cierre_caja') }}">cierre de caja</a>.
-            </p>
+            {% else %}
+            <p class="texto-apoyo">No entró plata en este período.</p>
+            {% endif %}
         </div>
     </section>
 
