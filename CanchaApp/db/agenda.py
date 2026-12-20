@@ -8,8 +8,6 @@ from urllib.parse import quote
 from CanchaApp.config import (
     DIAS_SEMANA,
     HORAS_DISPONIBLES,
-    METODOS_PAGO,
-    METODO_PAGO_HISTORICO,
     SEMANAS_VENTANA_FIJAS,
     ahora_colombia,
     fecha_hora_colombia,
@@ -513,165 +511,20 @@ def finalizar_reserva_fija(fija_id, administrador_id):
 
 # ---------------- FASE 6: REPORTES, GANANCIAS Y HORAS MUERTAS ----------------
 
-def _valor_fila(fila, clave, defecto=""):
-    try:
-        return fila[clave] or defecto
-    except (KeyError, IndexError):
-        return defecto
+def obtener_reporte_ganancias(administrador_id, cancha_id=None, modo="mes", periodo=None, negocio_id=None):
+    """Reporte por día o mes. Lo vendido va por fecha de la reserva y la caja por fecha del pago.
 
-
-def obtener_reporte_ganancias(administrador_id, cancha_id=None, modo="mes", periodo=None):
+    Envoltura compatible de CanchaApp.db.reportes.obtener_reporte.
     """
-    Calcula alquileres y ganancias por día o mes con base en los movimientos reales de
-    reserva_pagos, separando cobrado de pendiente y desglosando por método de pago
-    (Efectivo, Nequi, Daviplata, Transferencia). Excluye canceladas/rechazadas y
-    conserva los pagos retenidos de las inasistencias para que el cierre de caja sea exacto.
-    """
-    hoy = hoy_colombia()
-    if modo == "dia":
-        periodo_val = periodo if (periodo and len(periodo) == 10) else hoy.isoformat()
-        filtro_fecha = "reservas.fecha = ?"
-    else:
-        modo = "mes"
-        periodo_val = periodo if (periodo and len(periodo) == 7) else hoy.strftime("%Y-%m")
-        filtro_fecha = "substr(reservas.fecha, 1, 7) = ?"
+    from CanchaApp.db.reportes import obtener_reporte, rango_periodo
 
-    conexion = obtener_conexion()
-    consulta = f"""
-        SELECT reservas.*, CASE WHEN negocios.nombre IS NULL OR LOWER(TRIM(negocios.nombre)) = LOWER(TRIM(canchas.nombre)) THEN canchas.nombre ELSE negocios.nombre || ' · ' || canchas.nombre END AS nombre_cancha, canchas.precio AS precio_base
-        FROM reservas
-        JOIN canchas ON reservas.cancha_id = canchas.id
-        LEFT JOIN negocios ON canchas.negocio_id = negocios.id
-        WHERE canchas.administrador_id = ? AND {filtro_fecha}
-    """
-    params = [administrador_id, periodo_val]
-    if cancha_id:
-        consulta += " AND reservas.cancha_id = ?"
-        params.append(int(cancha_id))
-    consulta += " ORDER BY reservas.fecha ASC, reservas.hora ASC"
-
-    filas = conexion.execute(consulta, params).fetchall()
-
-    # Movimientos reales por reserva y método (una sola consulta agregada).
-    pagos = {}
-    if filas:
-        ids = [r["id"] for r in filas]
-        marcas = ",".join("?" for _ in ids)
-        for p in conexion.execute(
-            f"""
-            SELECT reserva_id, metodo_pago, COALESCE(SUM(monto), 0) AS total
-            FROM reserva_pagos
-            WHERE reserva_id IN ({marcas})
-            GROUP BY reserva_id, metodo_pago
-            """,
-            ids,
-        ).fetchall():
-            metodo = p["metodo_pago"] if p["metodo_pago"] in METODOS_PAGO else METODO_PAGO_HISTORICO
-            registro = pagos.setdefault(p["reserva_id"], {"total": 0, "metodos": {}})
-            monto = int(p["total"] or 0)
-            registro["total"] += monto
-            registro["metodos"][metodo] = registro["metodos"].get(metodo, 0) + monto
-    conexion.close()
-
-    desglose = {m: 0 for m in METODOS_PAGO}
-    desglose[METODO_PAGO_HISTORICO] = 0
-
-    total_alquileres = 0
-    total_canceladas = 0
-    total_inasistencias = 0
-    total_ingresos = 0
-    total_cobrado = 0
-    total_pendiente = 0
-    reservas_validas = []
-    por_clave = {}
-
-    for r in filas:
-        if r["estado"] in ("cancelada", "rechazada"):
-            total_canceladas += 1
-            # El abono retenido por cancelación sigue siendo dinero cobrado en caja.
-            retenido = pagos.get(r["id"], {"total": 0, "metodos": {}})
-            if (_valor_fila(r, "estado_abono") == "retenido") and retenido["total"] > 0:
-                total_cobrado += int(retenido["total"])
-                for metodo, monto_m in retenido["metodos"].items():
-                    if monto_m > 0:
-                        desglose[metodo] = desglose.get(metodo, 0) + monto_m
-            continue
-
-        es_inasistencia = r["estado"] == "no_asistio"
-        precio = int(r["precio_aplicado"] or r["precio_base"] or 0)
-        pago = pagos.get(r["id"], {"total": 0, "metodos": {}})
-        ep = r["estado_pago"] or "pendiente"
-        if pago["total"] > 0:
-            cobrado = min(int(pago["total"]), precio)
-        elif ep == "pagado":
-            cobrado = precio
-        elif ep == "abonado":
-            cobrado = min(int(r["monto_abonado"] or 0), precio)
-        else:
-            cobrado = 0
-        pendiente = max(0, precio - cobrado)
-
-        # Desglose por método: si no hay movimientos se imputa al histórico.
-        restante = cobrado
-        if pago["metodos"]:
-            for metodo in METODOS_PAGO + [METODO_PAGO_HISTORICO]:
-                monto_m = pago["metodos"].get(metodo, 0)
-                if monto_m <= 0 or restante <= 0:
-                    continue
-                usado = min(monto_m, restante)
-                desglose[metodo] += usado
-                restante -= usado
-        if restante > 0:
-            desglose[METODO_PAGO_HISTORICO] += restante
-
-        total_alquileres += 1
-        total_ingresos += precio
-        total_cobrado += cobrado
-        total_pendiente += pendiente
-        if es_inasistencia:
-            total_inasistencias += 1
-
-        reservas_validas.append({
-            "id": r["id"],
-            "fecha": r["fecha"],
-            "hora": r["hora"],
-            "cancha": r["nombre_cancha"],
-            "cliente": r["nombre_reserva"] or r["cliente_nombre"] or "Cliente",
-            "estado_pago": ep,
-            "estado": r["estado"],
-            "inasistencia": es_inasistencia,
-            "precio": precio,
-            "cobrado": cobrado,
-            "pendiente": pendiente,
-        })
-
-        clave = r["hora"] if modo == "dia" else r["fecha"][8:10]
-        if clave not in por_clave:
-            por_clave[clave] = {"etiqueta": clave, "alquileres": 0, "cobrado": 0, "pendiente": 0, "total": 0}
-        por_clave[clave]["alquileres"] += 1
-        por_clave[clave]["cobrado"] += cobrado
-        por_clave[clave]["pendiente"] += pendiente
-        por_clave[clave]["total"] += precio
-
-    serie = sorted(por_clave.values(), key=lambda x: x["etiqueta"])
-    max_valor = max((item["total"] for item in serie), default=1)
-    for item in serie:
-        item["pct_cobrado"] = round((item["cobrado"] / max_valor) * 100) if max_valor else 0
-        item["pct_pendiente"] = round((item["pendiente"] / max_valor) * 100) if max_valor else 0
-
-    return {
-        "modo": modo,
-        "periodo": periodo_val,
-        "total_alquileres": total_alquileres,
-        "total_canceladas": total_canceladas,
-        "total_inasistencias": total_inasistencias,
-        "total_ingresos": total_ingresos,
-        "total_cobrado": total_cobrado,
-        "total_pendiente": total_pendiente,
-        "desglose_metodos": [{"metodo": m, "total": desglose.get(m, 0)} for m in METODOS_PAGO + [METODO_PAGO_HISTORICO]],
-        "serie": serie,
-        "reservas": reservas_validas,
-    }
+    rango = rango_periodo("dia" if modo == "dia" else "mes", periodo or "")
+    reporte = obtener_reporte(
+        administrador_id, rango["desde"], rango["hasta"], rango["agrupar"], cancha_id=cancha_id, negocio_id=negocio_id
+    )
+    reporte["modo"] = rango["modo"]
+    reporte["periodo"] = rango["periodo"]
+    return reporte
 
 
 def obtener_mapa_calor_horas_muertas(administrador_id, cancha_id=None, mes_iso=None):
