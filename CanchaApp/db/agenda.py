@@ -1,5 +1,6 @@
 """Lógica de datos para Clientes (Fase 4), Reservas Fijas (Fase 5), Reportes (Fase 6) y Recordatorios (Fase 7)."""
 
+from CanchaApp.horas import formato_12h
 import calendar
 from datetime import date, timedelta
 from urllib.parse import quote
@@ -499,6 +500,13 @@ def finalizar_reserva_fija(fija_id, administrador_id):
 
 # ---------------- FASE 6: REPORTES, GANANCIAS Y HORAS MUERTAS ----------------
 
+def _valor_fila(fila, clave, defecto=""):
+    try:
+        return fila[clave] or defecto
+    except (KeyError, IndexError):
+        return defecto
+
+
 def obtener_reporte_ganancias(administrador_id, cancha_id=None, modo="mes", periodo=None):
     """
     Calcula alquileres y ganancias por día o mes con base en los movimientos reales de
@@ -567,6 +575,13 @@ def obtener_reporte_ganancias(administrador_id, cancha_id=None, modo="mes", peri
     for r in filas:
         if r["estado"] in ("cancelada", "rechazada"):
             total_canceladas += 1
+            # El abono retenido por cancelación sigue siendo dinero cobrado en caja.
+            retenido = pagos.get(r["id"], {"total": 0, "metodos": {}})
+            if (_valor_fila(r, "estado_abono") == "retenido") and retenido["total"] > 0:
+                total_cobrado += int(retenido["total"])
+                for metodo, monto_m in retenido["metodos"].items():
+                    if monto_m > 0:
+                        desglose[metodo] = desglose.get(metodo, 0) + monto_m
             continue
 
         es_inasistencia = r["estado"] == "no_asistio"
@@ -747,7 +762,7 @@ def construir_enlace_whatsapp_recordatorio(nombre_cliente, telefono, nombre_canc
         return ""
     mensaje = (
         f"Hola {nombre_cliente}, te recordamos tu reserva en {nombre_cancha} "
-        f"el {fecha_iso} a las {hora_hm}. ¡Te esperamos! — Golero"
+        f"el {fecha_iso} a las {formato_12h(hora_hm)}. ¡Te esperamos! — Golero"
     )
     return f"https://wa.me/{tel_wa}?text={quote(mensaje)}"
 

@@ -83,6 +83,13 @@ jugador, y un tablero público para conseguir rival.
 | Reportes | openpyxl (Excel) y ReportLab (PDF) |
 | Servidor | Waitress (WSGI) |
 
+## Abrir Golero en Windows (sin consola)
+
+1. Haz doble clic en **`Golero.bat`**. La primera vez instala lo necesario (tarda unos minutos).
+2. El servidor queda encendido en segundo plano y el navegador se abre solo en http://127.0.0.1:5000.
+3. `index.html` (en la raíz) te lleva a la app si ya está encendida; si no, te pide abrir `Golero.bat`.
+4. Para apagarlo, doble clic en **`Detener_Golero.bat`**. Si algo falla, mira `golero-error.log`.
+
 ## Puesta en marcha
 
 ```powershell
@@ -129,11 +136,12 @@ python -m pytest -q
 ## Estructura
 
 ```text
+Golero.bat              Doble clic: arranca el servidor escondido y abre el navegador
+index.html              Acceso rápido a la app si ya está encendida
 app.py                  Punto de entrada (python app.py / app:app para WSGI)
 CanchaApp/
   routes/               HTTP por pantalla (admin/ separado por dominio)
   services/             Reglas de reservas, catálogo y tarifas
-  repositories/         Consultas compartidas y carga por lotes
   db/                   Conexión, motor SQLAlchemy y acceso a datos
   templates/            Vistas Jinja2
   static/               CSS, JavaScript, PWA e imágenes

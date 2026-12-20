@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Abrir Golero</title>
+</head>
+<body>
+<!-- Acceso rapido: si Golero esta encendido, esta pagina te lleva a la app.
+     Si no, abre primero Golero.bat (un navegador no puede arrancar Python). -->
+<p id="estado">Buscando Golero en este computador...</p>
+<script>
+  var URL_APP = "http://127.0.0.1:5000/";
+  var prueba = new Image();
+  prueba.onload = function () { window.location.replace(URL_APP); };
+  prueba.onerror = function () {
+    document.getElementById("estado").textContent =
+      "Golero esta apagado. Haz doble clic en Golero.bat (en esta misma carpeta) y se abrira solo.";
+  };
+  prueba.src = URL_APP + "static/imagenes/icon-192.png?" + Date.now();
+</script>
+</body>
+</html>

@@ -1,5 +1,6 @@
 """Acceso y reglas de canchas: agenda."""
 
+from CanchaApp.horas import formato_12h
 from CanchaApp.db import errors as sqlite3
 from CanchaApp.config import (
     HORAS_DISPONIBLES,
@@ -259,7 +260,7 @@ def alternar_bloqueo_turno(cancha_id, fecha_iso, hora_hm, administrador_id, moti
         if existente and existente["bloqueado"]:
             cursor.execute("UPDATE horarios SET bloqueado = 0, motivo_bloqueo = '' WHERE id = ?", (existente["id"],))
             conexion.commit()
-            return True, f"Horario {hora_hm} desbloqueado."
+            return True, f"Horario {formato_12h(hora_hm)} desbloqueado."
 
         # No permitir bloquear un turno que ya tiene reserva activa
         activa = cursor.execute(
@@ -281,7 +282,7 @@ def alternar_bloqueo_turno(cancha_id, fecha_iso, hora_hm, administrador_id, moti
                 (cancha_id, fecha_iso, hora_hm, motivo or ''),
             )
         conexion.commit()
-        return True, f"Horario {hora_hm} bloqueado."
+        return True, f"Horario {formato_12h(hora_hm)} bloqueado."
     except sqlite3.OperationalError:
         conexion.rollback()
         return False, "El horario está siendo modificado por otra operación. Intenta de nuevo."

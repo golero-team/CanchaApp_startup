@@ -10,7 +10,6 @@ CanchaApp/
   config.py                Catálogos y reglas de negocio
   routes/                  HTTP por pantalla (admin/ dividido por dominio)
   services/                Reservas, catálogo y tarifas
-  repositories/            Consultas compartidas y carga por lotes
   db/
     engine.py              Motor SQLAlchemy y pool
     connection.py          obtener_conexion() compatible con los repositorios
