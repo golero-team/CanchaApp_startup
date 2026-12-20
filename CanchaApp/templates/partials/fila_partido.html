@@ -5,7 +5,7 @@
 <article class="fila-registro franja-{{ deporte_p | clase_deporte }}">
     <div class="fila-registro-top">
         <div style="min-width: 0;">
-            <div style="display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 4px;">
+            <div class="datos-fila">
                 <span class="etiqueta etiqueta-{{ deporte_p | clase_deporte }}">{{ deporte_p }}</span>
                 <span class="etiqueta etiqueta-nivel-{{ nivel_p | lower }}">{{ nivel_p }}</span>
                 <span class="etiqueta etiqueta-gris">{{ p.tipo_futbol }} · {{ p.categoria }}</span>
@@ -22,7 +22,7 @@
     <p class="texto-apoyo" style="margin-top: 5px; color: var(--text); font-weight: 600;">
         {{ p.fecha }} · {{ p.lugar }}
     </p>
-    <p class="texto-apoyo" style="margin-top: 2px;">{{ p.descripcion }}</p>
+    <p class="texto-apoyo con-separacion">{{ p.descripcion }}</p>
 
     {% if item.rival_aceptado %}
         <p class="texto-apoyo" style="margin-top: 6px; color: var(--ok-text); font-weight: 700;">

@@ -2,6 +2,10 @@
 
 {% block titulo %}Golero{% endblock %}
 
+{% block estilos_externos %}
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+{% endblock %}
+
 {% block header_izq %}
     <a href="/" class="topbar-marca" aria-label="Golero">
         <img src="{{ url_for('static', filename='imagenes/logo_golero_oscuro.png') }}" alt="Golero" class="topbar-logo-img logo-letras-oscuras" width="115" height="38">
@@ -34,12 +38,12 @@
                 <h1 data-scramble>Tu próximo partido<br>empieza aquí.</h1>
                 <p>Encuentra canchas disponibles y arma tu partido.</p>
             {% endif %}
-            <a href="/canchas" class="btn btn-primario hero-cta">Encontrar cancha <span aria-hidden="true">↗</span></a>
+            <a href="/canchas" class="btn btn-primario hero-cta">Encontrar cancha</a>
         </div>
     </section>
 
     <!-- 2. Selector de deportes con color propio e icono SVG de línea -->
-    <section class="seccion-compacta" style="padding-top: 16px;">
+    <section class="seccion-compacta">
         <div class="fila-encabezado">
             <h2 class="subtitulo">Deportes</h2>
         </div>
@@ -83,91 +87,79 @@
         </div>
     </section>
 
-    <!-- 3. Canchas destacadas: perfil de cada Negocio / Complejo Deportivo -->
-    <section class="seccion-compacta">
+    <section class="seccion-compacta destacadas">
         <div class="fila-encabezado">
             <h2 class="subtitulo">Canchas destacadas</h2>
+            <button type="button" id="btnVerZona" class="btn btn-borde btn-sm ver-cerca-btn"
+                    aria-expanded="false" aria-controls="contenedor-mapa-zona">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 12-9 12s-9-5-9-12a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                <span>Mostrar mapa</span>
+            </button>
         </div>
-
-        {% if negocios_destacados %}
-            <div class="negocio-cards-grid">
-                {% for neg in negocios_destacados %}
-                <a href="/negocio/{{ neg.id }}" class="negocio-destacada" aria-label="{{ neg.nombre }}">
-                    <div class="nd-portada-wrap">
-                        {% if neg.portada %}
-                        <div class="nd-portada" style="background-image: url('{{ url_for('static', filename=neg.portada) }}');height:135px;" role="img" aria-label="Portada de {{ neg.nombre }}"></div>
-                        {% else %}
-                        <div class="nd-portada nd-portada-default" style="height:135px;" role="img" aria-label="Portada"></div>
-                        {% endif %}
-                        <div class="nd-logo-wrap" style="width:56px;height:56px;bottom:-28px;left:12px;border-width:3px;">
-                            {% if neg.logo %}
-                                <img src="{{ url_for('static', filename=neg.logo) }}" alt="{{ neg.nombre }}" style="width:100%;height:100%;border-radius:50%;object-fit:cover;">
-                            {% else %}
-                                <span style="width:100%;height:100%;border-radius:50%;background:var(--action);color:var(--action-text);display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:18px;">{{ (neg.nombre or '?')[:2] | upper }}</span>
-                            {% endif %}
-                        </div>
+        <div class="explorar-zona">
+            <aside id="contenedor-mapa-zona" hidden aria-label="Canchas en tu zona">
+                <button type="button" id="mapaCerrar" class="mapa-cerrar-x" aria-label="Cerrar mapa">&times;</button>
+                <div id="mapaNegocios" class="mapa-negocios"></div>
+                <p id="mapaAviso" class="texto-apoyo" role="status"></p>
+            </aside>
+            <div class="resultados-zona">
+                {% if negocios_destacados %}
+                    <div class="negocio-cards-grid">
+                        {% for neg in negocios_destacados %}
+                        <a href="/negocio/{{ neg.id }}" class="negocio-destacada" aria-label="{{ neg.nombre }}">
+                            <div class="nd-portada-wrap">
+                                {% if neg.portada %}
+                                <div class="nd-portada" style="background-image: url('{{ url_for('static', filename=neg.portada) }}');" role="img" aria-label="Portada de {{ neg.nombre }}"></div>
+                                {% else %}
+                                <div class="nd-portada nd-portada-default" role="img" aria-label="Portada"></div>
+                                {% endif %}
+                                <div class="nd-logo-wrap">
+                                    {% if neg.logo %}
+                                        <img src="{{ url_for('static', filename=neg.logo) }}" alt="{{ neg.nombre }}" style="width:100%;height:100%;border-radius:50%;object-fit:cover;">
+                                    {% else %}
+                                        <span style="width:100%;height:100%;border-radius:50%;background:var(--action);color:var(--action-text);display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:18px;">{{ (neg.nombre or '?')[:2] | upper }}</span>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            <div class="negocio-destacada-body">
+                                <strong class="nd-nombre">{{ neg.nombre }}</strong>
+                                <span class="fila-cancha-meta">{{ neg.direccion }}{% if neg.ciudad %}, {{ neg.ciudad }}{% endif %}</span>
+                                <div class="nd-cancha-badges">
+                                    {% for dep in neg.deportes %}
+                                        <span class="etiqueta etiqueta-{{ dep | clase_deporte }}">{{ dep }}</span>
+                                    {% endfor %}
+                                </div>
+                                <div class="fila-encabezado">
+                                    <span class="texto-apoyo">{{ neg.total_canchas }} cancha{{ '' if neg.total_canchas == 1 else 's' }}</span>
+                                    {% if neg.precio_desde %}<span class="chip-precio-naranja">Desde {{ neg.precio_desde | precio_cop }} / h</span>{% endif %}
+                                </div>
+                            </div>
+                        </a>
+                        {% endfor %}
                     </div>
-                    <div class="negocio-destacada-body">
-                        <strong class="nd-nombre" style="margin-top:30px;display:block;">{{ neg.nombre }}</strong>
-                        <span class="fila-cancha-meta" style="display:block;">{{ neg.direccion }}{% if neg.ciudad %}, {{ neg.ciudad }}{% endif %}</span>
-                        <div class="nd-cancha-badges">
-                            {% for dep in neg.deportes %}
-                                <span class="etiqueta etiqueta-{{ dep | clase_deporte }}">{{ dep }}</span>
-                            {% endfor %}
-                        </div>
-                        <div class="fila-encabezado" style="margin-top:8px;">
-                            <span class="texto-apoyo">{{ neg.total_canchas }} cancha{{ '' if neg.total_canchas == 1 else 's' }}</span>
-                            {% if neg.precio_desde %}<span class="chip-precio-naranja">Desde {{ neg.precio_desde | precio_cop }} / h</span>{% endif %}
-                        </div>
+                {% else %}
+                    <div class="estado-vacio">
+                        <strong>Sin canchas registradas</strong>
+                        <p>Pronto verás establecimientos disponibles aquí.</p>
                     </div>
-                </a>
-                {% endfor %}
+                {% endif %}
+                <a href="/canchas" class="acceso-todas">Ver todas las canchas</a>
             </div>
-        {% else %}
-            <div class="estado-vacio">
-                <strong>Sin canchas registradas</strong>
-                <p>Pronto verás establecimientos disponibles aquí.</p>
-            </div>
-        {% endif %}
+        </div>
     </section>
-
-    <!-- 4. Acceso secundario "Ver todas las canchas" con flecha animada -->
-    <section class="seccion-compacta" style="padding-bottom: 18px;">
-        <a href="/canchas" class="acceso-todas">
-            <span>Ver todas las canchas</span>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-                <line x1="5" y1="12" x2="19" y2="12"/>
-                <polyline points="13 6 19 12 13 18"/>
-            </svg>
-        </a>
-    </section>
-
-<!-- 5. Ver canchas en tu zona (mapa oculto por defecto; sin pedir GPS al cargar) -->
-    <section class="seccion-compacta" style="padding-bottom: 18px;">
-        <button type="button" id="btnVerZona" class="btn btn-primario btn-ancho ver-cerca-btn ver-zona-btn">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 12-9 12s-9-5-9-12a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
-            <span>Ver canchas en tu zona</span>
-        </button>
-        <p id="mapaAviso" class="texto-apoyo" style="margin-top:8px;display:none;" role="status"></p>
-    </section>
-
-    <!-- Cuadro interactivo del mapa (oculto hasta conceder ubicación) -->
-    <div id="contenedor-mapa-zona" class="contenedor-mapa-zona" style="display:none;" aria-label="Canchas en tu zona">
-        <button type="button" id="mapaCerrar" class="mapa-cerrar-x" aria-label="Cerrar mapa">&times;</button>
-        <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-        <div id="mapaNegocios" class="mapa-negocios" style="height:360px;"></div>
-    </div>
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script>
-    (function () {
-        var datos = {{ negocios_mapa_json | tojson }};
-        var btn = document.getElementById('btnVerZona');
-        var contenedor = document.getElementById('contenedor-mapa-zona');
-        var cerrar = document.getElementById('mapaCerrar');
-        var aviso = document.getElementById('mapaAviso');
-        var map = null, capaMarcas = null, usuarioMarca = null;
-        var centroUsuario = null;
+    (() => {
+        const datos = {{ negocios_mapa_json | tojson }};
+        const btn = document.getElementById('btnVerZona');
+        const panel = document.getElementById('contenedor-mapa-zona');
+        const aviso = document.getElementById('mapaAviso');
+        const lienzo = document.getElementById('mapaNegocios');
+        const negocios = datos.filter(n => n.latitud != null && n.longitud != null &&
+            Math.abs(n.latitud) <= 90 && Math.abs(n.longitud) <= 180);
+        let mapa, ubicacion, encuadre;
+        let explorando = false;
 
         function haversine(lat1, lng1, lat2, lng2) {
             var R = 6371, dLat = (lat2 - lat1) * Math.PI / 180, dLng = (lng2 - lng1) * Math.PI / 180;
@@ -181,7 +173,7 @@
             return L.divIcon({
                 className: 'rm-pin',
                 html: '<span></span>',
-                iconSize: [24, 24], iconAnchor: [12, 24], popupAnchor: [0, -22]
+                iconSize: [18, 18], iconAnchor: [9, 20], popupAnchor: [0, -20]
             });
         }
 
@@ -194,83 +186,92 @@
             });
         }
 
-        function esc(str) {
-            return String(str == null ? '' : str).replace(/[&<>"']/g, function (c) {
-                return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
-            });
+        function ficha(n) {
+            const contenido = document.createElement('div');
+            contenido.className = 'map-ficha';
+            const nombre = document.createElement('strong');
+            nombre.textContent = n.nombre;
+            contenido.append(nombre);
+            if (ubicacion) {
+                const distancia = document.createElement('span');
+                distancia.className = 'map-distance';
+                distancia.textContent = `A ${haversine(...ubicacion, n.latitud, n.longitud).toFixed(1)} km de ti`;
+                contenido.append(distancia);
+            }
+            const enlace = document.createElement('a');
+            enlace.className = 'btn btn-primario btn-sm map-cta';
+            enlace.href = `/negocio/${n.id}`;
+            enlace.textContent = 'Ver canchas';
+            contenido.append(enlace);
+            return contenido;
         }
 
-        function dibujar() {
-            if (!map) return;
-            if (capaMarcas) { map.removeLayer(capaMarcas); }
-            capaMarcas = L.layerGroup().addTo(map);
-            datos.forEach(function (n) {
-                if (n.latitud == null || n.longitud == null) return;
-                var lat = parseFloat(n.latitud), lng = parseFloat(n.longitud);
-                if (isNaN(lat) || isNaN(lng)) return;
-                var dist = centroUsuario ? haversine(centroUsuario[0], centroUsuario[1], lat, lng) : null;
-                var foto = n.foto_perfil || n.logo || '';
-                var logo = foto
-                    ? '<img src="/static/' + esc(foto) + '" alt="" style="width:40px;height:40px;border-radius:8px;object-fit:cover;flex:none;">'
-                    : '<span class="map-logo">' + esc((n.nombre || '?').slice(0, 2).toUpperCase()) + '</span>';
-                var distTxt = dist != null ? '<div class="map-distance">A ' + dist.toFixed(1) + ' km de ti</div>' : '';
-                var ciudad = n.ciudad ? '<div class="texto-apoyo">' + esc(n.ciudad) + '</div>' : '';
-                var html = '<div style="min-width:170px;font-family:inherit;display:flex;gap:8px;align-items:flex-start;">' +
-                    '<div style="flex:none;">' + logo + '</div>' +
-                    '<div style="min-width:0;">' +
-                        '<strong style="display:block;margin:0 0 2px;text-transform:capitalize;">' + esc(n.nombre || '') + '</strong>' +
-                        ciudad + distTxt +
-                    '</div></div>' +
-                    '<a href="/negocio/' + n.id + '" class="btn btn-primario map-cta">Ver canchas y reservar</a>';
-                L.marker([lat, lng], { icon: pin() }).addTo(capaMarcas).bindPopup(html);
-            });
+        function ajustarMapa() {
+            if (panel.hidden) return;
+            mapa.invalidateSize();
+            if (!explorando) {
+                mapa.fitBounds(encuadre, {
+                    paddingTopLeft: [56, 84], paddingBottomRight: [56, 40], maxZoom: 15, animate: false
+                });
+            }
         }
 
-        function crearMapa(centro) {
-            var cont = document.getElementById('mapaNegocios');
-            if (map) { map.remove(); map = null; }
-            map = L.map(cont, { zoomSnap: 0.5, zoom: 13, scrollWheelZoom: 'center', zoomControl: true }).setView(centro, 13);
-            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(map);
-            if (usuarioMarca) { map.removeLayer(usuarioMarca); }
-            usuarioMarca = L.marker(centro, { icon: pinUsuario(), zIndexOffset: 1000 }).addTo(map).bindPopup('Tu ubicación');
-            map.setView(centro, 13);
-            dibujar();
-            // asegurar que Leaflet recalcule tamaño al mostrar el contenedor
-            setTimeout(function () { if (map) map.invalidateSize(); }, 120);
-        }
-
-        function mostrarAviso(texto) {
-            if (!aviso) return;
-            aviso.style.display = 'block';
-            aviso.textContent = texto;
-        }
-
-        function abrirMapa() {
-            // ocultar aviso previo
-            if (aviso) { aviso.style.display = 'none'; aviso.textContent = ''; }
-            navigator.geolocation.getCurrentPosition(function (pos) {
-                centroUsuario = [pos.coords.latitude, pos.coords.longitude];
-                if (aviso) aviso.style.display = 'none';
-                // desplegar contenedor y abrir mapa
-                contenedor.style.display = 'block';
-                crearMapa(centroUsuario);
-            }, function () {
-                // permiso rechazado / error GPS: mantener mapa oculto + aviso breve
-                contenedor.style.display = 'none';
-                mostrarAviso('Activa el permiso de ubicación en tu navegador para ver las canchas en el mapa.');
-            }, { enableHighAccuracy: true, timeout: 10000 });
-        }
-
-        if (btn) btn.addEventListener('click', function () {
-            if (!navigator.geolocation) {
-                contenedor.style.display = 'none';
-                mostrarAviso('Activa el permiso de ubicación en tu navegador para ver las canchas en el mapa.');
+        function iniciar() {
+            if (!window.L || !negocios.length) {
+                lienzo.hidden = true;
+                aviso.textContent = !negocios.length ? 'Aún no hay canchas con ubicación.' : 'No se pudo cargar el mapa.';
                 return;
             }
-            abrirMapa();
-        });
-        if (cerrar) cerrar.addEventListener('click', function () { contenedor.style.display = 'none'; });
+            mapa = L.map(lienzo, { scrollWheelZoom: false, zoomSnap: 0.5 });
+            L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+            }).addTo(mapa);
+            const puntos = negocios.map(n => [+n.latitud, +n.longitud]);
+            encuadre = puntos;
+            ajustarMapa();
+            mapa.on('dragstart popupopen', () => { explorando = true; });
+            lienzo.addEventListener('pointerdown', () => { explorando = true; });
+            lienzo.addEventListener('keydown', () => { explorando = true; });
+            negocios.forEach((n, i) => {
+                L.marker(puntos[i], { icon: pin(), title: n.nombre, alt: n.nombre })
+                    .addTo(mapa).bindPopup(() => ficha(n), {
+                        maxWidth: 180, autoPanPaddingTopLeft: [12, 60], autoPanPaddingBottomRight: [12, 24]
+                    });
+            });
+            new ResizeObserver(ajustarMapa).observe(lienzo);
+            if (!navigator.geolocation) return;
+            navigator.geolocation.getCurrentPosition(pos => {
+                ubicacion = [pos.coords.latitude, pos.coords.longitude];
+                L.marker(ubicacion, { icon: pinUsuario(), zIndexOffset: 1000, alt: 'Tu ubicación' })
+                    .addTo(mapa).bindPopup('Tu ubicación');
+                const distancia = punto => haversine(...ubicacion, ...punto);
+                const cercanas = puntos.filter(punto => distancia(punto) <= 10);
+                if (cercanas.length) {
+                    encuadre = [ubicacion, ...cercanas];
+                    ajustarMapa();
+                }
+            }, () => {
+                aviso.textContent = 'Sin acceso a tu ubicación. Se muestran todas las canchas.';
+            }, { timeout: 10000 });
+        }
+
+        function alternar() {
+            panel.hidden = !panel.hidden;
+            btn.setAttribute('aria-expanded', String(!panel.hidden));
+            btn.querySelector('span').textContent = panel.hidden ? 'Mostrar mapa' : 'Ocultar mapa';
+            if (panel.hidden) {
+                if (mapa) mapa.closePopup();
+                btn.focus();
+                return;
+            }
+            if (!mapa) iniciar();
+            else ajustarMapa();
+            if (panel.getBoundingClientRect().bottom > window.innerHeight - 96) {
+                btn.closest('.fila-encabezado').scrollIntoView({ block: 'start' });
+            }
+        }
+        btn.addEventListener('click', alternar);
+        document.getElementById('mapaCerrar').addEventListener('click', alternar);
     })();
     </script>
-
-    {% endblock %}
+{% endblock %}
