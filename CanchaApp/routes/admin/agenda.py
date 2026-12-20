@@ -41,12 +41,16 @@ from .common import (
 def _volver_agenda(cancha_id=None, fecha=None):
     """Destino tras una acción de agenda.
 
-    Si el formulario se envió desde la Vista General (origen_agenda=general), se
-    vuelve a ella con la misma fecha; si se envió dentro de una cancha, se vuelve
-    a esa cancha y fecha (Vista Lista).
+    Si el formulario se envió desde la pantalla principal (origen_agenda=general)
+    se vuelve a ella con la misma fecha; desde la parrilla de la Vista general
+    (origen_agenda=parrilla) se vuelve a la parrilla; si se envió dentro de una
+    cancha, se vuelve a esa cancha y fecha (Vista Lista).
     """
     fecha = fecha or None
-    if request.form.get("origen_agenda") == "general":
+    origen = request.form.get("origen_agenda")
+    if origen == "parrilla":
+        return url_for("admin.panel_administrador", fecha=fecha, vista="general")
+    if origen == "general":
         return url_for("admin.panel_administrador", fecha=fecha)
     return url_for("admin.panel_administrador", cancha_id=cancha_id or None, fecha=fecha)
 
