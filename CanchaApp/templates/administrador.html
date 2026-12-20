@@ -142,6 +142,7 @@
                                             {% else %}Pendiente de pago{% endif %}
                                         </span>
                                         <span class="cg-saldo">Saldo {{ r.saldo_pendiente | precio_cop }}</span>
+                                        {% if r.duracion_min == 30 %}<span class="cg-saldo">Media hora</span>{% endif %}
                                         {% if r.confirmada_por_dueno %}
                                         <span class="badge-confirmada-100">Confirmada 100%</span>
                                         {% else %}
@@ -163,7 +164,7 @@
                                         data-fecha="{{ fecha_sel }}"
                                         data-hora="{{ celda.hora }}"
                                         data-precio="{{ celda.precio }}"
-                                        {% if modo_lectura %}disabled{% endif %}
+                                        {% if modo_lectura or (celda.pasado and not celda.en_gracia) %}disabled{% endif %}
                                         onclick="abrirAgendarDesdeGrid(this)">
                                         <span class="cg-libre-txt">+ Agendar aquí</span>
                                         <span class="cg-libre-precio">{{ celda.precio | precio_cop }}</span>
@@ -337,7 +338,7 @@
                         <div class="turno-badges">
                             {% if f.es_ahora %}<span class="badge-ahora">Ahora</span>{% endif %}
                             {% if f.estado == "libre" %}
-                                {% if f.pasado %}
+                                {% if f.pasado and not f.en_gracia %}
                                     <span class="turno-estado estado-pasado">Pasado</span>
                                 {% else %}
                                     <span class="turno-estado estado-libre">Libre</span>
@@ -355,6 +356,9 @@
                                 {% endif %}
                                 {% if r.reserva_fija_id %}
                                     <span class="etiqueta etiqueta-azul">Fija</span>
+                                {% endif %}
+                                {% if r.duracion_min == 30 %}
+                                    <span class="etiqueta etiqueta-gris">Media hora</span>
                                 {% endif %}
                             {% elif f.estado == "bloqueado" %}
                                 <span class="turno-estado estado-bloqueada">Bloqueada / Mantenimiento</span>
@@ -419,7 +423,7 @@
                                 No asistió: {{ f.no_asistio_reserva.nombre_cliente_mostrar or 'Cliente' }} · turno liberado
                             </p>
                         {% endif %}
-                        {% if not modo_lectura and not f.pasado %}
+                        {% if not modo_lectura and f.agendable_operador %}
                         <div class="turno-acciones">
                             <button
                                 type="button"
@@ -432,6 +436,7 @@
                             >
                                 + Agendar aquí
                             </button>
+                            {% if not f.pasado %}
                             <details class="turno-bloqueo-detalle">
                                 <summary class="btn btn-borde btn-sm">Bloquear / Mantenimiento</summary>
                                 <form method="POST" action="/administrador/bloquear_turno" class="turno-bloqueo-form">
@@ -448,6 +453,7 @@
                                     <button type="submit" class="btn btn-peligro btn-sm btn-ancho">Bloquear horario</button>
                                 </form>
                             </details>
+                            {% endif %}
                         </div>
                         {% endif %}
                     {% endif %}
@@ -501,6 +507,7 @@
                                 <select id="ag_duracion" name="duracion">
                                     <option value="1">1 hora</option>
                                     <option value="2">2 horas (requiere ambas libres · suma tarifas)</option>
+                                    <option value="media">Media hora (ocupa el turno · cobra la mitad)</option>
                                 </select>
                             </div>
 
@@ -635,6 +642,12 @@
                                 <input type="hidden" name="fecha" value="{{ fecha_sel }}" data-sync-fecha>
                                 <input type="hidden" name="origen_agenda" value="{{ origen_agenda }}">
                                 <button type="submit" class="btn btn-borde btn-sm">No asistió</button>
+                            </form>
+                            <form id="formExtenderDetalle" method="POST" action="" onsubmit="return confirm('¿Agregar 1 hora más seguida para este cliente? Queda como otra reserva, pendiente de pago.');">
+                                {{ csrf_input() }}
+                                <input type="hidden" name="fecha" value="{{ fecha_sel }}" data-sync-fecha>
+                                <input type="hidden" name="origen_agenda" value="{{ origen_agenda }}">
+                                <button type="submit" class="btn btn-borde btn-sm">+1 hora</button>
                             </form>
                             <form id="formCancelarDetalle" method="POST" action="" onsubmit="return validarCancelacionAbono(this);">
                                 {{ csrf_input() }}
@@ -1248,6 +1261,7 @@
             document.getElementById("formPagoDetalle").action = "/administrador/pago/" + id;
             document.getElementById("formNoShowDetalle").action = "/administrador/no_asistio/" + id;
             document.getElementById("formCancelarDetalle").action = "/administrador/cancelar_reserva/" + id;
+            document.getElementById("formExtenderDetalle").action = "/administrador/reserva/" + id + "/extender";
             var resumen = document.getElementById("detResumen");
             if (resumen) {
                 resumen.innerHTML = '<div class="dr-linea"><span>Total</span><strong>' + formatoCop(precio) + '</strong></div>' +
@@ -1288,7 +1302,7 @@
 
             var solo = document.getElementById("detSoloLectura");
             if (solo) solo.hidden = !MODO_LECTURA;
-            ["formPagoDetalle", "formNoShowDetalle", "formCancelarDetalle", "detConfWrap"].forEach(function (idElem) {
+            ["formPagoDetalle", "formNoShowDetalle", "formCancelarDetalle", "formExtenderDetalle", "detConfWrap"].forEach(function (idElem) {
                 var elemento = document.getElementById(idElem);
                 if (elemento) elemento.hidden = !!MODO_LECTURA;
             });

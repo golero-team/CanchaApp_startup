@@ -1,3 +1,4 @@
+import re
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
@@ -95,7 +96,7 @@ def test_migrations_preserve_rows_on_repeat(app):
     with app.app_context():
         c = obtener_conexion()
         assert c.execute("SELECT COUNT(*) FROM usuarios").fetchone()[0] == 3
-        assert c.execute("SELECT version_num FROM alembic_version").fetchone()[0] == "0005"
+        assert c.execute("SELECT version_num FROM alembic_version").fetchone()[0] == "0006"
         c.close()
 
 
@@ -314,3 +315,80 @@ def test_post_de_agenda_vuelve_a_la_pantalla_de_origen(app):
     assert 'name="origen_agenda" value="general"' in html
     html = client.get(f"/administrador?cancha_id=1&fecha={FECHA}").get_data(as_text=True)
     assert 'name="origen_agenda" value="cancha"' in html
+
+
+# ---------------- Agenda: cliente sin reserva, +1 hora y media hora ----------------
+
+def _fijar_ahora(monkeypatch, fecha, hora):
+    from CanchaApp import config
+    from CanchaApp.db.canchas import agenda as agenda_db
+    momento = config.fecha_hora_colombia(fecha, hora)
+    monkeypatch.setattr(config, "ahora_colombia", lambda: momento)
+    monkeypatch.setattr(agenda_db, "ahora_colombia", lambda: momento)
+
+
+def _reservas(app, consulta="SELECT hora, precio_aplicado, duracion_min, cliente_nombre, estado_pago "
+                            "FROM reservas WHERE estado='confirmada' ORDER BY hora"):
+    with app.app_context():
+        c = obtener_conexion()
+        filas = [tuple(r[k] for k in r.keys()) for r in c.execute(consulta).fetchall()]
+        c.close()
+    return filas
+
+
+def test_operador_agenda_turno_en_curso_hasta_20_minutos(app, monkeypatch):
+    client = _cliente_agenda(app, usuario_id=1, tipo_usuario="administrador", nombre="Dueño")
+    base = {"csrf_token": "t", "cancha_id": "1", "fecha": FECHA, "hora": "15:00", "nombre_cliente": "Llegó sin reserva"}
+    _fijar_ahora(monkeypatch, FECHA, "15:20")
+    html = client.get(f"/administrador?cancha_id=1&fecha={FECHA}").get_data(as_text=True)
+    # El botón "+ Agendar aquí" de las 3:00 sigue visible a las 3:20.
+    assert re.search(r'data-fecha="2099-01-10"\s+data-hora="15:00"', html)
+    client.post("/administrador/agendar", data=base)
+    assert [r[0] for r in _reservas(app)] == ["15:00"]
+    # A las 4:21 el turno de las 4:00 ya pasó la gracia de 20 minutos.
+    _fijar_ahora(monkeypatch, FECHA, "16:21")
+    client.post("/administrador/agendar", data={**base, "hora": "16:00"})
+    assert [r[0] for r in _reservas(app)] == ["15:00"]
+    html = client.get(f"/administrador?cancha_id=1&fecha={FECHA}").get_data(as_text=True)
+    assert not re.search(r'data-fecha="2099-01-10"\s+data-hora="16:00"', html)
+    assert re.search(r'data-fecha="2099-01-10"\s+data-hora="17:00"', html)
+
+
+def test_mas_una_hora_y_hora_independiente(app):
+    client = _cliente_agenda(app, usuario_id=1, tipo_usuario="administrador", nombre="Dueño")
+    base = {"csrf_token": "t", "cancha_id": "1", "fecha": FECHA, "nombre_cliente": "Los Pibes", "telefono_cliente": "3001234567"}
+    client.post("/administrador/agendar", data={**base, "hora": "18:00", "monto_abonado": "100000"})
+    reserva_id = _reservas(app, "SELECT id FROM reservas")[0][0]
+    resp = client.post(f"/administrador/reserva/{reserva_id}/extender",
+                       data={"csrf_token": "t", "fecha": FECHA, "origen_agenda": "general"})
+    assert resp.headers["Location"].endswith(f"/administrador?fecha={FECHA}")
+    filas = _reservas(app)
+    assert [(r[0], r[1], r[3], r[4]) for r in filas] == [
+        ("18:00", 100000, "Los Pibes", "pagado"),
+        ("19:00", 100000, "Los Pibes", "pendiente"),
+    ]
+    # Si la hora siguiente está ocupada no se duplica nada.
+    client.post("/administrador/agendar", data={**base, "hora": "21:00", "nombre_cliente": "Otro"})
+    client.post("/administrador/agendar", data={**base, "hora": "20:00", "nombre_cliente": "Otro más"})
+    ocupada = _reservas(app, "SELECT id FROM reservas WHERE hora='20:00'")[0][0]
+    client.post(f"/administrador/reserva/{ocupada}/extender", data={"csrf_token": "t", "fecha": FECHA})
+    assert len(_reservas(app)) == 4
+    # Una hora independiente para otro cliente sigue funcionando igual.
+    client.post("/administrador/agendar", data={**base, "hora": "10:00", "nombre_cliente": "Suelto"})
+    assert len(_reservas(app)) == 5
+    # Otro operador no puede extender reservas ajenas.
+    otro = _cliente_agenda(app, usuario_id=3, tipo_usuario="administrador", nombre="Otro")
+    otro.post(f"/administrador/reserva/{reserva_id}/extender", data={"csrf_token": "t", "fecha": FECHA})
+    assert len(_reservas(app)) == 5
+
+
+def test_media_hora_cobra_la_mitad_y_se_marca(app):
+    client = _cliente_agenda(app, usuario_id=1, tipo_usuario="administrador", nombre="Dueño")
+    client.post("/administrador/agendar", data={"csrf_token": "t", "cancha_id": "1", "fecha": FECHA,
+                                                "hora": "09:00", "nombre_cliente": "Medio", "duracion": "media"})
+    assert _reservas(app) == [("09:00", 50000, 30, "Medio", "pendiente")]
+    html = client.get(f"/administrador?cancha_id=1&fecha={FECHA}").get_data(as_text=True)
+    assert "Media hora</span>" in html
+    html = client.get(f"/administrador?fecha={FECHA}").get_data(as_text=True)
+    assert '<span class="cg-saldo">Media hora</span>' in html
+    assert 'value="media"' in html
