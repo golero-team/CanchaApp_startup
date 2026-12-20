@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+
+{% block titulo %}Completa tu cuenta - Golero{% endblock %}
+{% block topbar_clase %}topbar-clara{% endblock %}
+
+{% block volver %}
+    <a href="/login" class="btn-icono-barra" aria-label="Volver">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true">
+            <polyline points="15 18 9 12 15 6"/>
+        </svg>
+    </a>
+{% endblock %}
+
+{% block encabezado_titulo %}Completa tu cuenta{% endblock %}
+{% block header_accion %}{% endblock %}
+
+{% block contenido %}
+    {% set valores = datos if datos is defined and datos else {} %}
+    {% set error_actual = campo_error if campo_error is defined and campo_error else '' %}
+    {% set tipo_sel = valores.get('tipo_usuario', 'jugador') %}
+    <section class="seccion">
+        <p class="texto-apoyo" style="margin-bottom: 16px;">
+            Entraste con Google como <strong>{{ perfil.correo }}</strong>. Solo falta saber cómo vas a usar Golero.
+        </p>
+
+        <form method="POST" action="{{ url_for('auth.registro_google') }}" id="formRegistroGoogle" novalidate>
+            {{ csrf_input() }}
+            <div class="campo{% if error_actual == 'tipo_usuario' %} campo-con-error{% endif %}">
+                <label for="tipo_usuario">¿Eres jugador o negocio?</label>
+                <select id="tipo_usuario" name="tipo_usuario" required
+                        aria-invalid="{{ 'true' if error_actual == 'tipo_usuario' else 'false' }}"
+                        aria-describedby="error-tipo_usuario">
+                    <option value="jugador" {% if tipo_sel == 'jugador' %}selected{% endif %}>Jugador</option>
+                    <option value="administrador" {% if tipo_sel == 'administrador' %}selected{% endif %}>Negocio (dueño de canchas)</option>
+                </select>
+                <p class="campo-error" id="error-tipo_usuario" role="alert"{% if error_actual != 'tipo_usuario' %} hidden{% endif %}>{{ mensaje_error if error_actual == 'tipo_usuario' else '' }}</p>
+            </div>
+
+            <div class="campo{% if error_actual == 'codigo_admin' %} campo-con-error{% endif %}" id="bloque-codigo-admin" style="display: {% if tipo_sel == 'administrador' %}block{% else %}none{% endif %};">
+                <label for="codigo_admin">Código de negocio</label>
+                <input type="password" id="codigo_admin" name="codigo_admin" placeholder="Código entregado por Golero"
+                       autocomplete="off" aria-invalid="{{ 'true' if error_actual == 'codigo_admin' else 'false' }}"
+                       aria-describedby="error-codigo_admin"{% if error_actual == 'codigo_admin' %} autofocus{% endif %}>
+                <p class="campo-error" id="error-codigo_admin" role="alert"{% if error_actual != 'codigo_admin' %} hidden{% endif %}>{{ mensaje_error if error_actual == 'codigo_admin' else '' }}</p>
+            </div>
+
+            <div class="campo{% if error_actual == 'nombre' %} campo-con-error{% endif %}">
+                <label for="nombre">Nombre</label>
+                <input type="text" id="nombre" name="nombre" minlength="2" maxlength="80" autocomplete="name" required
+                       value="{{ valores.get('nombre', perfil.nombre) }}"
+                       aria-invalid="{{ 'true' if error_actual == 'nombre' else 'false' }}"
+                       aria-describedby="error-nombre"{% if error_actual == 'nombre' %} autofocus{% endif %}>
+                <p class="campo-error" id="error-nombre" role="alert"{% if error_actual != 'nombre' %} hidden{% endif %}>{{ mensaje_error if error_actual == 'nombre' else '' }}</p>
+            </div>
+
+            <div class="campo{% if error_actual == 'telefono' %} campo-con-error{% endif %}">
+                <label for="telefono">Celular (opcional, recomendado para recordatorios)</label>
+                <input type="tel" id="telefono" name="telefono" placeholder="Ej: 3001234567"
+                       value="{{ valores.get('telefono', '') }}" maxlength="15" inputmode="tel" autocomplete="tel"
+                       aria-invalid="{{ 'true' if error_actual == 'telefono' else 'false' }}"
+                       aria-describedby="error-telefono"{% if error_actual == 'telefono' %} autofocus{% endif %}>
+                <p class="campo-error" id="error-telefono" role="alert"{% if error_actual != 'telefono' %} hidden{% endif %}>{{ mensaje_error if error_actual == 'telefono' else '' }}</p>
+            </div>
+
+            <button type="submit" class="btn btn-primario btn-ancho" style="margin-top: 6px;">Entrar a Golero</button>
+        </form>
+    </section>
+
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+            var selector = document.getElementById("tipo_usuario");
+            var bloque = document.getElementById("bloque-codigo-admin");
+            var campo = document.getElementById("codigo_admin");
+            if (!selector || !bloque || !campo) return;
+            function actualizar() {
+                var esNegocio = selector.value === "administrador";
+                bloque.style.display = esNegocio ? "block" : "none";
+                campo.required = esNegocio;
+                if (!esNegocio) campo.value = "";
+            }
+            selector.addEventListener("change", actualizar);
+            actualizar();
+        });
+    </script>
+{% endblock %}

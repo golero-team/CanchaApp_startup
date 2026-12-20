@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+
+{% block titulo %}{{ 'Política de privacidad' if pagina == 'privacidad' else 'Términos del servicio' }} - Golero{% endblock %}
+{% block topbar_clase %}topbar-clara{% endblock %}
+{% block volver %}
+    <a href="/" class="btn-icono-barra" aria-label="Volver">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true">
+            <polyline points="15 18 9 12 15 6"/>
+        </svg>
+    </a>
+{% endblock %}
+{% block encabezado_titulo %}{{ 'Política de privacidad' if pagina == 'privacidad' else 'Términos del servicio' }}{% endblock %}
+{% block header_accion %}{% endblock %}
+
+{% block contenido %}
+<section class="seccion texto-legal">
+{% if pagina == 'privacidad' %}
+    <p class="texto-apoyo">Última actualización: 20 de diciembre de 2026.</p>
+    <h2>Qué datos guardamos</h2>
+    <p>Para crear tu cuenta en Golero guardamos tu nombre, tu correo electrónico, tu tipo de cuenta (jugador o negocio) y, si lo escribes, tu celular. Si entras con Google, Google solo nos comparte tu nombre y tu correo verificado; no recibimos tu contraseña de Google ni otros datos de tu cuenta.</p>
+    <p>Cuando usas la app también guardamos tus reservas, pagos registrados por el negocio, calificaciones, canchas favoritas y las fotos que subas.</p>
+    <h2>Para qué los usamos</h2>
+    <p>Solo para que la app funcione: identificarte al iniciar sesión, mostrar y gestionar tus reservas, permitir que el negocio donde reservas te contacte y enviarte recordatorios o el código para recuperar tu contraseña.</p>
+    <h2>Con quién los compartimos</h2>
+    <p>El negocio donde haces una reserva ve tu nombre, tu celular y los datos de esa reserva. No vendemos ni compartimos tus datos con terceros para publicidad. Los datos se guardan en servicios de alojamiento (Render y Supabase).</p>
+    <h2>Tus derechos</h2>
+    <p>Puedes pedir que corrijamos o borremos tu cuenta y tus datos escribiendo al correo de soporte de Golero. Conforme a la Ley 1581 de 2012 de Colombia, puedes conocer, actualizar y rectificar tu información.</p>
+{% else %}
+    <p class="texto-apoyo">Última actualización: 20 de diciembre de 2026.</p>
+    <h2>Uso de Golero</h2>
+    <p>Golero es una app para buscar y reservar canchas deportivas y para que los negocios administren su agenda. Al crear una cuenta aceptas usarla de buena fe y dar datos reales.</p>
+    <h2>Reservas y pagos</h2>
+    <p>Cada negocio fija sus precios, horarios y reglas de cancelación y abonos. Golero no cobra las reservas a los jugadores; los pagos se hacen directamente con el negocio.</p>
+    <h2>Cuentas</h2>
+    <p>Eres responsable de lo que se haga con tu cuenta. Podemos suspender cuentas que hagan reservas falsas o abusen del servicio.</p>
+    <h2>Cambios</h2>
+    <p>Podemos actualizar estos términos; publicaremos la versión vigente en esta página.</p>
+{% endif %}
+</section>
+{% endblock %}

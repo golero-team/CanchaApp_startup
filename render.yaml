@@ -21,6 +21,11 @@ services:
         generateValue: true
       - key: CODIGO_ADMIN_RM
         sync: false
+      # Botón "Continuar con Google" (credenciales OAuth de Google Cloud).
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
       - key: SESSION_COOKIE_SECURE
         value: "1"
       - key: DETRAS_DE_PROXY
