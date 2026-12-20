@@ -13,6 +13,7 @@ from CanchaApp.db.usuarios import (
     actualizar_contrasena_usuario,
     buscar_usuario_por_correo,
     guardar_codigo_recuperacion,
+    verificar_codigo_recuperacion,
     registrar_usuario,
 )
 from CanchaApp.mailer import enviar_correo_recuperacion
@@ -163,6 +164,37 @@ def login():
     return render_template("login.html")
 
 
+SEGUNDOS_ENTRE_CODIGOS = 60
+MINUTOS_VIGENCIA_CODIGO = 15
+
+
+def _fecha_expira(usuario):
+    from datetime import datetime
+
+    try:
+        expira = datetime.fromisoformat(usuario["codigo_expira"] or "")
+    except (TypeError, ValueError):
+        return None
+    ahora = ahora_colombia()
+    return expira if expira.tzinfo else expira.replace(tzinfo=ahora.tzinfo)
+
+
+def _codigo_vencido(usuario):
+    expira = _fecha_expira(usuario)
+    return expira is None or ahora_colombia() > expira
+
+
+def _codigo_pedido_hace_poco(usuario):
+    """Evita reenviar códigos sin parar: uno nuevo solo cada SEGUNDOS_ENTRE_CODIGOS."""
+    if not usuario["codigo_recuperacion"]:
+        return False
+    expira = _fecha_expira(usuario)
+    if expira is None:
+        return False
+    emitido = expira - timedelta(minutes=MINUTOS_VIGENCIA_CODIGO)
+    return (ahora_colombia() - emitido).total_seconds() < SEGUNDOS_ENTRE_CODIGOS
+
+
 @auth_bp.route("/olvide_contrasena", methods=["GET", "POST"])
 def olvide_contrasena():
     if request.method == "POST":
@@ -172,9 +204,9 @@ def olvide_contrasena():
             return render_template("olvide_contrasena.html")
 
         usuario = buscar_usuario_por_correo(correo)
-        if usuario:
+        if usuario and not _codigo_pedido_hace_poco(usuario):
             codigo = str(secrets.randbelow(900000) + 100000)
-            fecha_expira = (ahora_colombia() + timedelta(minutes=15)).isoformat()
+            fecha_expira = (ahora_colombia() + timedelta(minutes=MINUTOS_VIGENCIA_CODIGO)).isoformat()
             guardar_codigo_recuperacion(usuario["id"], codigo, fecha_expira)
             enviar_correo_recuperacion(correo, codigo)
 
@@ -208,21 +240,21 @@ def restablecer_contrasena():
             return render_template("restablecer_contrasena.html", correo=correo)
 
         usuario = buscar_usuario_por_correo(correo)
-        if not usuario or not usuario["codigo_recuperacion"] or usuario["codigo_recuperacion"] != codigo:
+        if not usuario or not usuario["codigo_recuperacion"]:
             flash("Correo o código incorrecto.", "error")
             return render_template("restablecer_contrasena.html", correo=correo)
 
-        try:
-            from datetime import datetime
-            expira_dt = datetime.fromisoformat(usuario["codigo_expira"])
-            ahora_dt = ahora_colombia() if expira_dt.tzinfo else ahora_colombia().replace(tzinfo=None)
-            vencido = ahora_dt > expira_dt
-        except ValueError:
-            vencido = True
-
-        if not usuario["codigo_expira"] or vencido:
+        if _codigo_vencido(usuario):
             flash("El código ha vencido. Solicita uno nuevo.", "error")
             return redirect(url_for("auth.olvide_contrasena"))
+
+        resultado = verificar_codigo_recuperacion(usuario["id"], codigo)
+        if resultado == "bloqueado":
+            flash("Demasiados intentos con ese código. Solicita uno nuevo.", "error")
+            return redirect(url_for("auth.olvide_contrasena"))
+        if resultado != "ok":
+            flash("Correo o código incorrecto.", "error")
+            return render_template("restablecer_contrasena.html", correo=correo)
 
         actualizar_contrasena_usuario(usuario["id"], generate_password_hash(nueva))
         session.pop("correo_recuperacion", None)

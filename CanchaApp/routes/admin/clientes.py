@@ -38,13 +38,10 @@ def ver_clientes_admin():
 def detalle_cliente_admin():
     dueno_id, negocio_empleado_id, es_empleado = _contexto_operador()
     clave = request.args.get("clave", "").strip()
-    info, reservas = obtener_detalle_cliente(dueno_id, clave)
+    # Un empleado solo ve el historial del cliente en su propio negocio.
+    info, reservas = obtener_detalle_cliente(dueno_id, clave, negocio_id=negocio_empleado_id)
     if not info:
         flash("Cliente no encontrado en tus canchas.", "error")
-        return redirect(url_for("admin.ver_clientes_admin"))
-    # Un empleado solo puede ver fichas de clientes de su propio negocio.
-    if negocio_empleado_id and info.get("negocio_id") and info.get("negocio_id") != negocio_empleado_id:
-        flash("Ese cliente no pertenece a tu negocio.", "error")
         return redirect(url_for("admin.ver_clientes_admin"))
     return render_template(
         "admin_clientes.html",

@@ -4,7 +4,7 @@ from CanchaApp.config import (
     HORAS_DISPONIBLES,
 )
 from CanchaApp.db.connection import obtener_conexion
-from .utilidades import _hora_dentro
+from .utilidades import _turno_dentro_horario
 
 
 def guardar_deportes_cancha(cancha_id, deporte_principal, deportes_extra=None):
@@ -147,11 +147,9 @@ def negocio_horario(cancha_id=None, negocio_id=None, conexion_externa=None):
 
 
 def hora_dentro_horario_negocio(hora_hm, cancha_id=None, negocio_id=None, conexion_externa=None):
-    """True si hora_hm está dentro de [hora_apertura, hora_cierre] del negocio. Sin rango definido -> True."""
+    """True si el turno de hora_hm cabe en [hora_apertura, hora_cierre) del negocio. Sin rango definido -> True."""
     apertura, cierre = negocio_horario(cancha_id=cancha_id, negocio_id=negocio_id, conexion_externa=conexion_externa)
-    if not apertura or not cierre:
-        return True
-    return _hora_dentro(hora_hm, apertura, cierre)
+    return _turno_dentro_horario(hora_hm, apertura, cierre)
 
 
 def calcular_precio_turno(cancha_id, fecha_iso, hora_hm, precio_base=None, conexion_externa=None):
