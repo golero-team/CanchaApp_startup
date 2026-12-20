@@ -100,6 +100,7 @@
             <aside id="contenedor-mapa-zona" hidden aria-label="Canchas en tu zona">
                 <button type="button" id="mapaCerrar" class="mapa-cerrar-x" aria-label="Cerrar mapa">&times;</button>
                 <div id="mapaNegocios" class="mapa-negocios"></div>
+                <button type="button" id="btnCercaDeMi" class="btn btn-borde btn-sm btn-ancho" hidden>📍 Ver canchas cerca de mí</button>
                 <p id="mapaAviso" class="texto-apoyo" role="status"></p>
             </aside>
             <div class="resultados-zona">
@@ -156,9 +157,12 @@
         const panel = document.getElementById('contenedor-mapa-zona');
         const aviso = document.getElementById('mapaAviso');
         const lienzo = document.getElementById('mapaNegocios');
+        const btnCerca = document.getElementById('btnCercaDeMi');
+        const RADIO_KM = 10;
         const negocios = datos.filter(n => n.latitud != null && n.longitud != null &&
             Math.abs(n.latitud) <= 90 && Math.abs(n.longitud) <= 180);
-        let mapa, ubicacion, encuadre;
+        let mapa, ubicacion, encuadre, puntos, marcaUsuario, circuloPrecision;
+        let buscando = false;
         let explorando = false;
 
         function haversine(lat1, lng1, lat2, lng2) {
@@ -226,7 +230,7 @@
             L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
                 maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
             }).addTo(mapa);
-            const puntos = negocios.map(n => [+n.latitud, +n.longitud]);
+            puntos = negocios.map(n => [+n.latitud, +n.longitud]);
             encuadre = puntos;
             ajustarMapa();
             mapa.on('dragstart popupopen', () => { explorando = true; });
@@ -239,20 +243,78 @@
                     });
             });
             new ResizeObserver(ajustarMapa).observe(lienzo);
-            if (!navigator.geolocation) return;
+            // La ubicación solo se pide cuando la persona toca el botón (no al abrir la página).
+            btnCerca.hidden = false;
+            btnCerca.addEventListener('click', ubicarme);
+            // Si ya dio el permiso antes, se ubica sola sin volver a preguntar.
+            if (navigator.permissions && navigator.permissions.query) {
+                navigator.permissions.query({ name: 'geolocation' })
+                    .then(estado => { if (estado.state === 'granted') ubicarme(); })
+                    .catch(() => {});
+            }
+        }
+
+        function mostrarUbicacion(pos) {
+            ubicacion = [pos.coords.latitude, pos.coords.longitude];
+            if (marcaUsuario) {
+                marcaUsuario.setLatLng(ubicacion);
+            } else {
+                marcaUsuario = L.marker(ubicacion, {
+                    icon: pinUsuario(), zIndexOffset: 1000, title: 'Tu ubicación', alt: 'Tu ubicación', keyboard: false
+                }).addTo(mapa).bindPopup('Tu ubicación');
+            }
+            const precision = Math.min(pos.coords.accuracy || 0, 2000);
+            if (circuloPrecision) mapa.removeLayer(circuloPrecision);
+            circuloPrecision = precision > 30
+                ? L.circle(ubicacion, { radius: precision, weight: 1, fillOpacity: 0.08, interactive: false }).addTo(mapa)
+                : null;
+
+            const conDistancia = puntos.map(punto => ({ punto, km: haversine(...ubicacion, ...punto) }))
+                .sort((a, b) => a.km - b.km);
+            const cercanas = conDistancia.filter(c => c.km <= RADIO_KM);
+            if (cercanas.length) {
+                encuadre = [ubicacion, ...cercanas.map(c => c.punto)];
+                aviso.textContent = cercanas.length === 1
+                    ? `Hay 1 cancha a menos de ${RADIO_KM} km de ti.`
+                    : `Hay ${cercanas.length} canchas a menos de ${RADIO_KM} km de ti.`;
+            } else {
+                encuadre = [ubicacion, ...conDistancia.slice(0, 3).map(c => c.punto)];
+                aviso.textContent = `No hay canchas a menos de ${RADIO_KM} km. Te mostramos las más cercanas ` +
+                    `(la primera a ${conDistancia[0].km.toFixed(1)} km).`;
+            }
+            explorando = false;
+            ajustarMapa();
+        }
+
+        function errorUbicacion(err) {
+            if (err && err.code === 1) {
+                aviso.textContent = 'No diste permiso de ubicación. Para activarlo, toca el candado junto a la ' +
+                    'dirección de la página y permite "Ubicación". Mientras tanto ves todas las canchas.';
+            } else {
+                aviso.textContent = 'No pudimos obtener tu ubicación. Revisa que el GPS esté encendido e intenta de nuevo. ' +
+                    'Mientras tanto ves todas las canchas.';
+            }
+        }
+
+        function ubicarme() {
+            if (buscando) return;
+            if (!navigator.geolocation || !window.isSecureContext) {
+                aviso.textContent = 'Tu navegador no permite usar la ubicación aquí. Se muestran todas las canchas.';
+                return;
+            }
+            buscando = true;
+            btnCerca.disabled = true;
+            aviso.textContent = 'Buscando tu ubicación…';
             navigator.geolocation.getCurrentPosition(pos => {
-                ubicacion = [pos.coords.latitude, pos.coords.longitude];
-                L.marker(ubicacion, { icon: pinUsuario(), zIndexOffset: 1000, alt: 'Tu ubicación' })
-                    .addTo(mapa).bindPopup('Tu ubicación');
-                const distancia = punto => haversine(...ubicacion, ...punto);
-                const cercanas = puntos.filter(punto => distancia(punto) <= 10);
-                if (cercanas.length) {
-                    encuadre = [ubicacion, ...cercanas];
-                    ajustarMapa();
-                }
-            }, () => {
-                aviso.textContent = 'Sin acceso a tu ubicación. Se muestran todas las canchas.';
-            }, { timeout: 10000 });
+                buscando = false;
+                btnCerca.disabled = false;
+                btnCerca.textContent = '📍 Actualizar mi ubicación';
+                mostrarUbicacion(pos);
+            }, err => {
+                buscando = false;
+                btnCerca.disabled = false;
+                errorUbicacion(err);
+            }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
         }
 
         function alternar() {
