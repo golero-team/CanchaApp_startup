@@ -67,25 +67,22 @@ def panel_administrador():
     if es_empleado:
         tab_activo = "agenda"
 
-    vista = request.args.get("vista", "lista").strip()
-    if vista not in ("lista", "parrilla"):
-        vista = "lista"
-
+    # La agenda tiene dos pantallas:
+    # - Vista General (sin cancha_id): resumen, tira de días, parrilla horaria de
+    #   todas las canchas activas del operador y tarjetas "Elige una cancha".
+    # - Cancha específica (?cancha_id=<id>): solo la Vista Lista de esa cancha.
+    # El parámetro antiguo ?vista=parrilla se ignora (la parrilla ya está en la
+    # Vista General y dentro de una cancha siempre se muestra la lista).
     mis_canchas = _canchas_del_operador(admin_id, negocio_empleado_id)
     canchas_activas = _canchas_activas(admin_id, negocio_empleado_id)
     hoy = hoy_colombia()
     fecha_hoy = hoy.isoformat()
     hora_actual = ahora_colombia().strftime("%H:%M")
 
-    # Selector previo: la agenda NO se abre sola. Solo se muestra al elegir una
-    # cancha con ?cancha_id=<id>. En la parrilla (vista global) se conserva una
-    # cancha de referencia para los formularios que dependen de ella.
     cancha_id_param = request.args.get("cancha_id", "").strip()
     cancha_activa = None
-    if cancha_id_param.isdigit():
+    if tab_activo == "agenda" and cancha_id_param.isdigit():
         cancha_activa = next((c for c in canchas_activas if c["id"] == int(cancha_id_param)), None)
-    if not cancha_activa and vista == "parrilla" and canchas_activas:
-        cancha_activa = canchas_activas[0]
 
     # Se permiten fechas pasadas: se muestran en modo solo lectura.
     fecha_param = request.args.get("fecha", "").strip()
@@ -108,6 +105,7 @@ def panel_administrador():
             "pasado": d < hoy,
         })
 
+    # Dentro de una cancha: solo su agenda (Vista Lista), sin parrilla.
     franjas = obtener_agenda_dia(cancha_activa["id"], fecha_sel) if cancha_activa else []
     for franja in franjas:
         franja["es_ahora"] = (fecha_sel == fecha_hoy and franja["hora"][:2] == hora_actual[:2])
@@ -119,11 +117,18 @@ def panel_administrador():
         except (ValueError, AttributeError):
             franja["hora_fin"] = franja["hora"]
 
-    # Tarjetas del selector previo: nombre, modalidad y turnos del día por cancha.
+    # Vista General: parrilla horaria (columnas = canchas activas del operador,
+    # filas = horas) y tarjetas "Elige una cancha" con los turnos del día. Los
+    # conteos salen de las mismas agendas de la parrilla: una consulta por cancha.
+    parrilla = {"canchas": [], "horas": [], "filas": [], "fecha": fecha_sel, "agendas": {}}
     canchas_selector = []
-    if tab_activo == "agenda":
+    if tab_activo == "agenda" and not cancha_activa and canchas_activas:
+        parrilla = obtener_parrilla_horaria(admin_id, fecha_sel, negocio_id=negocio_empleado_id)
+        agendas = parrilla.get("agendas", {})
         for c in canchas_activas:
-            agenda_c = obtener_agenda_dia(c["id"], fecha_sel)
+            agenda_c = agendas.get(c["id"])
+            if agenda_c is None:
+                agenda_c = obtener_agenda_dia(c["id"], fecha_sel)
             canchas_selector.append({
                 "cancha": c,
                 "libres": sum(1 for f in agenda_c if f["estado"] == "libre" and not f["pasado"]),
@@ -136,14 +141,6 @@ def panel_administrador():
     recordatorios_pend = 0
     if not es_empleado:
         recordatorios_pend = sum(1 for r in obtener_recordatorios_admin(admin_id) if not r["enviado"])
-
-    # Parrilla horaria: columnas = canchas activas del operador, filas = horas de apertura.
-    parrilla = {"canchas": [], "horas": [], "filas": [], "fecha": fecha_sel}
-    if vista == "parrilla" and mis_canchas:
-        cancha_grid = cancha_activa["id"] if (cancha_id_param.isdigit() and cancha_activa) else None
-        parrilla = obtener_parrilla_horaria(
-            admin_id, fecha_sel, negocio_id=negocio_empleado_id, cancha_id=cancha_grid
-        )
 
     # Datos para la pestaña Canchas (tarifas + reservas fijas + deportes)
     canchas_detalle = _construir_canchas_detalle(admin_id, mis_canchas) if tab_activo == "canchas" else []
@@ -185,7 +182,6 @@ def panel_administrador():
     return render_template(
         "administrador.html",
         tab_activo=tab_activo,
-        vista=vista,
         vista_general=vista_general,
         es_empleado=es_empleado,
         puede_gestionar=not es_empleado,
