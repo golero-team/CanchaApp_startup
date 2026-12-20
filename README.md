@@ -122,6 +122,16 @@ aplica las migraciones pendientes, así que se puede repetir sin riesgo.
 | `CORREO_APP` / `CLAVE_CORREO_APP` | Remitente de Gmail y contraseña de aplicación para la recuperación de contraseña. |
 | `FLASK_DEBUG` | `1` para el servidor de desarrollo con recarga automática. |
 
+## Publicar en Render
+
+`render.yaml` deja todo listo para el plan gratis de Render: en render.com,
+**New > Blueprint**, se elige este repositorio y se escribe `DATABASE_URL`
+(Session pooler de Supabase). Render genera `SECRET_KEY`, aplica las migraciones
+al arrancar y vuelve a publicar en cada merge a `main`.
+
+Las fotos que suben los negocios se guardan en el disco del servidor, que en el
+plan gratis se borra en cada despliegue.
+
 ## Pruebas
 
 ```powershell
