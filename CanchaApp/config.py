@@ -47,8 +47,19 @@ DIAS_SEMANA = [
 ESTADOS_PAGO = ("pendiente", "abonado", "pagado")
 
 # Fase 4: métodos de pago operativos (pagos mixtos abono + saldo)
-METODOS_PAGO = ["Efectivo", "Nequi", "Daviplata", "Transferencia"]
+METODOS_PAGO = ["Efectivo", "Transferencia", "Tarjeta"]
 METODO_PAGO_HISTORICO = "No especificado"
+# Métodos que se usaron antes y ya no se ofrecen. Los pagos guardados con ellos no se
+# modifican; en caja y reportes se suman al método actual equivalente.
+METODOS_PAGO_ANTERIORES = {"Nequi": "Transferencia", "Daviplata": "Transferencia"}
+
+
+def metodo_pago_normalizado(metodo):
+    """Método actual para mostrar o guardar: Nequi/Daviplata -> Transferencia; desconocido -> No especificado."""
+    metodo = (metodo or "").strip()
+    if metodo in METODOS_PAGO:
+        return metodo
+    return METODOS_PAGO_ANTERIORES.get(metodo, METODO_PAGO_HISTORICO)
 
 
 def ahora_colombia():
