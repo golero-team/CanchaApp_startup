@@ -5,6 +5,16 @@
 {% block titulo %}{{ titulo_panel }} - Golero{% endblock %}
 {% block encabezado_titulo %}{{ titulo_panel }}{% endblock %}
 
+{% block volver %}
+    {% if tab_activo == "agenda" and cancha_activa %}
+    <a href="/administrador?tab=agenda&fecha={{ fecha_sel }}" class="btn-icono-barra" aria-label="Volver a la agenda" data-volver-agenda>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true">
+            <polyline points="15 18 9 12 15 6"/>
+        </svg>
+    </a>
+    {% endif %}
+{% endblock %}
+
 {% block header_accion %}
     {% if tab_activo == "canchas" and puede_gestionar %}
         <button type="button" class="btn-texto-barra naranja" onclick="abrirSheet('sheetNuevoNegocio')">
@@ -25,7 +35,35 @@
 {% block contenido %}
 
     {% if tab_activo == "agenda" %}
-        <!-- FASE 1, 2, 4, 5, 6: SELECTOR DE CANCHA + AGENDA INDIVIDUAL -->
+        {# AGENDA: Vista General (parrilla de todas las canchas) o una cancha (Vista Lista). #}
+        {# Aviso de solo lectura + tira de días: van dentro de #agendaDiaContenido para
+           que el cambio de fecha sin recargar los actualice en ambas pantallas. #}
+        {% macro tira_dias() %}
+            {% if modo_lectura %}
+            <div class="aviso-solo-lectura">
+                <strong>Modo solo lectura</strong> · Estás viendo el {{ fecha_sel }}. Las fechas pasadas no se pueden editar.
+            </div>
+            {% endif %}
+
+            <!-- Tira ágil de días con flechas -->
+            <div class="tira-dias-wrap">
+                <a href="/administrador?{% if cancha_activa %}cancha_id={{ cancha_activa.id }}&{% endif %}fecha={{ fecha_ant }}" class="btn-nav-dia" aria-label="Día anterior">&lsaquo;</a>
+                <div class="tira-dias">
+                    {% for d in dias_strip %}
+                    <a
+                        href="/administrador?{% if cancha_activa %}cancha_id={{ cancha_activa.id }}&{% endif %}fecha={{ d.iso }}"
+                        class="dia-pill {% if d.iso == fecha_sel %}activo{% endif %} {% if d.pasado %}dia-pasado{% endif %}"
+                    >
+                        <span class="d-abrev">{{ d.abrev }}</span>
+                        <span class="d-num">{{ d.dia }}</span>
+                    </a>
+                    {% endfor %}
+                </div>
+                <a href="/administrador?{% if cancha_activa %}cancha_id={{ cancha_activa.id }}&{% endif %}fecha={{ fecha_sig }}" class="btn-nav-dia" aria-label="Día siguiente">&rsaquo;</a>
+            </div>
+        {% endmacro %}
+        {% set origen_agenda = 'cancha' if cancha_activa else 'general' %}
+        {% set cancha_ref = cancha_activa or (canchas_activas[0] if canchas_activas else none) %}
         {% if not canchas_activas %}
             <div class="estado-vacio">
                 <svg class="vacio-ilustracion" viewBox="0 0 64 64" fill="none" stroke="var(--blue)" stroke-width="2" aria-hidden="true">
@@ -46,6 +84,105 @@
             </div>
         {% elif not cancha_activa %}
             {% if vista_general %}{% with vg = vista_general %}{% include 'partials/vista_general.html' %}{% endwith %}{% endif %}
+
+            <div id="agendaDiaContenido" data-fecha="{{ fecha_sel }}" data-modo-lectura="{{ 1 if modo_lectura else 0 }}">
+{{ tira_dias() }}
+
+            <!-- Fase 4: Parrilla horaria (filas = horas, columnas = canchas activas) -->
+            {% if parrilla.canchas %}
+            <p class="texto-apoyo" style="margin: 0 0 8px;">
+                Toca una celda libre para agendar en esa cancha, fecha y hora. Las celdas ocupadas abren la gestión de la reserva.
+            </p>
+            <div class="parrilla-scroll">
+                <table class="parrilla-horaria" aria-label="Parrilla horaria por cancha">
+                    <thead>
+                        <tr>
+                            <th class="ph-hora">Hora</th>
+                            {% for c in parrilla.canchas %}
+                            <th>
+                                <span class="ph-cancha">{{ c.nombre }}</span>
+                                {% if c.negocio_nombre and c.negocio_nombre | lower != c.nombre | lower %}
+                                <span class="ph-negocio">{{ c.negocio_nombre }}</span>
+                                {% endif %}
+                            </th>
+                            {% endfor %}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for fila in parrilla.filas %}
+                        <tr>
+                            <th class="ph-hora">
+                                {{ fila.hora | formato_12h }}
+                                {% if fecha_sel == fecha_hoy and fila.hora[:2] == hora_actual[:2] %}<span class="badge-ahora">Ahora</span>{% endif %}
+                            </th>
+                            {% for celda in fila.celdas %}
+                            <td>
+                                {% if celda.estado == "reservado" %}
+                                    {% set r = celda.reserva %}
+                                    {% set ep = r.estado_pago or 'pendiente' %}
+                                    <button
+                                        type="button"
+                                        class="celda-grid celda-reservada celda-tocable"
+                                        data-id="{{ r.id }}"
+                                        data-cliente="{{ r.nombre_cliente_mostrar or r.nombre_reserva or 'Cliente' }}"
+                                        data-hora="{{ celda.hora }}"
+                                        data-precio="{{ r.precio_aplicado }}"
+                                        data-pago="{{ ep }}"
+                                        data-abono="{{ r.total_pagado or 0 }}"
+                                        data-saldo="{{ r.saldo_pendiente or 0 }}"
+                                        data-wa="{{ r.wa_comprobante or '' }}"
+                                        data-confirmada="{{ 1 if r.confirmada_por_dueno else 0 }}"
+                                        data-origen="{{ r.origen or '' }}"
+                                        onclick="abrirDetalleReserva(this, event)"
+                                    >
+                                        <span class="cg-cliente">{{ r.nombre_cliente_mostrar or r.nombre_reserva or 'Cliente' }}</span>
+                                        <span class="cg-pago">
+                                            {% if ep == 'pagado' %}Pagado 100%
+                                            {% elif ep == 'abonado' %}Abonado {{ r.total_pagado | precio_cop }}
+                                            {% else %}Pendiente de pago{% endif %}
+                                        </span>
+                                        <span class="cg-saldo">Saldo {{ r.saldo_pendiente | precio_cop }}</span>
+                                        {% if r.confirmada_por_dueno %}
+                                        <span class="badge-confirmada-100">Confirmada 100%</span>
+                                        {% else %}
+                                        <span class="cg-pendiente-conf">Pendiente confirmar</span>
+                                        {% endif %}
+                                        {% if r.red_flag %}
+                                        <span class="cg-red">⚠ {{ r.inasistencias }} falla{{ 's' if r.inasistencias != 1 else '' }}</span>
+                                        {% endif %}
+                                    </button>
+                                {% elif celda.estado == "bloqueado" %}
+                                    <div class="celda-grid celda-bloqueada">Bloqueado</div>
+                                {% elif celda.estado == "no_asistio" %}
+                                    <div class="celda-grid celda-no-asistio">No asistió · Libre</div>
+                                {% elif celda.estado == "cancelado" %}
+                                    <div class="celda-grid celda-cancelada">Cancelado · Libre</div>
+                                {% else %}
+                                    <button type="button" class="celda-grid celda-libre"
+                                        data-cancha-id="{{ celda.cancha_id }}"
+                                        data-fecha="{{ fecha_sel }}"
+                                        data-hora="{{ celda.hora }}"
+                                        data-precio="{{ celda.precio }}"
+                                        {% if modo_lectura %}disabled{% endif %}
+                                        onclick="abrirAgendarDesdeGrid(this)">
+                                        <span class="cg-libre-txt">+ Agendar aquí</span>
+                                        <span class="cg-libre-precio">{{ celda.precio | precio_cop }}</span>
+                                    </button>
+                                {% endif %}
+                            </td>
+                            {% endfor %}
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="estado-vacio">
+                <strong>No hay canchas activas para mostrar</strong>
+                <p>Activa al menos una cancha para ver la parrilla horaria.</p>
+            </div>
+            {% endif %}
+
             <!-- Selector previo: elige una cancha antes de abrir su agenda -->
             <section class="selector-canchas-agenda">
                 <div class="selector-canchas-head">
@@ -57,7 +194,7 @@
                 </div>
                 <div class="grid-selector-canchas">
                     {% for s in canchas_selector %}
-                    <a class="selector-cancha-card" href="/administrador?cancha_id={{ s.cancha.id }}&fecha={{ fecha_sel }}&vista=lista">
+                    <a class="selector-cancha-card" href="/administrador?cancha_id={{ s.cancha.id }}&fecha={{ fecha_sel }}">
                         <div class="selector-cancha-foto">
                             <img src="{{ url_for('static', filename=s.cancha.imagen) }}" alt="{{ s.cancha.nombre }}" loading="lazy">
                         </div>
@@ -73,12 +210,13 @@
                     {% endfor %}
                 </div>
             </section>
+            </div><!-- /#agendaDiaContenido -->
         {% else %}
             <!-- Pestañas de cancha individual: al tocar una se ven SOLO sus franjas -->
             <div class="pestanas-canchas" role="tablist" aria-label="Canchas activas">
                 {% for c in canchas_activas %}
                 <a
-                    href="/administrador?cancha_id={{ c.id }}&fecha={{ fecha_sel }}&vista={{ vista }}"
+                    href="/administrador?cancha_id={{ c.id }}&fecha={{ fecha_sel }}"
                     class="pestana-cancha {% if c.id == cancha_activa.id %}activa{% endif %}"
                     role="tab"
                     aria-selected="{{ 'true' if c.id == cancha_activa.id else 'false' }}"
@@ -86,6 +224,7 @@
                 {% endfor %}
             </div>
             <div class="barra-selector-cancha agenda-toolbar">
+                <a href="/administrador?tab=agenda&fecha={{ fecha_sel }}" class="btn btn-borde btn-sm" data-volver-agenda>← Volver a la agenda</a>
                 <strong class="subtitulo">Agenda de {{ cancha_activa.nombre }}</strong>
                 {% if puede_gestionar and not modo_lectura %}
                 <details class="agenda-tools">
@@ -98,36 +237,9 @@
                 {% endif %}
             </div>
 
-            {% if modo_lectura %}
-            <div class="aviso-solo-lectura">
-                <strong>Modo solo lectura</strong> · Estás viendo el {{ fecha_sel }}. Las fechas pasadas no se pueden editar.
-            </div>
-            {% endif %}
+            <div id="agendaDiaContenido" data-fecha="{{ fecha_sel }}" data-modo-lectura="{{ 1 if modo_lectura else 0 }}">
+{{ tira_dias() }}
 
-            <div id="agendaDiaContenido" data-fecha="{{ fecha_sel }}">
-            <!-- Tira ágil de días con flechas -->
-            <div class="tira-dias-wrap">
-                <a href="/administrador?cancha_id={{ cancha_activa.id }}&fecha={{ fecha_ant }}&vista={{ vista }}" class="btn-nav-dia" aria-label="Día anterior">&lsaquo;</a>
-                <div class="tira-dias">
-                    {% for d in dias_strip %}
-                    <a
-                        href="/administrador?cancha_id={{ cancha_activa.id }}&fecha={{ d.iso }}&vista={{ vista }}"
-                        class="dia-pill {% if d.iso == fecha_sel %}activo{% endif %} {% if d.pasado %}dia-pasado{% endif %}"
-                    >
-                        <span class="d-abrev">{{ d.abrev }}</span>
-                        <span class="d-num">{{ d.dia }}</span>
-                    </a>
-                    {% endfor %}
-                </div>
-                <a href="/administrador?cancha_id={{ cancha_activa.id }}&fecha={{ fecha_sig }}&vista={{ vista }}" class="btn-nav-dia" aria-label="Día siguiente">&rsaquo;</a>
-            </div>
-
-            <!-- Fase 4: alternar entre lista táctil y parrilla hora x cancha -->
-            <div class="segmentado segmentado-vista" role="tablist" style="margin: 10px 0 14px;">
-                <div class="segmentado-pill" aria-hidden="true"></div>
-                <a href="/administrador?cancha_id={{ cancha_activa.id }}&fecha={{ fecha_sel }}&vista=lista" class="{% if vista == 'lista' %}activo{% endif %}" role="tab">Vista Lista</a>
-                <a href="/administrador?fecha={{ fecha_sel }}&vista=parrilla" class="{% if vista == 'parrilla' %}activo{% endif %}" role="tab">Vista Parrilla Horaria</a>
-            </div>
 
             {% if not modo_lectura and cancha_activa and not puede_gestionar %}
             <div class="bloqueo-masivo-barra">
@@ -196,8 +308,7 @@
             </div>
             {% endif %}
 
-            {% if vista == "lista" %}
-            <!-- Lista táctil moderna de franjas del día -->
+            <!-- Lista táctil moderna de franjas del día (única vista dentro de una cancha) -->
             <div class="lista-tarjetas-app lista-stagger agenda-lista-moderna">
                 {% for f in franjas %}
                 <article
@@ -344,103 +455,11 @@
                 {% endfor %}
             </div>
 
-            {% else %}
-            <!-- Fase 4: Parrilla horaria (filas = horas, columnas = canchas activas) -->
-            {% if parrilla.canchas %}
-            <p class="texto-apoyo" style="margin: 0 0 8px;">
-                Toca una celda libre para agendar en esa cancha, fecha y hora. Las celdas ocupadas abren la gestión de la reserva.
-            </p>
-            <div class="parrilla-scroll">
-                <table class="parrilla-horaria" aria-label="Parrilla horaria por cancha">
-                    <thead>
-                        <tr>
-                            <th class="ph-hora">Hora</th>
-                            {% for c in parrilla.canchas %}
-                            <th>
-                                <span class="ph-cancha">{{ c.nombre }}</span>
-                                {% if c.negocio_nombre and c.negocio_nombre | lower != c.nombre | lower %}
-                                <span class="ph-negocio">{{ c.negocio_nombre }}</span>
-                                {% endif %}
-                            </th>
-                            {% endfor %}
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for fila in parrilla.filas %}
-                        <tr>
-                            <th class="ph-hora">
-                                {{ fila.hora | formato_12h }}
-                                {% if fecha_sel == fecha_hoy and fila.hora[:2] == hora_actual[:2] %}<span class="badge-ahora">Ahora</span>{% endif %}
-                            </th>
-                            {% for celda in fila.celdas %}
-                            <td>
-                                {% if celda.estado == "reservado" %}
-                                    {% set r = celda.reserva %}
-                                    {% set ep = r.estado_pago or 'pendiente' %}
-                                    <button
-                                        type="button"
-                                        class="celda-grid celda-reservada celda-tocable"
-                                        data-id="{{ r.id }}"
-                                        data-cliente="{{ r.nombre_cliente_mostrar or r.nombre_reserva or 'Cliente' }}"
-                                        data-hora="{{ celda.hora }}"
-                                        data-precio="{{ r.precio_aplicado }}"
-                                        data-pago="{{ ep }}"
-                                        data-abono="{{ r.total_pagado or 0 }}"
-                                        data-saldo="{{ r.saldo_pendiente or 0 }}"
-                                        data-wa="{{ r.wa_comprobante or '' }}"
-                                        data-confirmada="{{ 1 if r.confirmada_por_dueno else 0 }}"
-                                        data-origen="{{ r.origen or '' }}"
-                                        onclick="abrirDetalleReserva(this, event)"
-                                    >
-                                        <span class="cg-cliente">{{ r.nombre_cliente_mostrar or r.nombre_reserva or 'Cliente' }}</span>
-                                        <span class="cg-pago">
-                                            {% if ep == 'pagado' %}Pagado 100%
-                                            {% elif ep == 'abonado' %}Abonado {{ r.total_pagado | precio_cop }}
-                                            {% else %}Pendiente de pago{% endif %}
-                                        </span>
-                                        <span class="cg-saldo">Saldo {{ r.saldo_pendiente | precio_cop }}</span>
-                                        {% if r.confirmada_por_dueno %}
-                                        <span class="badge-confirmada-100">Confirmada 100%</span>
-                                        {% else %}
-                                        <span class="cg-pendiente-conf">Pendiente confirmar</span>
-                                        {% endif %}
-                                        {% if r.red_flag %}
-                                        <span class="cg-red">⚠ {{ r.inasistencias }} falla{{ 's' if r.inasistencias != 1 else '' }}</span>
-                                        {% endif %}
-                                    </button>
-                                {% elif celda.estado == "bloqueado" %}
-                                    <div class="celda-grid celda-bloqueada">Bloqueado</div>
-                                {% elif celda.estado == "no_asistio" %}
-                                    <div class="celda-grid celda-no-asistio">No asistió · Libre</div>
-                                {% elif celda.estado == "cancelado" %}
-                                    <div class="celda-grid celda-cancelada">Cancelado · Libre</div>
-                                {% else %}
-                                    <button type="button" class="celda-grid celda-libre"
-                                        data-cancha-id="{{ celda.cancha_id }}"
-                                        data-fecha="{{ fecha_sel }}"
-                                        data-hora="{{ celda.hora }}"
-                                        data-precio="{{ celda.precio }}"
-                                        {% if modo_lectura %}disabled{% endif %}
-                                        onclick="abrirAgendarDesdeGrid(this)">
-                                        <span class="cg-libre-txt">+ Agendar aquí</span>
-                                        <span class="cg-libre-precio">{{ celda.precio | precio_cop }}</span>
-                                    </button>
-                                {% endif %}
-                            </td>
-                            {% endfor %}
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-            {% else %}
-            <div class="estado-vacio">
-                <strong>No hay canchas activas para mostrar</strong>
-                <p>Activa al menos una cancha para ver la parrilla horaria.</p>
-            </div>
-            {% endif %}
-            {% endif %}
             </div><!-- /#agendaDiaContenido -->
+        {% endif %}
+
+        {% if canchas_activas %}
+            <!-- Hojas compartidas por la Vista General y la vista de cancha -->
 
             <!-- Bottom sheet: Agendar turno manual (sin crear cuenta) -->
             <div id="sheetAgendar" class="sheet-backdrop" role="dialog" aria-modal="true" aria-label="Agendar turno">
@@ -453,7 +472,8 @@
                     <div class="sheet-body">
                         <form method="POST" action="/administrador/agendar" onsubmit="return prepararEstadoPagoAgendar(this) && validarDuplicadoCliente(this);">
                             {{ csrf_input() }}
-                            <input type="hidden" name="cancha_id" id="ag_cancha_id" value="{{ cancha_activa.id }}">
+                            <input type="hidden" name="cancha_id" id="ag_cancha_id" value="{{ cancha_ref.id }}">
+                            <input type="hidden" name="origen_agenda" value="{{ origen_agenda }}">
                             <input type="hidden" name="fecha" id="ag_fecha" value="{{ fecha_sel }}">
                             <input type="hidden" name="hora" id="ag_hora" value="">
                             <input type="hidden" name="estado_pago" id="ag_estado_pago" value="pendiente">
@@ -513,8 +533,8 @@
                 {% endfor %}
             </datalist>
 
-            {% if puede_gestionar %}
-            <!-- Bottom sheet: Crear reserva fija semanal -->
+            {% if puede_gestionar and cancha_activa %}
+            <!-- Bottom sheet: Crear reserva fija semanal (solo dentro de una cancha) -->
             <div id="sheetReservaFija" class="sheet-backdrop" role="dialog" aria-modal="true" aria-label="Nueva reserva fija">
                 <div class="sheet-panel">
                     <div class="sheet-manija"></div>
@@ -585,8 +605,9 @@
                         <div id="detRedFlag" class="aviso-red-flag" hidden></div>
                         <form id="formPagoDetalle" method="POST" action="" class="det-accion-cobro">
                             {{ csrf_input() }}
-                            <input type="hidden" name="cancha_id" value="{{ cancha_activa.id }}">
-                            <input type="hidden" name="fecha" value="{{ fecha_sel }}">
+                            <input type="hidden" name="cancha_id" value="{{ cancha_ref.id }}">
+                            <input type="hidden" name="fecha" value="{{ fecha_sel }}" data-sync-fecha>
+                            <input type="hidden" name="origen_agenda" value="{{ origen_agenda }}">
                             <input type="hidden" id="det_concepto" name="concepto" value="Cobro en cancha">
                             <div class="campo">
                                 <label for="det_monto">Monto a cobrar</label>
@@ -610,14 +631,16 @@
                             </span>
                             <form id="formNoShowDetalle" method="POST" action="" onsubmit="return confirm('¿Marcar como No asistió? El turno quedará libre y se sumará una falla al cliente (Red Flag).');">
                                 {{ csrf_input() }}
-                                <input type="hidden" name="cancha_id" value="{{ cancha_activa.id }}">
-                                <input type="hidden" name="fecha" value="{{ fecha_sel }}">
+                                <input type="hidden" name="cancha_id" value="{{ cancha_ref.id }}">
+                                <input type="hidden" name="fecha" value="{{ fecha_sel }}" data-sync-fecha>
+                                <input type="hidden" name="origen_agenda" value="{{ origen_agenda }}">
                                 <button type="submit" class="btn btn-borde btn-sm">No asistió</button>
                             </form>
                             <form id="formCancelarDetalle" method="POST" action="" onsubmit="return validarCancelacionAbono(this);">
                                 {{ csrf_input() }}
-                                <input type="hidden" name="cancha_id" value="{{ cancha_activa.id }}">
-                                <input type="hidden" name="fecha" value="{{ fecha_sel }}">
+                                <input type="hidden" name="cancha_id" value="{{ cancha_ref.id }}">
+                                <input type="hidden" name="fecha" value="{{ fecha_sel }}" data-sync-fecha>
+                                <input type="hidden" name="origen_agenda" value="{{ origen_agenda }}">
                                 <div id="detDestinoAbono" class="campo" hidden>
                                     <label for="det_destino_abono">Esta reserva tiene un abono de <strong id="detAbonoMonto"></strong>. ¿Qué pasa con ese dinero?</label>
                                     <select id="det_destino_abono" name="destino_abono">
@@ -637,8 +660,8 @@
                 </div>
             </div>
 
-            {% if not modo_lectura %}
-            <!-- Bottom sheet: Bloqueo masivo por rango de fechas y horas -->
+            {% if not modo_lectura and cancha_activa %}
+            <!-- Bottom sheet: Bloqueo masivo por rango de fechas y horas (solo dentro de una cancha) -->
             <div id="sheetBloqueoMasivo" class="sheet-backdrop" role="dialog" aria-modal="true" aria-label="Bloqueo masivo">
                 <div class="sheet-panel">
                     <div class="sheet-manija"></div>
@@ -1325,7 +1348,9 @@
 
         // ===================== Cambio de día / vista sin recargar la página =====================
         // Se reemplaza solo el bloque de agenda (#agendaDiaContenido) para conservar
-        // la cancha seleccionada, el scroll y cualquier formulario abierto.
+        // el scroll y cualquier formulario abierto. En la Vista General el bloque
+        // incluye la tira de días, la parrilla y las tarjetas "Elige una cancha";
+        // dentro de una cancha, la tira de días y su Vista Lista.
         (function () {
             var contenedor = document.getElementById("agendaDiaContenido");
             if (!contenedor) return;
@@ -1348,17 +1373,31 @@
                         if (!nuevo) throw new Error("sin agenda");
                         contenedor.innerHTML = nuevo.innerHTML;
                         contenedor.setAttribute("data-fecha", nuevo.getAttribute("data-fecha") || "");
+                        contenedor.setAttribute("data-modo-lectura", nuevo.getAttribute("data-modo-lectura") || "0");
+                        MODO_LECTURA = nuevo.getAttribute("data-modo-lectura") === "1" ? 1 : 0;
                         var fechaNueva = nuevo.getAttribute("data-fecha") || "";
-                        var inputFecha = document.getElementById("ag_fecha");
-                        if (inputFecha && fechaNueva) inputFecha.value = fechaNueva;
+                        if (fechaNueva) {
+                            var inputFecha = document.getElementById("ag_fecha");
+                            if (inputFecha) inputFecha.value = fechaNueva;
+                            // Formularios de las hojas (pago, no asistió, cancelar) y el botón
+                            // "Volver a la agenda" quedan fuera del bloque: se sincronizan aquí.
+                            document.querySelectorAll("[data-sync-fecha]").forEach(function (campo) {
+                                campo.value = fechaNueva;
+                            });
+                            document.querySelectorAll("[data-volver-agenda]").forEach(function (volver) {
+                                volver.setAttribute("href", "/administrador?tab=agenda&fecha=" + encodeURIComponent(fechaNueva));
+                            });
+                        }
                         if (window.history && history.replaceState) history.replaceState({}, "", url);
                     })
                     .catch(function () { window.location.href = url; })
                     .finally(function () { contenedor.classList.remove("cargando"); });
             }
 
+            // Solo la tira de días cambia la fecha sin recargar. Las tarjetas
+            // "Elige una cancha" y demás enlaces del bloque navegan normalmente.
             document.addEventListener("click", function (evento) {
-                var enlace = evento.target.closest ? evento.target.closest("#agendaDiaContenido a") : null;
+                var enlace = evento.target.closest ? evento.target.closest("#agendaDiaContenido .tira-dias-wrap a") : null;
                 if (!enlace || !esEnlaceAgenda(enlace)) return;
                 evento.preventDefault();
                 cargarAgenda(enlace.getAttribute("href"));
