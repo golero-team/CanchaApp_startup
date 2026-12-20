@@ -178,7 +178,7 @@ def obtener_parrilla_horaria(administrador_id, fecha_iso, negocio_id=None, canch
     conexion.close()
 
     if not canchas:
-        return {"canchas": [], "horas": [], "filas": [], "fecha": fecha_iso}
+        return {"canchas": [], "horas": [], "filas": [], "fecha": fecha_iso, "agendas": {}}
 
     horas = []
     for c in canchas:
@@ -192,7 +192,10 @@ def obtener_parrilla_horaria(administrador_id, fecha_iso, negocio_id=None, canch
         horas = list(HORAS_DISPONIBLES)
     horas.sort()
 
-    agendas = {c["id"]: {f["hora"]: f for f in obtener_agenda_dia(c["id"], fecha_iso)} for c in canchas}
+    # Agenda real de cada cancha (se devuelve también para que el panel cuente
+    # turnos libres/ocupados sin volver a consultar la misma fecha).
+    agendas_lista = {c["id"]: obtener_agenda_dia(c["id"], fecha_iso) for c in canchas}
+    agendas = {cid: {f["hora"]: f for f in lista} for cid, lista in agendas_lista.items()}
     columnas = []
     for c in canchas:
         columnas.append({
@@ -228,6 +231,7 @@ def obtener_parrilla_horaria(administrador_id, fecha_iso, negocio_id=None, canch
         "horas": horas,
         "filas": filas,
         "fecha": fecha_iso,
+        "agendas": agendas_lista,
     }
 
 

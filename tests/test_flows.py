@@ -207,3 +207,110 @@ def test_owner_screens_and_employee_limits(app):
     assert client.get("/administrador/caja").status_code == 200
     assert client.get("/administrador/reportes").status_code == 302
     assert client.get("/administrador/cancha/1").status_code == 302
+
+
+# ---------------- Agenda: Vista General (parrilla) y vista de una cancha (lista) ----------------
+
+def _cliente_agenda(app, **sesion):
+    client = app.test_client()
+    with client.session_transaction() as s:
+        s.update(_csrf_token="t", **sesion)
+    return client
+
+
+def _empleado_y_sede_b(app):
+    """Crea una segunda sede del mismo dueño con su cancha y un empleado de la sede 1."""
+    with app.app_context():
+        c = obtener_conexion()
+        c.execute("INSERT INTO negocios (administrador_id,nombre,direccion,hora_apertura,hora_cierre) "
+                  "VALUES (1,'Sede B','Otra','07:00','22:00')")
+        c.execute("INSERT INTO canchas (nombre,direccion,precio,tipo_futbol,imagen,administrador_id,negocio_id) "
+                  "VALUES ('Cancha Sede B','Otra',90000,'Fútbol 7','imagenes/cancha1.jpg',1,2)")
+        c.execute("INSERT INTO usuarios (nombre,correo,contrasena,tipo_usuario,negocio_id,activo) "
+                  "VALUES ('Emp','emp-agenda@test.invalid','x','empleado',1,1)")
+        emp_id = c.execute("SELECT id FROM usuarios WHERE correo='emp-agenda@test.invalid'").fetchone()[0]
+        c.commit()
+        c.close()
+    return emp_id
+
+
+def test_vista_general_muestra_parrilla_y_elige_cancha(app):
+    emp_id = _empleado_y_sede_b(app)
+    dueno = _cliente_agenda(app, usuario_id=1, tipo_usuario="administrador", nombre="Dueño")
+    for url in ("/administrador", "/administrador?vista=parrilla", f"/administrador?fecha={FECHA}"):
+        resp = dueno.get(url)
+        html = resp.get_data(as_text=True)
+        assert resp.status_code == 200, url
+        assert 'class="parrilla-horaria"' in html, url
+        assert "Elige una cancha" in html, url
+        assert "segmentado-vista" not in html and "Vista Parrilla Horaria" not in html, url
+        assert "Cancha de prueba" in html and "Cancha Sede B" in html, url
+    # La tira de días de la Vista General no fuerza una cancha.
+    html = dueno.get(f"/administrador?fecha={FECHA}").get_data(as_text=True)
+    assert 'href="/administrador?fecha=2099-01-11"' in html
+
+    empleado = _cliente_agenda(app, usuario_id=emp_id, tipo_usuario="empleado", nombre="Emp",
+                               dueno_id=1, negocio_id=1)
+    resp = empleado.get(f"/administrador?fecha={FECHA}")
+    html = resp.get_data(as_text=True)
+    assert resp.status_code == 200
+    assert 'class="parrilla-horaria"' in html and "Elige una cancha" in html
+    assert "Cancha de prueba" in html
+    # El empleado de la sede 1 no ve la cancha de la otra sede del mismo dueño.
+    assert "Cancha Sede B" not in html and "Sede B" not in html
+
+
+def test_vista_de_cancha_solo_lista_y_boton_volver(app):
+    emp_id = _empleado_y_sede_b(app)
+    sesiones = (
+        dict(usuario_id=1, tipo_usuario="administrador", nombre="Dueño"),
+        dict(usuario_id=emp_id, tipo_usuario="empleado", nombre="Emp", dueno_id=1, negocio_id=1),
+    )
+    for sesion in sesiones:
+        client = _cliente_agenda(app, **sesion)
+        for url in (f"/administrador?cancha_id=1&fecha={FECHA}", f"/administrador?cancha_id=1&fecha={FECHA}&vista=parrilla"):
+            resp = client.get(url)
+            html = resp.get_data(as_text=True)
+            assert resp.status_code == 200, url
+            assert "agenda-lista-moderna" in html, url
+            assert 'class="parrilla-horaria"' not in html, url
+            assert "Vista Parrilla Horaria" not in html and "segmentado-vista" not in html, url
+            assert "selector-canchas-agenda" not in html, url
+            # Botón para volver a la Vista General conservando la fecha y sin cancha_id.
+            assert "← Volver a la agenda" in html, url
+            assert f'href="/administrador?tab=agenda&fecha={FECHA}" class="btn btn-borde btn-sm" data-volver-agenda' in html
+    # El empleado no puede abrir la cancha de otra sede: cae en su Vista General.
+    empleado = _cliente_agenda(app, **sesiones[1])
+    html = empleado.get(f"/administrador?cancha_id=2&fecha={FECHA}").get_data(as_text=True)
+    assert "Cancha Sede B" not in html and "← Volver a la agenda" not in html
+
+
+def test_post_de_agenda_vuelve_a_la_pantalla_de_origen(app):
+    client = _cliente_agenda(app, usuario_id=1, tipo_usuario="administrador", nombre="Dueño")
+    base = {"csrf_token": "t", "cancha_id": "1", "fecha": FECHA, "nombre_cliente": "Cliente"}
+    # Desde la Vista General: vuelve a la Vista General con la misma fecha.
+    resp = client.post("/administrador/agendar", data={**base, "hora": "10:00", "origen_agenda": "general"})
+    assert resp.status_code == 302
+    assert resp.headers["Location"].endswith(f"/administrador?fecha={FECHA}")
+    resp = client.post("/administrador/bloquear_turno", data={**base, "hora": "11:00", "origen_agenda": "general"})
+    assert resp.headers["Location"].endswith(f"/administrador?fecha={FECHA}")
+    # Desde una cancha: vuelve a esa cancha y fecha.
+    resp = client.post("/administrador/agendar", data={**base, "hora": "12:00", "origen_agenda": "cancha"})
+    assert resp.headers["Location"].endswith(f"/administrador?cancha_id=1&fecha={FECHA}")
+    with app.app_context():
+        reserva_id = obtener_conexion().execute(
+            "SELECT id FROM reservas WHERE hora='10:00' AND fecha=?", (FECHA,)
+        ).fetchone()[0]
+    resp = client.post(f"/administrador/pago/{reserva_id}",
+                       data={"csrf_token": "t", "monto": "10000", "cancha_id": "1", "fecha": FECHA,
+                             "origen_agenda": "general"})
+    assert resp.headers["Location"].endswith(f"/administrador?fecha={FECHA}")
+    resp = client.post(f"/administrador/cancelar_reserva/{reserva_id}",
+                       data={"csrf_token": "t", "cancha_id": "1", "fecha": FECHA, "destino_abono": "retener",
+                             "origen_agenda": "cancha"})
+    assert resp.headers["Location"].endswith(f"/administrador?cancha_id=1&fecha={FECHA}")
+    # Las hojas de la Vista General marcan su origen para que el redirect respete la pantalla.
+    html = client.get(f"/administrador?fecha={FECHA}").get_data(as_text=True)
+    assert 'name="origen_agenda" value="general"' in html
+    html = client.get(f"/administrador?cancha_id=1&fecha={FECHA}").get_data(as_text=True)
+    assert 'name="origen_agenda" value="cancha"' in html
