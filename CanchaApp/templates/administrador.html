@@ -22,10 +22,12 @@
         </button>
     {% elif tab_activo == "agenda" and not es_empleado %}
         <a href="/administrador/caja" class="btn-texto-barra">Caja</a>
+        <a href="/administrador/tienda" class="btn-texto-barra">Tienda</a>
         <a href="/administrador/recordatorios" class="btn-texto-barra {% if recordatorios_pend > 0 %}naranja{% endif %}">
             Recordatorios{% if recordatorios_pend > 0 %} ({{ recordatorios_pend }}){% endif %}
         </a>
     {% elif tab_activo == "agenda" and es_empleado %}
+        <a href="/administrador/tienda" class="btn-texto-barra">Tienda</a>
         <a href="/administrador/mi-horario" class="btn-texto-barra">Mi horario</a>
     {% elif tab_activo == "equipo" %}
         <a href="/administrador/nomina" class="btn-texto-barra">Nómina</a>
@@ -621,6 +623,7 @@
 
                         <div class="det-acciones-grid">
                             <a id="detWa" class="btn btn-borde btn-sm" href="" target="_blank" rel="noopener" hidden>Comprobante WhatsApp</a>
+                            <a id="detTienda" class="btn btn-borde btn-sm" href="/administrador/tienda">Consumo / Tienda</a>
                             <span id="detConfWrap">
                                 <button type="button" id="detConfirmar" class="btn btn-borde btn-sm">Confirmar 100%</button>
                             </span>
@@ -1259,6 +1262,8 @@
             document.getElementById("formNoShowDetalle").action = "/administrador/no_asistio/" + id;
             document.getElementById("formCancelarDetalle").action = "/administrador/cancelar_reserva/" + id;
             document.getElementById("formExtenderDetalle").action = "/administrador/reserva/" + id + "/extender";
+            var enlaceTienda = document.getElementById("detTienda");
+            if (enlaceTienda) enlaceTienda.href = "/administrador/tienda?reserva_id=" + encodeURIComponent(id);
             var resumen = document.getElementById("detResumen");
             if (resumen) {
                 resumen.innerHTML = '<div class="dr-linea"><span>Total</span><strong>' + formatoCop(precio) + '</strong></div>' +
@@ -1304,6 +1309,7 @@
                 if (elemento) elemento.hidden = !!MODO_LECTURA;
             });
             if (enlaceWa && MODO_LECTURA) enlaceWa.hidden = true;
+            if (enlaceTienda) enlaceTienda.hidden = !!MODO_LECTURA;
 
             // Cancelación con abono: hay que elegir si se retiene o se devuelve.
             var destinoAbono = document.getElementById("detDestinoAbono");

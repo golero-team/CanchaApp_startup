@@ -7,4 +7,5 @@ from . import clientes as clientes
 from . import negocios as negocios
 from . import personal as personal
 from . import reportes as reportes
+from . import tienda as tienda
 from .common import admin_bp as admin_bp

@@ -5,6 +5,7 @@
 
 {% block header_accion %}
     <a href="/administrador" class="btn-texto-barra">Agenda</a>
+    <a href="/administrador/tienda" class="btn-texto-barra">Tienda</a>
 {% endblock %}
 
 {% block contenido %}
@@ -69,9 +70,58 @@
                 </div>
                 {% endfor %}
             </div>
+            <div class="desglose-metodos">
+                <div class="metodo-item">
+                    <span>Canchas</span>
+                    <strong>{{ caja.ingresos_canchas | precio_cop }}</strong>
+                </div>
+                <div class="metodo-item">
+                    <span>Tienda</span>
+                    <strong>{{ caja.ingresos_tienda | precio_cop }}</strong>
+                </div>
+                <div class="metodo-item">
+                    <span>Devoluciones tienda</span>
+                    <strong>{{ caja.devoluciones_tienda | precio_cop }}</strong>
+                </div>
+            </div>
             <p class="texto-apoyo">Total recibido {{ caja.total_recibido | precio_cop }} − devoluciones {{ caja.devoluciones | precio_cop }} − gastos {{ total_gastos | precio_cop }}. Los abonos retenidos ya están dentro de lo recibido el día en que se pagaron.</p>
         </div>
     </section>
+
+    {% if caja.cuentas_tienda_abiertas or caja.ventas_anuladas_hoy or caja.cambios_precio_hoy %}
+    <section class="seccion-compacta" id="alertas-tienda">
+        <div class="fila-registro">
+            <div class="fila-encabezado">
+                <h2 class="subtitulo">Alertas de la tienda</h2>
+                <a href="/administrador/tienda?tab=cuentas" class="btn btn-borde btn-sm">Ir a la tienda</a>
+            </div>
+            {% if caja.cuentas_tienda_abiertas %}
+            <div class="aviso-solo-lectura">
+                <strong>{{ caja.cuentas_tienda_abiertas | length }} cuenta{{ 's' if caja.cuentas_tienda_abiertas | length != 1 else '' }} abierta{{ 's' if caja.cuentas_tienda_abiertas | length != 1 else '' }}</strong>
+                · por cobrar {{ caja.cuentas_tienda_abiertas | sum(attribute='saldo') | precio_cop }}
+            </div>
+            {% for a in caja.cuentas_tienda_abiertas %}
+            <div class="fila-encabezado">
+                <span>{{ a.etiqueta }} <span class="texto-apoyo">· desde {{ a.creado_en[:10] }}</span></span>
+                <strong>{{ a.saldo | precio_cop }}</strong>
+            </div>
+            {% endfor %}
+            {% endif %}
+            {% for a in caja.ventas_anuladas_hoy %}
+            <div class="fila-encabezado">
+                <span>Venta anulada {{ a.hora | formato_12h }} · {{ a.etiqueta }}<br><span class="texto-apoyo">Motivo: {{ a.motivo }}</span></span>
+                <span class="etiqueta etiqueta-gris">{{ a.total | precio_cop }}</span>
+            </div>
+            {% endfor %}
+            {% for c in caja.cambios_precio_hoy %}
+            <div class="fila-encabezado">
+                <span>{{ 'Precio' if c.campo == 'precio_venta' else 'Costo' }} de {{ c.producto }} {{ c.hora | formato_12h }}<br><span class="texto-apoyo">{{ c.usuario }}{% if c.motivo %} · {{ c.motivo }}{% endif %}</span></span>
+                <span class="etiqueta etiqueta-azul">{{ c.anterior | precio_cop }} → {{ c.nuevo | precio_cop }}</span>
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+    {% endif %}
 
     <section class="seccion-compacta" id="gastos">
         <div class="fila-registro">
@@ -193,6 +243,26 @@
             {% endfor %}
         </div>
     </section>
+
+    {% if caja.movimientos_tienda %}
+    <section class="seccion-compacta">
+        <div class="fila-registro">
+            <div class="fila-encabezado">
+                <h2 class="subtitulo">Movimientos de la tienda</h2>
+                <span class="texto-apoyo">{{ caja.movimientos_tienda | length }} movimiento{{ 's' if caja.movimientos_tienda | length != 1 else '' }}</span>
+            </div>
+            {% for m in caja.movimientos_tienda %}
+            <div class="fila-encabezado">
+                <span>
+                    <strong>{{ m.hora_registro | formato_12h }}</strong> · {{ m.etiqueta }}
+                    <br><span class="texto-apoyo">{{ m.concepto }} · {{ m.metodo }}{% if m.registrado_por %} · {{ m.registrado_por }}{% endif %}</span>
+                </span>
+                <span class="etiqueta {{ 'etiqueta-gris' if m.es_devolucion else 'etiqueta-azul' }}">{{ '−' if m.es_devolucion else '+' }}{{ m.monto | precio_cop }}</span>
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+    {% endif %}
 
     {% if caja.retenidas %}
     <section class="seccion-compacta">
