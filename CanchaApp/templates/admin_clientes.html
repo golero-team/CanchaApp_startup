@@ -20,7 +20,7 @@
             <div class="fila-registro-top">
                 <div>
                     <h1 class="titulo-pantalla">{{ cliente_detalle.nombre }}</h1>
-                    <p class="texto-apoyo" style="margin-top: 2px;">
+                    <p class="texto-apoyo con-separacion">
                         {{ 'Cel: ' + cliente_detalle.telefono if cliente_detalle.telefono else 'Sin celular registrado' }}
                     </p>
                 </div>
@@ -86,7 +86,7 @@
                     <div class="fila-registro-top">
                         <div style="min-width: 0;">
                             <span class="fila-registro-titulo">{{ cli.nombre }}</span>
-                            <p class="texto-apoyo" style="margin-top: 2px;">
+                            <p class="texto-apoyo con-separacion">
                                 {{ cli.telefono if cli.telefono else 'Sin celular' }} · {{ 'Cuenta web' if cli.es_cuenta else 'Agenda cancha' }}
                             </p>
                         </div>

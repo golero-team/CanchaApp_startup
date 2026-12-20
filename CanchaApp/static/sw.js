@@ -1,6 +1,6 @@
 /* Service Worker de Golero (PWA instalable, caché inteligente y notificaciones) */
 
-const CACHE_NOMBRE = "golero-v2";
+const CACHE_NOMBRE = "golero-v3";
 const ARCHIVOS_BASE = [
     "/",
     "/manifest.json",

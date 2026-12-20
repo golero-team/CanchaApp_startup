@@ -27,7 +27,7 @@
                 <div class="fila-registro-top">
                     <div>
                         <span class="fila-registro-titulo">{{ rec.cliente }}</span>
-                        <p class="texto-apoyo" style="margin-top: 2px;">
+                        <p class="texto-apoyo con-separacion">
                             {{ 'Hoy' if rec.es_hoy else 'Mañana' }} ({{ rec.fecha }}) · {{ rec.hora | formato_12h }} — {{ rec.cancha }}
                         </p>
                         <p class="texto-apoyo">Cel: +57 {{ rec.telefono }}</p>

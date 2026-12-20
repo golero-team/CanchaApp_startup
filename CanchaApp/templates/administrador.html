@@ -69,7 +69,6 @@
                                 <span class="selector-turno-ocupado">{{ s.ocupadas }} ocupadas</span>
                             </span>
                         </div>
-                        <span class="selector-cancha-flecha" aria-hidden="true">&rarr;</span>
                     </a>
                     {% endfor %}
                 </div>
@@ -281,7 +280,7 @@
                             {% if r.confirmada_por_dueno %}
                             <span class="badge-confirmada-100">Confirmada 100%</span>
                             {% endif %}
-                            <span class="texto-apoyo tocar-hint">Toca para gestionar →</span>
+                            <span class="texto-apoyo tocar-hint">Gestionar reserva</span>
                         </div>
 
                     {% elif f.estado == "bloqueado" %}
@@ -747,9 +746,6 @@
                     <div class="ns-info">
                         <div class="ns-titulo-fila">
                             <h2 class="ns-nombre negocio-nombre">{{ n.nombre }}</h2>
-                            <span class="ns-chevron" aria-hidden="true">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
-                            </span>
                         </div>
                         {% if n.slogan or n.descripcion %}
                         <p class="ns-slogan negocio-slogan">{{ n.slogan or n.descripcion }}</p>
@@ -770,7 +766,7 @@
 
                 <div class="ns-footer" onclick="event.stopPropagation();">
                     <a href="{{ detalle_url }}" class="ns-btn-principal btn btn-primario" onclick="event.stopPropagation();">
-                        <span>Administrar negocio / Ver canchas <span class="ns-flecha" aria-hidden="true">&rarr;</span></span>
+                        <span>Administrar negocio</span>
                     </a>
                     <button type="button" class="ns-btn-editar" onclick="event.stopPropagation(); abrirSheet('sheetEditarNegocio-{{ n.id }}');" aria-label="Editar datos básicos del negocio" title="Editar">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
@@ -1001,7 +997,7 @@
                     {{ csrf_input() }}
                     <button type="submit" class="btn btn-peligro btn-ancho" {% if n.total_canchas > 0 %}disabled style="opacity: 0.55; cursor: not-allowed;"{% endif %}>Eliminar negocio</button>
                     {% if n.total_canchas > 0 %}
-                        <p class="texto-apoyo" style="margin-top: 5px;">Para eliminarlo, primero elimina sus {{ n.total_canchas }} cancha{{ '' if n.total_canchas == 1 else 's' }}.</p>
+                        <p class="texto-apoyo con-separacion">Para eliminarlo, primero elimina sus {{ n.total_canchas }} cancha{{ '' if n.total_canchas == 1 else 's' }}.</p>
                     {% endif %}
                 </form>
             </div>
