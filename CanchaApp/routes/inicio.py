@@ -45,3 +45,13 @@ def _negocio_mapa_json(n):
         "logo": foto,
         "precio_minimo": n.get("precio_minimo"),
     }
+
+
+@inicio_bp.route("/privacidad")
+def privacidad():
+    return render_template("legal.html", pagina="privacidad")
+
+
+@inicio_bp.route("/terminos")
+def terminos():
+    return render_template("legal.html", pagina="terminos")
