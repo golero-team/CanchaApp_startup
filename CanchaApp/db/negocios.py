@@ -13,16 +13,32 @@ def color_marca_valido(valor):
     return bool(re.fullmatch(r"#[0-9a-fA-F]{6}", valor or ""))
 
 
-def crear_negocio(administrador_id, nombre, slogan, descripcion, direccion, telefono="", logo="", color=COLOR_MARCA_DEFECTO):
+def crear_negocio(
+    administrador_id,
+    nombre,
+    slogan,
+    descripcion,
+    direccion,
+    telefono="",
+    logo="",
+    color=COLOR_MARCA_DEFECTO,
+    maps_url=None,
+    latitud=None,
+    longitud=None,
+):
     """Registra un negocio (marca) del administrador y devuelve su id."""
     conexion = obtener_conexion()
     cursor = conexion.cursor()
     cursor.execute(
         """
-        INSERT INTO negocios (administrador_id, nombre, slogan, descripcion, direccion, telefono, logo, color, creado_en)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO negocios (administrador_id, nombre, slogan, descripcion, direccion, telefono, logo, color,
+                              maps_url, latitud, longitud, creado_en)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
-        (administrador_id, nombre, slogan, descripcion, direccion, telefono, logo, color, ahora_colombia().isoformat()),
+        (
+            administrador_id, nombre, slogan, descripcion, direccion, telefono, logo, color,
+            maps_url, latitud, longitud, ahora_colombia().isoformat(),
+        ),
     )
     negocio_id = cursor.lastrowid
     conexion.commit()

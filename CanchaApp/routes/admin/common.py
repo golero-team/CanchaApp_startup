@@ -50,7 +50,7 @@ from CanchaApp.db.reservas import (
 from CanchaApp.db.usuarios import (
     obtener_dueno_y_negocio_empleado,
 )
-from CanchaApp.maps_util import extraer_coordenadas_google_maps
+from CanchaApp.maps_util import es_enlace_google_maps, extraer_coordenadas_google_maps
 from CanchaApp.media import guardar_imagen_subida
 
 admin_bp = Blueprint("admin", __name__)
@@ -334,6 +334,10 @@ def _leer_formulario_negocio(logo_actual=""):
     if not color_marca_valido(color):
         color = COLOR_MARCA_DEFECTO
 
+    ubicacion, error_maps = _leer_ubicacion_google_maps()
+    if error_maps:
+        return None, error_maps
+
     logo = "" if request.form.get("quitar_logo") == "1" else logo_actual
     nuevo_logo, error_logo = guardar_imagen_subida(request.files.get("logo"), "logo", session["usuario_id"])
     if error_logo:
@@ -349,7 +353,37 @@ def _leer_formulario_negocio(logo_actual=""):
         "telefono": telefono,
         "color": color,
         "logo": logo,
+        **ubicacion,
     }, None
+
+
+MENSAJE_MAPS_FALTA = (
+    "Pega el enlace de Google Maps de tu negocio. En Google Maps busca tu negocio, "
+    "toca Compartir y copia el enlace."
+)
+MENSAJE_MAPS_INVALIDO = (
+    "Ese enlace no es de Google Maps. Abre tu negocio en Google Maps, toca Compartir "
+    "y pega el enlace (por ejemplo https://maps.app.goo.gl/...)."
+)
+MENSAJE_MAPS_SIN_UBICACION = (
+    "No pudimos leer la ubicación de ese enlace de Google Maps. Abre tu negocio en "
+    "Google Maps, toca Compartir, copia el enlace y pégalo de nuevo."
+)
+
+
+def _leer_ubicacion_google_maps():
+    """Valida el enlace de Google Maps (obligatorio) y saca de él latitud y longitud.
+
+    Los enlaces cortos (maps.app.goo.gl) se resuelven en el servidor siguiendo la redirección."""
+    maps_url = request.form.get("maps_url", "").strip()[:400]
+    if not maps_url:
+        return None, MENSAJE_MAPS_FALTA
+    if not es_enlace_google_maps(maps_url):
+        return None, MENSAJE_MAPS_INVALIDO
+    latitud, longitud = extraer_coordenadas_google_maps(maps_url)
+    if latitud is None or longitud is None:
+        return None, MENSAJE_MAPS_SIN_UBICACION
+    return {"maps_url": maps_url, "latitud": latitud, "longitud": longitud}, None
 
 
 def _construir_canchas_detalle(admin_id, mis_canchas, solo_negocio_id=None):
@@ -433,6 +467,8 @@ def _contexto_panel_negocio(negocio, admin_id, abrir_nueva_cancha=False, abrir_e
 def _campo_error_negocio(mensaje):
     """Asocia el mensaje de validación con el campo que el usuario debe corregir."""
     texto = (mensaje or "").lower()
+    if "google maps" in texto:
+        return "maps_url"
     if "celular" in texto or "telefono" in texto or "teléfono" in texto:
         return "telefono"
     if "hora" in texto or "horario" in texto:
@@ -452,20 +488,6 @@ def _negocio_propio_o_redirect(negocio_id, admin_id, destino_tab="canchas"):
     return negocio, None
 
 
-def _lat_extraida_o_manual(maps_url, campo):
-    lat, _lng = extraer_coordenadas_google_maps(maps_url)
-    if lat is not None:
-        return lat
-    return _float_or_none(request.form.get(campo, ""))
-
-
-def _lng_extraida_o_manual(maps_url, campo):
-    _lat, lng = extraer_coordenadas_google_maps(maps_url)
-    if lng is not None:
-        return lng
-    return _float_or_none(request.form.get(campo, ""))
-
-
 def _guardar_fotos_extra(cancha_id, datos):
     if not cancha_id:
         return
@@ -474,14 +496,6 @@ def _guardar_fotos_extra(cancha_id, datos):
             agregar_foto_cancha(cancha_id, ruta)
         except Exception:
             pass
-
-
-def _float_or_none(valor):
-    try:
-        v = (valor or "").strip()
-        return float(v) if v else None
-    except (ValueError, AttributeError):
-        return None
 
 
 def _leer_filtros_reporte(admin_id):

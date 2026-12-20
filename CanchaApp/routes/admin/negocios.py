@@ -21,7 +21,6 @@ from CanchaApp.db.agenda import (
 )
 from CanchaApp.db.caja import obtener_cierre_caja, obtener_resumen_operativo
 from CanchaApp.db.canchas import obtener_agenda_dia, obtener_parrilla_horaria
-from CanchaApp.db.connection import obtener_conexion
 from CanchaApp.db.negocios import (
     actualizar_negocio,
     crear_negocio,
@@ -30,7 +29,6 @@ from CanchaApp.db.negocios import (
     obtener_negocios_por_administrador,
 )
 from CanchaApp.db.usuarios import listar_empleados
-from CanchaApp.maps_util import extraer_coordenadas_google_maps
 from CanchaApp.media import guardar_imagen_subida
 from CanchaApp.security import requiere_dueno, requiere_rol
 
@@ -42,9 +40,7 @@ from .common import (
     _construir_canchas_detalle,
     _contexto_operador,
     _contexto_panel_negocio,
-    _lat_extraida_o_manual,
     _leer_formulario_negocio,
-    _lng_extraida_o_manual,
     _negocio_propio_o_redirect,
     _validar_horario_negocio,
     admin_bp,
@@ -298,7 +294,6 @@ def panel_negocio_editar(negocio_id):
         portada = nueva_portada
 
     ciudad = request.form.get("ciudad", "").strip()[:80]
-    maps_url = request.form.get("maps_url", "").strip()[:400]
     hora_apertura = request.form.get("hora_apertura", "").strip()[:5]
     hora_cierre = request.form.get("hora_cierre", "").strip()[:5]
     activo = 1 if request.form.get("activo", "1") in ("1", "on", "true", "si", "sí") else 0
@@ -329,15 +324,15 @@ def panel_negocio_editar(negocio_id):
         datos["color"],
         portada=portada,
         ciudad=ciudad,
-        maps_url=maps_url,
+        maps_url=datos["maps_url"],
         hora_apertura=hora_apertura,
         hora_cierre=hora_cierre,
         activo=activo,
         puntos_activo=1 if request.form.get("puntos_activo") in ("1", "on", "true") else 0,
         horas_meta_premio=int(request.form.get("horas_meta_premio", "10") or 10) if request.form.get("horas_meta_premio", "10").isdigit() else 10,
         descripcion_premio=request.form.get("descripcion_premio", "").strip()[:120],
-        latitud=_lat_extraida_o_manual(maps_url, "latitud"),
-        longitud=_lng_extraida_o_manual(maps_url, "longitud"),
+        latitud=datos["latitud"],
+        longitud=datos["longitud"],
     )
     flash("Negocio actualizado.", "exito")
     return redirect(volver)
@@ -360,20 +355,10 @@ def agregar_negocio():
         datos["telefono"],
         datos["logo"],
         datos["color"],
+        maps_url=datos["maps_url"],
+        latitud=datos["latitud"],
+        longitud=datos["longitud"],
     )
-    # Google Maps + extracción automática de coordenadas
-    maps_url = request.form.get("maps_url", "").strip()[:400]
-    _lat, _lng = extraer_coordenadas_google_maps(maps_url)
-    try:
-        _con = obtener_conexion()
-        _con.execute(
-            "UPDATE negocios SET maps_url = ?, latitud = ?, longitud = ? WHERE id = ?",
-            (maps_url, _lat, _lng, negocio_id),
-        )
-        _con.commit()
-        _con.close()
-    except Exception:
-        pass
     flash(f"Negocio '{datos['nombre']}' creado. Ahora agrega sus canchas.", "exito")
     return redirect(url_for("admin.panel_administrador", tab="canchas", nueva_cancha=negocio_id))
 
@@ -401,6 +386,9 @@ def editar_negocio(negocio_id):
         datos["telefono"],
         datos["logo"],
         datos["color"],
+        maps_url=datos["maps_url"],
+        latitud=datos["latitud"],
+        longitud=datos["longitud"],
     )
     flash(f"Negocio '{datos['nombre']}' actualizado.", "exito")
     return redirect(url_for("admin.panel_administrador", tab="canchas"))

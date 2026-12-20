@@ -38,6 +38,11 @@
         <label for="dir-{{ pref }}">Dirección</label>
         <input type="text" id="dir-{{ pref }}" name="direccion" maxlength="120" value="{{ n.direccion if n else '' }}" placeholder="Ej: Carrera 15 # 80-20" required>
     </div>
+    <div class="campo">
+        <label for="maps-{{ pref }}">Enlace de Google Maps</label>
+        <input type="url" id="maps-{{ pref }}" name="maps_url" maxlength="400" value="{{ n.maps_url if n and n.maps_url else '' }}" placeholder="https://maps.app.goo.gl/..." required aria-describedby="ayuda-maps-{{ pref }}">
+        <p class="texto-apoyo" id="ayuda-maps-{{ pref }}">En Google Maps busca tu negocio, toca Compartir y pega aquí el enlace. Así aparece en el mapa de canchas.</p>
+    </div>
     <div class="fila-dos">
         <div class="campo">
             <label for="tel-{{ pref }}">Celular de contacto</label>
