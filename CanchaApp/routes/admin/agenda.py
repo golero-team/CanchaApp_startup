@@ -37,6 +37,19 @@ from .common import (
 )
 
 
+def _volver_agenda(cancha_id=None, fecha=None):
+    """Destino tras una acción de agenda.
+
+    Si el formulario se envió desde la Vista General (origen_agenda=general), se
+    vuelve a ella con la misma fecha; si se envió dentro de una cancha, se vuelve
+    a esa cancha y fecha (Vista Lista).
+    """
+    fecha = fecha or None
+    if request.form.get("origen_agenda") == "general":
+        return url_for("admin.panel_administrador", fecha=fecha)
+    return url_for("admin.panel_administrador", cancha_id=cancha_id or None, fecha=fecha)
+
+
 @admin_bp.route("/owner/reserva/<int:reserva_id>/confirmar", methods=["POST"])
 @admin_bp.route("/administrador/reserva/<int:reserva_id>/confirmar", methods=["POST"])
 @requiere_rol("administrador", destino_error="inicio.inicio", permitir_empleado=True)
@@ -83,29 +96,29 @@ def agendar_manual():
 
     if not cancha_id.isdigit() or not fecha or hora not in HORAS_DISPONIBLES:
         flash("Datos de turno no válidos.", "error")
-        return redirect(url_for("admin.panel_administrador"))
+        return redirect(_volver_agenda(None, fecha))
 
     error_fecha = _error_turno_futuro(fecha, hora)
     if error_fecha:
         flash(error_fecha, "error")
-        return redirect(url_for("admin.panel_administrador", cancha_id=int(cancha_id)))
+        return redirect(_volver_agenda(int(cancha_id), fecha))
 
     cancha_id_num = int(cancha_id)
     cancha = _cancha_del_operador(cancha_id_num, dueno_id, negocio_empleado_id)
     if not cancha:
         flash("No puedes agendar en una cancha que no te pertenece.", "error")
-        return redirect(url_for("admin.panel_administrador"))
+        return redirect(url_for("admin.panel_administrador", fecha=fecha or None))
 
     if len(nombre_cliente) < 2:
         flash("Escribe a nombre de quién queda la reserva.", "error")
-        return redirect(url_for("admin.panel_administrador", cancha_id=cancha_id_num, fecha=fecha))
+        return redirect(_volver_agenda(cancha_id_num, fecha))
 
     telefono = ""
     if telefono_raw:
         telefono = normalizar_celular_colombiano(telefono_raw)
         if not telefono:
             flash("Si ingresas celular, debe ser colombiano válido (10 dígitos, empieza por 3).", "error")
-            return redirect(url_for("admin.panel_administrador", cancha_id=cancha_id_num, fecha=fecha))
+            return redirect(_volver_agenda(cancha_id_num, fecha))
 
     # Asocia la reserva a la ficha del cliente del negocio (historial y alerta de inasistencias).
     cliente_id = None
@@ -145,7 +158,7 @@ def agendar_manual():
         registrado_por=session["usuario_id"],
     )
     flash(msg if ok else msg, "exito" if ok else "error")
-    return redirect(url_for("admin.panel_administrador", cancha_id=cancha_id_num, fecha=fecha))
+    return redirect(_volver_agenda(cancha_id_num, fecha))
 
 
 @admin_bp.route("/administrador/pago/<int:reserva_id>", methods=["POST"])
@@ -169,7 +182,7 @@ def cambiar_estado_pago_admin(reserva_id):
         negocio_id=negocio_empleado_id,
     )
     flash(msg, "exito" if ok else "error")
-    return redirect(url_for("admin.panel_administrador", cancha_id=cancha_id or None, fecha=fecha or None))
+    return redirect(_volver_agenda(cancha_id, fecha))
 
 
 @admin_bp.route("/administrador/cancelar_reserva/<int:reserva_id>", methods=["POST"])
@@ -200,7 +213,7 @@ def cancelar_reserva_admin(reserva_id):
             ahora_colombia().isoformat(),
         )
     flash(msg, "exito" if ok else "error")
-    return redirect(url_for("admin.panel_administrador", cancha_id=cancha_id or None, fecha=fecha or None))
+    return redirect(_volver_agenda(cancha_id, fecha))
 
 
 @admin_bp.route("/administrador/no_asistio/<int:reserva_id>", methods=["POST"])
@@ -212,7 +225,7 @@ def marcar_no_asistio_admin(reserva_id):
     actor_rol = session.get("tipo_usuario", "administrador")
     ok, msg, _datos = marcar_no_asistio(reserva_id, actor_rol, session["usuario_id"])
     flash(msg, "exito" if ok else "error")
-    return redirect(url_for("admin.panel_administrador", cancha_id=cancha_id or None, fecha=fecha or None))
+    return redirect(_volver_agenda(cancha_id, fecha))
 
 
 @admin_bp.route("/administrador/bloquear_turno", methods=["POST"])
@@ -234,12 +247,12 @@ def bloquear_turno_agenda():
     error_fecha = _error_turno_futuro(fecha, hora)
     if error_fecha:
         flash(error_fecha, "error")
-        return redirect(url_for("admin.panel_administrador", cancha_id=int(cancha_id)))
+        return redirect(_volver_agenda(int(cancha_id), fecha))
 
     motivo = request.form.get("motivo", "").strip()[:60]
     ok, msg = alternar_bloqueo_turno(int(cancha_id), fecha, hora, dueno_id, motivo=motivo)
     flash(msg, "exito" if ok else "error")
-    return redirect(url_for("admin.panel_administrador", cancha_id=int(cancha_id), fecha=fecha))
+    return redirect(_volver_agenda(int(cancha_id), fecha))
 
 
 @admin_bp.route("/administrador/bloquear_rango", methods=["POST"])
@@ -255,7 +268,7 @@ def bloquear_rango_agenda():
     todas = request.form.get("todas_canchas") == "1"
     cancha_id_raw = request.form.get("cancha_id", "").strip()
 
-    destino = url_for("admin.panel_administrador", cancha_id=cancha_id_raw or None, fecha=fecha_desde or None)
+    destino = _volver_agenda(cancha_id_raw, fecha_desde)
     try:
         desde_dt = date.fromisoformat(fecha_desde)
         hasta_dt = date.fromisoformat(fecha_hasta)
@@ -391,7 +404,7 @@ def bloquear_rango_agenda():
         f"{omitidos} con reserva activa omitidos · {len(lista_afectados)} clientes para avisar.",
         "exito",
     )
-    return redirect(url_for("admin.panel_administrador", cancha_id=canchas[0]["id"], fecha=desde_dt.isoformat()))
+    return redirect(_volver_agenda(canchas[0]["id"], desde_dt.isoformat()))
 
 
 @admin_bp.route("/administrador/fijas/crear", methods=["POST"])
