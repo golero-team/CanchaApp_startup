@@ -1,39 +1,38 @@
 """Vistas administrativas: agenda."""
 
-from CanchaApp.horas import formato_12h
+from datetime import date, timedelta
+from urllib.parse import quote
 
-from .common import (
+from flask import flash, jsonify, redirect, request, session, url_for
+
+from CanchaApp.config import (
     HORAS_DISPONIBLES,
     METODOS_PAGO,
+    ahora_colombia,
+    hoy_colombia,
+    normalizar_celular_colombiano,
+    telefono_whatsapp_co,
+)
+from CanchaApp.db import errors as sqlite3
+from CanchaApp.db.agenda import crear_reserva_fija, finalizar_reserva_fija
+from CanchaApp.db.canchas import (
+    alternar_bloqueo_turno,
+    cancelar_reserva,
+    marcar_no_asistio,
+    registrar_pago_reserva,
+)
+from CanchaApp.db.connection import obtener_conexion
+from CanchaApp.db.partidos import crear_notificacion
+from CanchaApp.horas import formato_12h
+from CanchaApp.security import requiere_rol
+
+from .common import (
     NOMBRES_DIA,
     _cancha_del_operador,
     _canchas_activas,
     _contexto_operador,
     _crear_reservas_agenda,
     admin_bp,
-    ahora_colombia,
-    alternar_bloqueo_turno,
-    cancelar_reserva,
-    crear_notificacion,
-    crear_reserva_fija,
-    date,
-    finalizar_reserva_fija,
-    flash,
-    hoy_colombia,
-    jsonify,
-    marcar_no_asistio,
-    normalizar_celular_colombiano,
-    obtener_conexion,
-    quote,
-    redirect,
-    registrar_pago_reserva,
-    request,
-    requiere_rol,
-    session,
-    sqlite3,
-    telefono_whatsapp_co,
-    timedelta,
-    url_for,
 )
 
 

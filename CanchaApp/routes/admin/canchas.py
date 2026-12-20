@@ -1,30 +1,28 @@
 """Vistas administrativas: canchas."""
 
-from .common import (
-    _construir_canchas_detalle,
-    _guardar_fotos_extra,
-    _leer_formulario_cancha,
-    _negocio_propio_o_redirect,
+from flask import flash, redirect, render_template, request, session, url_for
+
+from CanchaApp.config import hoy_colombia
+from CanchaApp.db.canchas import (
     actualizar_cancha,
-    admin_bp,
     alternar_cancha_activa,
     crear_cancha,
     crear_tarifa_cancha,
     eliminar_cancha,
     eliminar_foto_cancha,
     eliminar_tarifa_cancha,
-    flash,
-    hoy_colombia,
-    obtener_conexion,
     obtener_cancha_por_id,
-    obtener_negocio_por_id,
-    redirect,
-    render_template,
-    request,
-    requiere_dueno,
-    requiere_rol,
-    session,
-    url_for,
+)
+from CanchaApp.db.connection import obtener_conexion
+from CanchaApp.db.negocios import obtener_negocio_por_id
+from CanchaApp.security import requiere_dueno, requiere_rol
+
+from .common import (
+    _construir_canchas_detalle,
+    _guardar_fotos_extra,
+    _leer_formulario_cancha,
+    _negocio_propio_o_redirect,
+    admin_bp,
 )
 
 

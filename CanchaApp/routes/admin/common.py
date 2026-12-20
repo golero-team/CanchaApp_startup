@@ -1,23 +1,9 @@
 """Blueprint de Administración: Agenda, Pagos, Tarifas, Clientes, Fijas, Reportes (Excel/PDF) y Recordatorios."""
 
 
-from datetime import date, timedelta
+from datetime import date
 
-
-import io
-
-
-from CanchaApp.db import errors as sqlite3
-
-
-from urllib.parse import quote
-
-
-from flask import Blueprint, flash, jsonify, redirect, render_template, request, send_file, session, url_for
-
-
-from werkzeug.security import generate_password_hash
-
+from flask import Blueprint, flash, redirect, request, session, url_for
 
 from CanchaApp.config import (
     DEPORTES_CATALOGO,
@@ -25,102 +11,47 @@ from CanchaApp.config import (
     DIAS_SEMANA,
     HORAS_DISPONIBLES,
     IMAGENES_PREDETERMINADAS,
-    METODOS_PAGO,
     MODALIDADES_POR_DEPORTE,
-    TIPOS_CANCHA,
     SUPERFICIE_POR_DEPORTE,
-    ahora_colombia,
+    TIPOS_CANCHA,
     hoy_colombia,
     imagen_por_defecto_deporte,
     modalidad_valida,
     normalizar_celular_colombiano,
     telefono_whatsapp_co,
 )
-
-
 from CanchaApp.db.agenda import (
-    crear_reserva_fija,
-    finalizar_reserva_fija,
     generar_reservas_fijas_pendientes,
-    marcar_recordatorio_enviado,
-    obtener_clientes_frecuentes,
-    obtener_detalle_cliente,
-    obtener_mapa_calor_horas_muertas,
-    obtener_ocupacion_por_franja,
-    obtener_historial_turnos,
-    obtener_recordatorios_admin,
     obtener_reporte_ganancias,
     obtener_reservas_fijas_admin,
-    sugerir_clientes_admin,
 )
-
-
 from CanchaApp.db.canchas import (
-    actualizar_cancha,
-    alternar_bloqueo_turno,
-    alternar_cancha_activa,
-    cancelar_reserva,
-    crear_cancha,
-    crear_tarifa_cancha,
-    eliminar_cancha,
-    eliminar_tarifa_cancha,
-    marcar_no_asistio,
+    agregar_foto_cancha,
     obtener_agenda_dia,
     obtener_cancha_por_id,
     obtener_canchas_por_administrador,
     obtener_deportes_de_cancha,
-    obtener_parrilla_horaria,
+    obtener_fotos_cancha,
     obtener_tarifas_cancha,
-    perdonar_red_flag,
-    registrar_pago_reserva,
 )
-
-
+from CanchaApp.db.connection import obtener_conexion
 from CanchaApp.db.negocios import (
     COLOR_MARCA_DEFECTO,
-    actualizar_negocio,
     color_marca_valido,
-    crear_negocio,
-    eliminar_negocio,
     obtener_canchas_de_negocio,
     obtener_metricas_negocio_hoy,
     obtener_negocio_por_id,
-    obtener_negocios_por_administrador,
 )
-
-
-from CanchaApp.db.partidos import crear_notificacion
-
-
 from CanchaApp.db.reservas import (
     formatear_resumen_calificacion,
     obtener_resumen_calificaciones_cancha,
     obtener_resumen_calificaciones_negocio,
 )
-
-
-from CanchaApp.db.connection import obtener_conexion
-
-
 from CanchaApp.db.usuarios import (
-    alternar_activo_empleado,
-    crear_empleado,
-    listar_empleados,
     obtener_dueno_y_negocio_empleado,
 )
-
-
 from CanchaApp.maps_util import extraer_coordenadas_google_maps
-
-
-from CanchaApp.media import formatear_precio, guardar_imagen_subida
-
-
-from CanchaApp.db.canchas import agregar_foto_cancha, eliminar_foto_cancha, obtener_fotos_cancha
-
-
-from CanchaApp.security import requiere_dueno, requiere_rol
-
+from CanchaApp.media import guardar_imagen_subida
 
 admin_bp = Blueprint("admin", __name__)
 
@@ -715,4 +646,3 @@ def _construir_analisis_canchas(admin_id, canchas, modo, periodo, cancha_sel_id)
     }
 
 
-__all__ = ['ABREV_DIA', 'DEPORTES_CATALOGO', 'DIAS_SEMANA', 'HORAS_DISPONIBLES', 'METODOS_PAGO', 'MODALIDADES_POR_DEPORTE', 'NOMBRES_DIA', 'TIPOS_CANCHA', '_campo_error_negocio', '_cancha_del_operador', '_canchas_activas', '_canchas_del_operador', '_construir_analisis_canchas', '_construir_canchas_detalle', '_contexto_operador', '_contexto_panel_negocio', '_crear_reservas_agenda', '_guardar_fotos_extra', '_lat_extraida_o_manual', '_leer_filtros_reporte', '_leer_formulario_cancha', '_leer_formulario_negocio', '_lng_extraida_o_manual', '_negocio_propio_o_redirect', '_validar_horario_negocio', 'actualizar_cancha', 'actualizar_negocio', 'admin_bp', 'ahora_colombia', 'alternar_activo_empleado', 'alternar_bloqueo_turno', 'alternar_cancha_activa', 'cancelar_reserva', 'crear_cancha', 'crear_empleado', 'crear_negocio', 'crear_notificacion', 'crear_reserva_fija', 'crear_tarifa_cancha', 'date', 'eliminar_cancha', 'eliminar_foto_cancha', 'eliminar_negocio', 'eliminar_tarifa_cancha', 'extraer_coordenadas_google_maps', 'finalizar_reserva_fija', 'flash', 'formatear_precio', 'generar_reservas_fijas_pendientes', 'generate_password_hash', 'guardar_imagen_subida', 'hoy_colombia', 'io', 'jsonify', 'listar_empleados', 'marcar_no_asistio', 'marcar_recordatorio_enviado', 'normalizar_celular_colombiano', 'obtener_agenda_dia', 'obtener_cancha_por_id', 'obtener_clientes_frecuentes', 'obtener_conexion', 'obtener_detalle_cliente', 'obtener_historial_turnos', 'obtener_mapa_calor_horas_muertas', 'obtener_negocio_por_id', 'obtener_negocios_por_administrador', 'obtener_ocupacion_por_franja', 'obtener_parrilla_horaria', 'obtener_recordatorios_admin', 'obtener_reporte_ganancias', 'perdonar_red_flag', 'quote', 'redirect', 'registrar_pago_reserva', 'render_template', 'request', 'requiere_dueno', 'requiere_rol', 'send_file', 'session', 'sqlite3', 'sugerir_clientes_admin', 'telefono_whatsapp_co', 'timedelta', 'url_for']
