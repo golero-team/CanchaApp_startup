@@ -620,11 +620,14 @@
                                 <input type="hidden" name="cancha_id" value="{{ cancha_activa.id }}">
                                 <input type="hidden" name="fecha" value="{{ fecha_sel }}">
                                 <div id="detDestinoAbono" class="campo" hidden>
-                                    <label>Esta reserva tiene un abono de <strong id="detAbonoMonto"></strong>. ¿Qué pasa con ese dinero?</label>
-                                    <label><input type="radio" name="destino_abono" value="retener"> Retener abono (ingreso por cancelación)</label>
-                                    {% if puede_gestionar %}
-                                    <label><input type="radio" name="destino_abono" value="devolver"> Devolver abono (egreso en caja)</label>
-                                    {% endif %}
+                                    <label for="det_destino_abono">Esta reserva tiene un abono de <strong id="detAbonoMonto"></strong>. ¿Qué pasa con ese dinero?</label>
+                                    <select id="det_destino_abono" name="destino_abono">
+                                        <option value="">Elige una opción</option>
+                                        <option value="retener">Retener abono (ingreso por cancelación)</option>
+                                        {% if puede_gestionar %}
+                                        <option value="devolver">Devolver abono (egreso en caja)</option>
+                                        {% endif %}
+                                    </select>
                                 </div>
                                 <input type="text" id="det_motivo" name="motivo" placeholder="Motivo (opcional)" maxlength="180" class="det-motivo">
                                 <button type="submit" class="btn btn-peligro btn-sm">Cancelar</button>
@@ -1267,7 +1270,7 @@
                 formCancelar.setAttribute("data-abono", abono);
                 destinoAbono.hidden = abono <= 0;
                 document.getElementById("detAbonoMonto").textContent = formatoCop(abono);
-                destinoAbono.querySelectorAll('input[name="destino_abono"]').forEach(function (r) { r.checked = false; });
+                document.getElementById("det_destino_abono").value = "";
                 // El empleado no puede cancelar reservas con dinero registrado (decide el dueño).
                 if (!PUEDE_GESTIONAR && abono > 0 && !MODO_LECTURA) formCancelar.hidden = true;
             }
@@ -1277,8 +1280,8 @@
         function validarCancelacionAbono(form) {
             var abono = parseInt(form.getAttribute("data-abono"), 10) || 0;
             if (abono > 0) {
-                var elegido = form.querySelector('input[name="destino_abono"]:checked');
-                if (!elegido) {
+                var elegido = form.querySelector('select[name="destino_abono"]');
+                if (!elegido || !elegido.value) {
                     alert("Elige si el abono se retiene o se devuelve antes de cancelar.");
                     return false;
                 }

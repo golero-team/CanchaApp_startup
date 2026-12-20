@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+
+{% set cancha_activa = (c.activa is not defined) or c.activa %}
+{% set perfil_url = url_for('admin.perfil_cancha_admin', cancha_id=c.id) %}
+{% set negocio_url = url_for('admin.panel_negocio', negocio_id=negocio.id) if negocio else url_for('admin.panel_administrador', tab='canchas') %}
+
+{% block titulo %}{{ c.nombre }} - Golero{% endblock %}
+{% block encabezado_titulo %}{{ c.nombre }}{% endblock %}
+
+{% block header_accion %}
+    <a href="{{ negocio_url }}" class="btn-texto-barra">{{ negocio.nombre if negocio else 'Mi negocio' }}</a>
+{% endblock %}
+
+{% block contenido %}
+<section class="seccion-compacta">
+    <article class="cancha-vitrina-card nd-cancha fila-registro {{ '' if cancha_activa else 'nd-cancha-inactiva' }}">
+        <div class="nd-cancha-top">
+            <img src="{{ url_for('static', filename=c.imagen) }}" alt="{{ c.nombre }}" class="fila-cancha-foto" width="76" height="76" data-gallery data-src="{{ url_for('static', filename=c.imagen) }}">
+            <div class="nd-cancha-info">
+                <div class="nd-cancha-titulo-fila">
+                    <h2 class="fila-cancha-titulo">{{ c.nombre }}</h2>
+                    <span class="ns-estado {{ 'ns-estado-activo' if cancha_activa else 'ns-estado-mantenimiento' }}">
+                        {{ 'Activa' if cancha_activa else 'Inactiva' }}
+                    </span>
+                </div>
+                <div class="nd-cancha-badges">
+                    <span class="etiqueta etiqueta-{{ (c.deporte or 'Fútbol') | clase_deporte }}">{{ c.deporte or 'Fútbol' }}</span>
+                    <span class="etiqueta etiqueta-azul">{{ c.tipo_futbol }}</span>
+                    <span class="etiqueta etiqueta-gris">{{ c.tipo_cancha or 'Sintética' }}</span>
+                </div>
+                <div class="calificacion-cancha {% if not item.calificacion.total %}sin-resenas{% endif %}">
+                    <span class="estrella">★</span>
+                    <span>{{ item.calificacion.texto }}</span>
+                </div>
+                <p class="fila-cancha-meta">{{ item.deportes_ofrecidos | join(', ') }}</p>
+            </div>
+        </div>
+
+        {% if c.descripcion %}
+        <p class="texto-apoyo">{{ c.descripcion }}</p>
+        {% endif %}
+
+        {% if item.fotos %}
+        <div class="galeria-minis nd-cancha-galeria" aria-label="Fotos de {{ c.nombre }}">
+            {% for ft in item.fotos %}
+            <img src="{{ url_for('static', filename=ft.ruta_foto) }}" alt="Foto de {{ c.nombre }}" class="galeria-mini-img" loading="lazy" data-gallery data-src="{{ url_for('static', filename=ft.ruta_foto) }}">
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        <div class="nd-cancha-extra">
+            <div class="fila-encabezado">
+                <span class="texto-apoyo"><strong>Tarifas por franja horaria</strong></span>
+            </div>
+            <span class="tarifa-compacta">
+                <span class="tf-rango">Diurna{% if c.franja1_inicio and c.franja1_fin %} {{ c.franja1_inicio | formato_12h }}-{{ c.franja1_fin | formato_12h }}{% endif %}:</span> <strong>{{ c.precio | precio_cop }}</strong>
+                {% if c.franja2_inicio and c.franja2_fin and c.precio_hora_2 %}
+                <br><span class="tf-rango">Nocturna {{ c.franja2_inicio | formato_12h }}-{{ c.franja2_fin | formato_12h }}:</span> <strong>{{ c.precio_hora_2 | precio_cop }}</strong>
+                {% endif %}
+            </span>
+            {% if item.tarifas %}
+            <div class="chips-lista">
+                {% for t in item.tarifas %}
+                <div class="chip-item">
+                    <span>{{ t.dias_texto }} {{ t.hora_inicio | formato_12h }}–{{ t.hora_fin | formato_12h }}: <strong>{{ t.precio | precio_cop }}</strong></span>
+                    <form method="POST" action="/administrador/tarifas/eliminar/{{ t.id }}">
+                        {{ csrf_input() }}
+                        <input type="hidden" name="volver" value="{{ perfil_url }}">
+                        <button type="submit" class="btn-mini-inline" aria-label="Eliminar tarifa">&times;</button>
+                    </form>
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+            <p class="texto-apoyo">El valor de cada reserva se calcula con la tarifa de la hora elegida. Cambiar tarifas no modifica las reservas ya creadas.</p>
+        </div>
+
+        <div class="fila-botones nd-cancha-acciones">
+            {% if negocio %}
+            <a href="{{ negocio_url }}?editar_cancha={{ c.id }}&volver={{ perfil_url | urlencode }}" class="btn btn-primario btn-sm">Editar cancha</a>
+            <a href="{{ negocio_url }}?tarifa={{ c.id }}&volver={{ perfil_url | urlencode }}" class="btn btn-borde btn-sm">+ Tarifa</a>
+            <form method="POST" action="{{ url_for('admin.panel_negocio_cancha_toggle', negocio_id=negocio.id, cancha_id=c.id) }}">
+                {{ csrf_input() }}
+                <input type="hidden" name="volver" value="{{ perfil_url }}">
+                <button type="submit" class="btn btn-borde btn-sm">{{ 'Desactivar' if cancha_activa else 'Activar' }}</button>
+            </form>
+            {% endif %}
+            <a href="/administrador?cancha_id={{ c.id }}" class="btn btn-azul btn-sm">Ver agenda</a>
+        </div>
+    </article>
+</section>
+
+<section class="seccion-compacta">
+    <div class="fila-registro">
+        <div class="fila-encabezado">
+            <h2 class="subtitulo">Próximas reservas</h2>
+            <span class="texto-apoyo">{{ proximas | length }}</span>
+        </div>
+        {% for r in proximas %}
+        <div class="fila-encabezado">
+            <span>{{ r.fecha }} · {{ r.hora | formato_12h }} · {{ r.cliente }}</span>
+            <span class="etiqueta etiqueta-azul">{{ r.estado_pago or 'pendiente' }} · {{ r.precio_aplicado | precio_cop }}</span>
+        </div>
+        {% else %}
+        <p class="texto-apoyo">No hay reservas próximas en esta cancha.</p>
+        {% endfor %}
+    </div>
+</section>
+{% endblock %}
