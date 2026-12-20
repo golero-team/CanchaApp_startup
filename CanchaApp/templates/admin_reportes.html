@@ -4,22 +4,25 @@
 {% block encabezado_titulo %}Reportes{% endblock %}
 
 {% block contenido %}
-    <!-- Filtros de cancha y periodo -->
+    <!-- Filtros: negocio, cancha y período. Pantalla, Excel y PDF usan los mismos. -->
     <form method="GET" action="/administrador/reportes" class="seccion-compacta report-filters">
         <input type="hidden" name="modo" value="{{ modo }}">
 
         {% set segmentado_opciones = [
-            {"etiqueta": "Por mes", "url": url_for('admin.ver_reportes_admin', modo='mes', cancha_id=cancha_id_sel or None), "activo": modo == "mes", "contador": 0},
-            {"etiqueta": "Por día", "url": url_for('admin.ver_reportes_admin', modo='dia', cancha_id=cancha_id_sel or None), "activo": modo == "dia", "contador": 0}
+            {"etiqueta": "Día", "modo": "dia"},
+            {"etiqueta": "Mes", "modo": "mes"},
+            {"etiqueta": "Año", "modo": "anio"},
+            {"etiqueta": "Rango", "modo": "rango"}
         ] %}
         <div class="segmentado" role="tablist" style="margin-bottom: 10px;">
             <div class="segmentado-pill" aria-hidden="true"></div>
             {% for op in segmentado_opciones %}
-            <a href="{{ op.url }}" class="{% if op.activo %}activo{% endif %}" role="tab">{{ op.etiqueta }}</a>
+            <a href="{{ url_for('admin.ver_reportes_admin', modo=op.modo, cancha_id=cancha_id_sel or None, negocio_id=negocio_id_sel or None) }}" class="{% if modo == op.modo %}activo{% endif %}" role="tab">{{ op.etiqueta }}</a>
             {% endfor %}
         </div>
 
         <div class="fila-dos">
+            {% if negocios | length > 1 %}
             <div class="campo" style="margin-bottom: 0;">
                 <label for="rep_negocio">Negocio</label>
                 <select id="rep_negocio" name="negocio_id" onchange="this.form.submit()">
@@ -29,28 +32,35 @@
                     {% endfor %}
                 </select>
             </div>
-            <div class="campo" style="margin-bottom: 0;">
-                <label for="rep_rango">Período</label>
-                <select id="rep_rango" name="rango" onchange="this.form.submit()">
-                    <option value="mes" {% if rango == 'mes' %}selected{% endif %}>Este mes</option>
-                    <option value="3m" {% if rango == '3m' %}selected{% endif %}>Últimos 3 meses</option>
-                    <option value="personalizado" {% if rango == 'personalizado' %}selected{% endif %}>Personalizado</option>
-                </select>
-            </div>
-        </div>
-        <div class="fila-dos">
-            {% if mis_canchas | length > 1 %}
+            {% endif %}
+            {% if canchas_visibles | length > 1 %}
             <div class="campo" style="margin-bottom: 0;">
                 <label for="rep_cancha">Cancha</label>
                 <select id="rep_cancha" name="cancha_id" onchange="this.form.submit()">
-                    <option value="">Todas mis canchas</option>
-                    {% for c in mis_canchas %}
+                    <option value="">Todas las canchas</option>
+                    {% for c in canchas_visibles %}
                         <option value="{{ c.id }}" {% if cancha_id_sel == c.id %}selected{% endif %}>{{ c.nombre }}</option>
                     {% endfor %}
                 </select>
             </div>
             {% endif %}
-
+        </div>
+        <div class="fila-dos">
+            {% if modo == 'rango' %}
+            <div class="campo" style="margin-bottom: 0;">
+                <label for="rep_desde">Desde</label>
+                <input type="date" id="rep_desde" name="desde" value="{{ rango.desde }}" max="{{ hoy_iso }}" onchange="this.form.submit()">
+            </div>
+            <div class="campo" style="margin-bottom: 0;">
+                <label for="rep_hasta">Hasta</label>
+                <input type="date" id="rep_hasta" name="hasta" value="{{ rango.hasta }}" onchange="this.form.submit()">
+            </div>
+            {% elif modo == 'anio' %}
+            <div class="campo" style="margin-bottom: 0;">
+                <label for="rep_periodo">Año</label>
+                <input type="number" id="rep_periodo" name="periodo" value="{{ periodo }}" min="2020" max="2100" step="1" inputmode="numeric" onchange="this.form.submit()">
+            </div>
+            {% else %}
             <div class="campo" style="margin-bottom: 0;">
                 <label for="rep_periodo">{{ 'Día' if modo == 'dia' else 'Mes' }}</label>
                 <input
@@ -61,21 +71,23 @@
                     onchange="this.form.submit()"
                 >
             </div>
+            {% endif %}
         </div>
+        <p class="texto-apoyo">{{ alcance }} · {{ rango.etiqueta }}</p>
     </form>
 
-    <!-- Tarjetas de resumen: Alquileres, Generado, Cobrado y Pendiente -->
-    <section class="grid-kpis-reporte">
+    <!-- Lo vendido: por fecha de la reserva -->
+    <section class="grid-kpis-reporte" aria-label="Lo vendido en el período">
         <div class="kpi-box">
             <span>Alquileres</span>
             <strong>{{ reporte.total_alquileres }}</strong>
         </div>
         <div class="kpi-box">
-            <span>Total generado</span>
+            <span>Vendido</span>
             <strong>{{ reporte.total_ingresos | precio_cop }}</strong>
         </div>
         <div class="kpi-box cobrado">
-            <span>Cobrado</span>
+            <span>Cobrado de esas reservas</span>
             <strong>{{ reporte.total_cobrado | precio_cop }}</strong>
         </div>
         <div class="kpi-box pendiente">
@@ -83,6 +95,7 @@
             <strong>{{ reporte.total_pendiente | precio_cop }}</strong>
         </div>
     </section>
+    <p class="texto-apoyo">Lo vendido cuenta por la fecha de la reserva. La caja de abajo cuenta por la fecha en que se recibió el pago.</p>
 
     {% if reporte.total_inasistencias %}
     <div class="aviso-no-show-reporte">
@@ -90,12 +103,12 @@
     </div>
     {% endif %}
 
-    <!-- Fase 4: cierre de caja por método de pago (movimientos reales de reserva_pagos) -->
+    <!-- Caja: por fecha del pago (movimientos reales de reserva_pagos y gastos) -->
     <section class="seccion-compacta">
         <div class="fila-registro">
             <div class="fila-encabezado">
-                <h2 class="subtitulo">Cierre de caja por método de pago</h2>
-                <span class="texto-apoyo">Movimientos reales · Efectivo / Nequi / Daviplata / Transferencia</span>
+                <h2 class="subtitulo">Caja del período</h2>
+                <span class="texto-apoyo">Por fecha del pago</span>
             </div>
             <div class="desglose-metodos">
                 {% for item in reporte.desglose_metodos %}
@@ -105,23 +118,67 @@
                 </div>
                 {% endfor %}
             </div>
-            <p class="texto-apoyo" style="margin-top: 8px;">
-                Suma de movimientos: <strong>{{ reporte.total_cobrado | precio_cop }}</strong>. El histórico anterior a la Fase 4 se agrupa en "No especificado" para no inventar métodos.
+            <div class="desglose-metodos">
+                <div class="metodo-item">
+                    <span>Ingresos</span>
+                    <strong>{{ reporte.caja.ingresos | precio_cop }}</strong>
+                </div>
+                <div class="metodo-item">
+                    <span>Devoluciones</span>
+                    <strong>{% if reporte.caja.devoluciones %}−{% endif %}{{ reporte.caja.devoluciones | precio_cop }}</strong>
+                </div>
+                <div class="metodo-item">
+                    <span>Gastos</span>
+                    <strong>{% if reporte.caja.gastos is none %}—{% else %}{% if reporte.caja.gastos %}−{% endif %}{{ reporte.caja.gastos | precio_cop }}{% endif %}</strong>
+                </div>
+                <div class="metodo-item">
+                    <span>Caja neta</span>
+                    <strong>{{ reporte.caja.neta | precio_cop }}</strong>
+                </div>
+            </div>
+            <p class="texto-apoyo">
+                Caja neta = ingresos − devoluciones − gastos.
+                {% if reporte.caja.gastos is none %}Con una cancha elegida no se restan gastos, porque un gasto no es de una sola cancha.{% endif %}
+                {% if reporte.caja.historico %}Incluye {{ reporte.caja.historico | precio_cop }} de pagos viejos sin fecha de pago ("No especificado"), contados el día de la reserva.{% endif %}
+                Los gastos se anotan en el <a href="{{ url_for('admin.ver_cierre_caja') }}">cierre de caja</a>.
             </p>
         </div>
     </section>
 
-    <!-- Exportar Excel y PDF -->
+    <!-- Comparación con el período anterior y mejor día -->
+    <section class="seccion-compacta">
+        <div class="fila-registro">
+            <div class="fila-encabezado">
+                <h2 class="subtitulo">Frente a {{ rango.anterior.etiqueta }}</h2>
+                {% if reporte.mejor %}
+                <span class="texto-apoyo">Mejor {{ 'mes' if reporte.agrupar == 'mes' else 'día' }}: <strong>{{ reporte.mejor.clave }}</strong> · {{ reporte.mejor.total | precio_cop }}</span>
+                {% endif %}
+            </div>
+            {% for c in comparacion %}
+            <div class="fila-encabezado">
+                <span>{{ c.nombre }} <span class="texto-apoyo">(antes {{ c.anterior | precio_cop if c.dinero else c.anterior }})</span></span>
+                <span>
+                    <strong>{{ c.actual | precio_cop if c.dinero else c.actual }}</strong>
+                    {% if c.variacion is not none %}
+                    <span class="etiqueta {{ 'etiqueta-azul' if c.variacion >= 0 else 'etiqueta-gris' }}">{{ '+' if c.variacion >= 0 else '' }}{{ c.variacion }}%</span>
+                    {% endif %}
+                </span>
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+
+    <!-- Exportar Excel y PDF (mismos filtros que la pantalla) -->
     <section class="seccion-compacta" style="padding-top: 2px;">
         <div class="fila-botones" style="margin-top: 0;">
             <a
-                href="{{ url_for('admin.exportar_reporte_excel', modo=modo, periodo=periodo, cancha_id=cancha_id_sel or None) }}"
+                href="{{ url_for('admin.exportar_reporte_excel', **filtros) }}"
                 class="btn btn-borde btn-sm"
             >
                 Exportar Excel
             </a>
             <a
-                href="{{ url_for('admin.exportar_reporte_pdf', modo=modo, periodo=periodo, cancha_id=cancha_id_sel or None) }}"
+                href="{{ url_for('admin.exportar_reporte_pdf', **filtros) }}"
                 class="btn btn-primario btn-sm"
             >
                 Exportar PDF
@@ -129,15 +186,64 @@
         </div>
     </section>
 
+    {% set id_resumen = 'resumen-reporte' %}
+    {% include "partials/resumen_whatsapp.html" %}
+
+    <!-- Deuda de clientes hoy: todas las fechas -->
+    <section class="seccion-compacta" id="cartera">
+        <div class="fila-registro">
+            <div class="fila-encabezado">
+                <h2 class="subtitulo">Deuda de clientes hoy</h2>
+                <span class="texto-apoyo">De todas las fechas · <strong>{{ cartera.total | precio_cop }}</strong></span>
+            </div>
+            {% for c in cartera.clientes[:15] %}
+            <div class="fila-encabezado">
+                <span>
+                    <strong>{{ c.cliente }}</strong>{% if c.telefono %} · {{ c.telefono }}{% endif %}
+                    <br><span class="texto-apoyo">{{ c.turnos | length }} turno{{ '' if c.turnos | length == 1 else 's' }} sin pagar completo · desde {{ c.desde }}</span>
+                </span>
+                <strong>{{ c.saldo | precio_cop }}</strong>
+            </div>
+            {% else %}
+            <p class="texto-apoyo">Nadie debe turnos ya jugados.</p>
+            {% endfor %}
+            {% if cartera.n_clientes > 15 %}
+            <p class="texto-apoyo">Y {{ cartera.n_clientes - 15 }} cliente{{ '' if cartera.n_clientes - 15 == 1 else 's' }} más. La lista completa está en el Excel (hoja Cartera).</p>
+            {% endif %}
+        </div>
+    </section>
+
+    <!-- Mejores clientes del período -->
+    {% if reporte.por_cliente %}
+    <section class="seccion-compacta">
+        <div class="fila-registro">
+            <div class="fila-encabezado">
+                <h2 class="subtitulo">Clientes del período</h2>
+                <span class="texto-apoyo">Los que más compraron</span>
+            </div>
+            {% for c in reporte.por_cliente[:10] %}
+            <div class="fila-encabezado">
+                <span>
+                    {{ c.cliente }}
+                    <br><span class="texto-apoyo">{{ c.alquileres }} alquiler{{ '' if c.alquileres == 1 else 'es' }}{% if c.inasistencias %} · {{ c.inasistencias }} no asistió{% endif %}{% if c.pendiente %} · debe {{ c.pendiente | precio_cop }}{% endif %}</span>
+                </span>
+                <strong>{{ c.total | precio_cop }}</strong>
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+    {% endif %}
+
     <!-- Gráfica CSS pura de cobrado vs pendiente -->
     <section class="seccion-compacta">
         <div class="fila-registro">
             <div class="fila-encabezado">
-                <h2 class="subtitulo">Ganancias ({{ 'por hora' if modo == 'dia' else 'por día' }})</h2>
+                <h2 class="subtitulo">Ganancias ({{ 'por hora' if reporte.agrupar == 'hora' else ('por mes' if reporte.agrupar == 'mes' else 'por día') }})</h2>
                 <span class="texto-apoyo">Verde: cobrado · Naranja: pendiente</span>
             </div>
-            {% if reporte.serie %}
-                {% for item in reporte.serie %}
+            {% set serie_con_ventas = reporte.serie | selectattr('total') | list %}
+            {% if serie_con_ventas %}
+                {% for item in serie_con_ventas %}
                 <div class="barra-fila">
                     <strong>{{ item.etiqueta }}</strong>
                     <div class="barra-pista">
@@ -157,14 +263,14 @@
     <section class="seccion" id="rendimiento-cancha">
         <div class="fila-encabezado" style="margin-bottom: 10px;">
             <h2 class="subtitulo">Rendimiento y horas muertas por cancha</h2>
-            <span class="texto-apoyo">{{ 'Día' if modo == 'dia' else 'Mes' }} · {{ periodo }}</span>
+            <span class="texto-apoyo">{{ rango.etiqueta }}</span>
         </div>
 
         {% if analisis_canchas.tarjetas %}
         <div class="selector-analisis-canchas" role="tablist" aria-label="Seleccionar cancha para analizar">
             {% for item in analisis_canchas.tarjetas %}
             <a
-                href="{{ url_for('admin.ver_reportes_admin', modo=modo, periodo=periodo, cancha_id=cancha_id_sel or None, negocio_id=negocio_id_sel or None, rango=rango, analisis_cancha=item.cancha.id) }}#rendimiento-cancha"
+                href="{{ url_for('admin.ver_reportes_admin', analisis_cancha=item.cancha.id, **filtros) }}#rendimiento-cancha"
                 class="tarjeta-analisis-cancha{% if item.cancha.id == analisis_canchas.seleccionada_id %} activa{% endif %}"
                 role="tab"
                 aria-selected="{{ 'true' if item.cancha.id == analisis_canchas.seleccionada_id else 'false' }}"
@@ -183,7 +289,7 @@
                 <h3 class="subtitulo-analisis">{{ sel.cancha.nombre }}</h3>
                 <span class="texto-apoyo">
                     {{ sel.horas_operativas }} franja{{ '' if sel.horas_operativas == 1 else 's' }} operativa{{ '' if sel.horas_operativas == 1 else 's' }}
-                    {% if modo == 'mes' %} · {{ sel.dias_periodo }} días{% endif %}
+                    {% if modo != 'dia' %} · {{ sel.dias_periodo }} días{% endif %}
                 </span>
             </div>
 
@@ -277,9 +383,9 @@
     <section class="seccion">
         <h2 class="subtitulo">Historial de canchas y turnos</h2>
         <form method="GET" action="/administrador/reportes" class="fila-dos" style="margin-bottom: 10px; gap: 8px;">
-            <input type="hidden" name="modo" value="{{ modo }}">
-            <input type="hidden" name="periodo" value="{{ periodo }}">
-            <input type="hidden" name="cancha_id" value="{{ cancha_id_sel or '' }}">
+            {% for k, v in filtros.items() if v %}
+            <input type="hidden" name="{{ k }}" value="{{ v }}">
+            {% endfor %}
             <div class="campo" style="margin-bottom:0;">
                 <label for="hist_cancha">Cancha</label>
                 <select id="hist_cancha" name="hist_cancha">
