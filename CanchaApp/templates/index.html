@@ -338,13 +338,10 @@
                     });
             });
             new ResizeObserver(ajustarMapa).observe(lienzo);
-            // Por defecto el mapa se centra en la persona (radio de 10 km). La ubicación se pide
-            // cuando la persona baja hasta el mapa (no apenas carga la página). Si ya dio el
-            // permiso, se centra sin preguntar; si lo negó, no se vuelve a pedir solo.
-            // El botón queda para volver a centrar o reintentar.
+            // El mapa carga normal, con todas las canchas. La ubicación solo se pide al tocar
+            // "Ver canchas cerca de mí": entonces se centra en la persona (radio de 10 km).
             btnCerca.hidden = false;
             btnCerca.addEventListener('click', ubicarme);
-            pedirUbicacionAlVerMapa();
         }
 
         function mostrarUbicacion(pos) {
@@ -391,25 +388,6 @@
                 aviso.textContent = 'No pudimos obtener tu ubicación. Revisa que el GPS esté encendido e intenta de nuevo. ' +
                     'Mientras tanto ves todas las canchas.';
             }
-        }
-
-        function pedirUbicacionAlVerMapa() {
-            const alVerlo = () => {
-                if (!('IntersectionObserver' in window)) { ubicarme(); return; }
-                const observador = new IntersectionObserver(entradas => {
-                    if (entradas.some(e => e.isIntersecting)) {
-                        observador.disconnect();
-                        ubicarme();
-                    }
-                }, { threshold: 0.5 });
-                observador.observe(lienzo);
-            };
-            if (!navigator.permissions || !navigator.permissions.query) { alVerlo(); return; }
-            navigator.permissions.query({ name: 'geolocation' }).then(estado => {
-                if (estado.state === 'granted') ubicarme();
-                else if (estado.state === 'denied') errorUbicacion({ code: 1 });
-                else alVerlo();
-            }).catch(alVerlo);
         }
 
         function ubicarme() {
