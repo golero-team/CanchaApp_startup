@@ -4,6 +4,7 @@
 
 {% block estilos_externos %}
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 {% endblock %}
 
 {% block header_izq %}
@@ -150,6 +151,8 @@
     </section>
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+    <script src="https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.1.4/leaflet-maplibre-gl.js"></script>
     <script>
     (() => {
         const datos = {{ negocios_mapa_json | tojson }};
@@ -210,6 +213,100 @@
             return contenido;
         }
 
+        // ---- Fondo del mapa: estilo limpio (OpenFreeMap, gratis y sin clave) pintado con los
+        // colores del tema de Golero. Si el navegador no puede (sin WebGL), se usa OpenStreetMap.
+        const ESTILOS_FONDO = {
+            claro: 'https://tiles.openfreemap.org/styles/positron',
+            oscuro: 'https://tiles.openfreemap.org/styles/dark'
+        };
+        const ATRIBUCION_FONDO = '<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> ' +
+            '&copy; <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> ' +
+            'Datos de <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
+        const estilosDescargados = {};
+        let capaFondo = null;
+
+        const temaOscuro = () => document.documentElement.getAttribute('data-theme') === 'dark';
+
+        function coloresTema() {
+            const css = getComputedStyle(document.documentElement);
+            const v = (nombre, respaldo) => css.getPropertyValue(nombre).trim() || respaldo;
+            const oscuro = temaOscuro();
+            return {
+                fondo: v('--bg', oscuro ? '#1B1D1F' : '#EEEAE2'),
+                via: v('--surface', oscuro ? '#26292C' : '#F8F6F1'),
+                edificio: v('--support', oscuro ? '#2B2E31' : '#E4DFD4'),
+                borde: v('--border', oscuro ? '#3A3E42' : '#BDB6A7'),
+                verde: v('--ok-bg', oscuro ? '#253D2D' : '#D9E9D9'),
+                texto: v('--muted', oscuro ? '#B5B2AA' : '#5A5C58'),
+                agua: oscuro ? '#1E2B31' : '#CADDE0'
+            };
+        }
+
+        function pintarEstilo(original) {
+            const c = coloresTema();
+            const estilo = JSON.parse(JSON.stringify(original));
+            estilo.layers.forEach(capa => {
+                const id = capa.id.toLowerCase();
+                const p = capa.paint = capa.paint || {};
+                if (capa.type === 'background') {
+                    p['background-color'] = c.fondo;
+                } else if (/water|ocean|river|lake/.test(id)) {
+                    if (capa.type === 'fill') p['fill-color'] = c.agua;
+                    if (capa.type === 'line') p['line-color'] = c.agua;
+                } else if (capa.type === 'fill' && /park|grass|wood|forest|pitch|garden|landcover|golf|cemetery/.test(id)) {
+                    p['fill-color'] = c.verde;
+                } else if (capa.type === 'fill' && /building/.test(id)) {
+                    p['fill-color'] = c.edificio;
+                    p['fill-outline-color'] = c.borde;
+                } else if (capa.type === 'fill' && /landuse|residential|aeroway|industrial/.test(id)) {
+                    p['fill-color'] = c.fondo;
+                } else if (capa.type === 'line' && /road|highway|street|bridge|tunnel|path|motorway|aeroway/.test(id)) {
+                    p['line-color'] = /casing|outline/.test(id) ? c.borde : c.via;
+                } else if (capa.type === 'line' && /boundary|admin/.test(id)) {
+                    p['line-color'] = c.borde;
+                } else if (capa.type === 'symbol') {
+                    p['text-color'] = c.texto;
+                    p['text-halo-color'] = c.fondo;
+                }
+            });
+            return estilo;
+        }
+
+        function fondoRespaldo() {
+            if (capaFondo) mapa.removeLayer(capaFondo);
+            capaFondo = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+            }).addTo(mapa);
+        }
+
+        function ponerFondo() {
+            const puedeVector = window.maplibregl && L.maplibreGL &&
+                (!maplibregl.supported || maplibregl.supported());
+            if (!puedeVector) { fondoRespaldo(); return; }
+            const tema = temaOscuro() ? 'oscuro' : 'claro';
+            const pedido = estilosDescargados[tema] ||
+                (estilosDescargados[tema] = fetch(ESTILOS_FONDO[tema]).then(r => {
+                    if (!r.ok) throw new Error('estilo');
+                    return r.json();
+                }));
+            pedido.then(original => {
+                const estilo = pintarEstilo(original);
+                if (capaFondo && capaFondo.getMaplibreMap) {
+                    capaFondo.getMaplibreMap().setStyle(estilo);
+                    return;
+                }
+                if (capaFondo) mapa.removeLayer(capaFondo);
+                capaFondo = L.maplibreGL({ style: estilo, attribution: ATRIBUCION_FONDO }).addTo(mapa);
+            }).catch(() => {
+                delete estilosDescargados[tema];
+                fondoRespaldo();
+            });
+        }
+
+        // Al cambiar entre tema claro y oscuro, el mapa cambia de colores también.
+        new MutationObserver(() => { if (mapa) ponerFondo(); })
+            .observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
         function ajustarMapa() {
             if (panel.hidden) return;
             mapa.invalidateSize();
@@ -227,9 +324,7 @@
                 return;
             }
             mapa = L.map(lienzo, { scrollWheelZoom: false, zoomSnap: 0.5 });
-            L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-            }).addTo(mapa);
+            ponerFondo();
             puntos = negocios.map(n => [+n.latitud, +n.longitud]);
             encuadre = puntos;
             ajustarMapa();
