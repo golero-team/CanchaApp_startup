@@ -15,7 +15,14 @@ import calendar
 from datetime import date, timedelta
 from urllib.parse import quote
 
-from CanchaApp.config import METODOS_PAGO, METODO_PAGO_HISTORICO, hoy_colombia, metodo_pago_normalizado
+from CanchaApp.config import (
+    METODOS_PAGO,
+    METODO_PAGO_HISTORICO,
+    ZONA_COLOMBIA,
+    hoy_colombia,
+    inicio_turno_fila,
+    metodo_pago_normalizado,
+)
 from CanchaApp.db.connection import obtener_conexion
 from CanchaApp.db.gastos import obtener_gastos
 from CanchaApp.media import formatear_precio
@@ -390,8 +397,12 @@ def comparar(actual, anterior):
 
 def obtener_cartera(administrador_id, ahora, cancha_id=None, negocio_id=None):
     """Lo que deben los clientes hoy, de todas las fechas: turnos ya empezados con saldo pendiente."""
-    hoy, hora = ahora.date().isoformat(), ahora.strftime("%H:%M")
-    params = [administrador_id, hoy, hoy, hora]
+    # Se traen los turnos hasta mañana y se filtra por el inicio real: la madrugada de un
+    # negocio que cierra tarde (p. ej. la 1 AM del día operativo de hoy) es mañana.
+    if ahora.tzinfo is None:
+        ahora = ahora.replace(tzinfo=ZONA_COLOMBIA)
+    manana = (ahora.date() + timedelta(days=1)).isoformat()
+    params = [administrador_id, manana]
     filtro = _filtros(params, cancha_id, negocio_id)
     conexion = obtener_conexion()
     filas = conexion.execute(
@@ -400,13 +411,14 @@ def obtener_cartera(administrador_id, ahora, cancha_id=None, negocio_id=None):
                reservas.precio_aplicado, COALESCE(reservas.telefono_reserva, '') AS telefono,
                {_CLIENTE_SQL} AS cliente, {_CANCHA_SQL} AS nombre_cancha, canchas.precio AS precio_base,
                (SELECT COALESCE(SUM(rp.monto), 0) FROM reserva_pagos rp WHERE rp.reserva_id = reservas.id) AS pagado,
-               (SELECT COUNT(*) FROM reserva_pagos rp WHERE rp.reserva_id = reservas.id) AS n_pagos
+               (SELECT COUNT(*) FROM reserva_pagos rp WHERE rp.reserva_id = reservas.id) AS n_pagos,
+               negocios.hora_apertura AS hora_apertura, negocios.hora_cierre AS hora_cierre
         FROM reservas
         JOIN canchas ON reservas.cancha_id = canchas.id
         LEFT JOIN negocios ON canchas.negocio_id = negocios.id
         WHERE canchas.administrador_id = ? AND reservas.estado = 'confirmada'
           AND COALESCE(reservas.es_bloqueo, 0) = 0 AND COALESCE(reservas.estado_pago, '') != 'pagado'
-          AND (reservas.fecha < ? OR (reservas.fecha = ? AND reservas.hora <= ?)){filtro}
+          AND reservas.fecha <= ?{filtro}
         ORDER BY reservas.fecha ASC, reservas.hora ASC
         """,
         params,
@@ -416,6 +428,11 @@ def obtener_cartera(administrador_id, ahora, cancha_id=None, negocio_id=None):
     clientes = {}
     total = 0
     for r in filas:
+        try:
+            if inicio_turno_fila(r) > ahora:
+                continue  # el turno aún no empieza
+        except ValueError:
+            continue
         precio = int(r["precio_aplicado"] or r["precio_base"] or 0)
         saldo = precio - _cobrado(precio, r["pagado"], r["n_pagos"], r["estado_pago"] or "", r["monto_abonado"])
         if saldo <= 0:

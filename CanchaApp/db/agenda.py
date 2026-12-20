@@ -8,15 +8,18 @@ from urllib.parse import quote
 from CanchaApp.config import (
     DIAS_SEMANA,
     HORAS_DISPONIBLES,
+    HORAS_POR_DEFECTO,
     SEMANAS_VENTANA_FIJAS,
     ahora_colombia,
     fecha_hora_colombia,
     hoy_colombia,
+    inicio_turno_fila,
     normalizar_celular_colombiano,
     telefono_whatsapp_co,
 )
-from CanchaApp.db.canchas import crear_reserva_atomica
+from CanchaApp.db.canchas import crear_reserva_atomica, negocio_horario
 from CanchaApp.db.connection import obtener_conexion
+from CanchaApp.horas import horas_del_horario, minutos_operativos
 
 
 # ---------------- FASE 4: CLIENTES FRECUENTES Y AUTOCOMPLETADO ----------------
@@ -94,7 +97,8 @@ def obtener_clientes_frecuentes(administrador_id, busqueda="", negocio_id=None):
         SELECT reservas.*, CASE WHEN negocios.nombre IS NULL OR LOWER(TRIM(negocios.nombre)) = LOWER(TRIM(canchas.nombre)) THEN canchas.nombre ELSE negocios.nombre || ' · ' || canchas.nombre END AS nombre_cancha,
                canchas.administrador_id AS administrador_id,
                usuarios.nombre AS nombre_usuario,
-               usuarios.telefono AS telefono_usuario
+               usuarios.telefono AS telefono_usuario,
+               negocios.hora_apertura AS hora_apertura, negocios.hora_cierre AS hora_cierre
         FROM reservas
         JOIN canchas ON reservas.cancha_id = canchas.id
         LEFT JOIN negocios ON canchas.negocio_id = negocios.id
@@ -129,7 +133,7 @@ def obtener_clientes_frecuentes(administrador_id, busqueda="", negocio_id=None):
             cliente["telefono"] = tel
 
         if fila["estado"] in ("confirmada", "pendiente"):
-            dt_turno = fecha_hora_colombia(fila["fecha"], fila["hora"])
+            dt_turno = inicio_turno_fila(fila)
             if dt_turno <= ahora:
                 cliente["partidos_jugados"] += 1
                 if not cliente["ultima_fecha"] or fila["fecha"] > cliente["ultima_fecha"]:
@@ -181,7 +185,8 @@ def obtener_detalle_cliente(administrador_id, clave_cliente, negocio_id=None):
         SELECT reservas.*, CASE WHEN negocios.nombre IS NULL OR LOWER(TRIM(negocios.nombre)) = LOWER(TRIM(canchas.nombre)) THEN canchas.nombre ELSE negocios.nombre || ' · ' || canchas.nombre END AS nombre_cancha,
                canchas.administrador_id AS administrador_id,
                usuarios.nombre AS nombre_usuario,
-               usuarios.telefono AS telefono_usuario
+               usuarios.telefono AS telefono_usuario,
+               negocios.hora_apertura AS hora_apertura, negocios.hora_cierre AS hora_cierre
         FROM reservas
         JOIN canchas ON reservas.cancha_id = canchas.id
         LEFT JOIN negocios ON canchas.negocio_id = negocios.id
@@ -215,7 +220,7 @@ def obtener_detalle_cliente(administrador_id, clave_cliente, negocio_id=None):
         if tel and not info["telefono"]:
             info["telefono"] = tel
         if fila["estado"] in ("confirmada", "pendiente"):
-            if fecha_hora_colombia(fila["fecha"], fila["hora"]) <= ahora:
+            if inicio_turno_fila(fila) <= ahora:
                 info["partidos_jugados"] += 1
             else:
                 info["proximas"] += 1
@@ -259,7 +264,8 @@ def sugerir_clientes_admin(administrador_id, negocio_id=None):
 
 # ---------------- FASE 5: RESERVAS FIJAS SEMANALES ----------------
 
-def fechas_ventana_fija(dia_semana, fecha_inicio_iso, semanas=SEMANAS_VENTANA_FIJAS, hora_hm=None):
+def fechas_ventana_fija(dia_semana, fecha_inicio_iso, semanas=SEMANAS_VENTANA_FIJAS, hora_hm=None,
+                        apertura="", cierre=""):
     """Calcula las fechas semanales dentro de la ventana móvil desde max(hoy, fecha_inicio).
 
     Con hora_hm, hoy solo cuenta si ese turno aún no ha empezado (no se crean turnos pasados).
@@ -280,7 +286,7 @@ def fechas_ventana_fija(dia_semana, fecha_inicio_iso, semanas=SEMANAS_VENTANA_FI
         actual += timedelta(days=7)
     if hora_hm and fechas and fechas[0] == hoy.isoformat():
         try:
-            if fecha_hora_colombia(fechas[0], hora_hm) <= ahora_colombia():
+            if fecha_hora_colombia(fechas[0], hora_hm, apertura, cierre) <= ahora_colombia():
                 fechas = fechas[1:]
         except ValueError:
             pass
@@ -289,7 +295,8 @@ def fechas_ventana_fija(dia_semana, fecha_inicio_iso, semanas=SEMANAS_VENTANA_FI
 
 def verificar_choques_reserva_fija(cancha_id, dia_semana, hora_hm, fecha_inicio_iso):
     """Devuelve la lista de fechas de la ventana que ya están ocupadas o bloqueadas."""
-    fechas = fechas_ventana_fija(dia_semana, fecha_inicio_iso, hora_hm=hora_hm)
+    apertura, cierre = negocio_horario(cancha_id=cancha_id)
+    fechas = fechas_ventana_fija(dia_semana, fecha_inicio_iso, hora_hm=hora_hm, apertura=apertura, cierre=cierre)
     if not fechas:
         return []
 
@@ -320,9 +327,11 @@ def generar_reservas_fijas_pendientes(administrador_id=None, cancha_id=None):
     """
     conexion = obtener_conexion()
     consulta = """
-        SELECT rf.*, canchas.administrador_id AS administrador_id
+        SELECT rf.*, canchas.administrador_id AS administrador_id,
+               negocios.hora_apertura AS hora_apertura, negocios.hora_cierre AS hora_cierre
         FROM reservas_fijas rf
         JOIN canchas ON rf.cancha_id = canchas.id
+        LEFT JOIN negocios ON canchas.negocio_id = negocios.id
         WHERE rf.activa = 1
     """
     params = []
@@ -350,7 +359,8 @@ def generar_reservas_fijas_pendientes(administrador_id=None, cancha_id=None):
     generadas = 0
     for rf in fijas:
         excs = excepciones_por_fija.get(rf["id"], set())
-        fechas = fechas_ventana_fija(rf["dia_semana"], rf["fecha_inicio"], hora_hm=rf["hora"])
+        fechas = fechas_ventana_fija(rf["dia_semana"], rf["fecha_inicio"], hora_hm=rf["hora"],
+                                     apertura=rf["hora_apertura"] or "", cierre=rf["hora_cierre"] or "")
         usuario_destino = rf["usuario_id"] or rf["administrador_id"]
         origen_res = "web" if rf["usuario_id"] and rf["usuario_id"] != rf["administrador_id"] else "admin"
 
@@ -486,24 +496,39 @@ def finalizar_reserva_fija(fija_id, administrador_id):
         return False
 
     ahora = ahora_colombia()
-    hoy_iso = ahora.date().isoformat()
-    hora_actual = ahora.strftime("%H:%M")
+    ayer_iso = (ahora.date() - timedelta(days=1)).isoformat()
 
     cursor.execute("UPDATE reservas_fijas SET activa = 0 WHERE id = ?", (fija_id,))
-    cursor.execute(
+    # Se cancelan los turnos que aún no empiezan, según su inicio real (la madrugada
+    # de un negocio que cierra tarde ocurre el día calendario siguiente).
+    candidatas = cursor.execute(
         """
-        UPDATE reservas
-        SET estado = 'cancelada',
-            cancelada_por_rol = 'administrador',
-            cancelada_por_id = ?,
-            cancelada_en = ?,
-            motivo_cancelacion = 'Reserva fija finalizada'
-        WHERE reserva_fija_id = ?
-          AND estado IN ('confirmada', 'pendiente')
-          AND (fecha > ? OR (fecha = ? AND hora > ?))
+        SELECT reservas.id, reservas.fecha, reservas.hora,
+               negocios.hora_apertura AS hora_apertura, negocios.hora_cierre AS hora_cierre
+        FROM reservas
+        JOIN canchas ON canchas.id = reservas.cancha_id
+        LEFT JOIN negocios ON negocios.id = canchas.negocio_id
+        WHERE reservas.reserva_fija_id = ?
+          AND reservas.estado IN ('confirmada', 'pendiente')
+          AND reservas.fecha >= ?
         """,
-        (administrador_id, ahora.isoformat(), fija_id, hoy_iso, hoy_iso, hora_actual),
-    )
+        (fija_id, ayer_iso),
+    ).fetchall()
+    for reserva in candidatas:
+        if inicio_turno_fila(reserva) <= ahora:
+            continue
+        cursor.execute(
+            """
+            UPDATE reservas
+            SET estado = 'cancelada',
+                cancelada_por_rol = 'administrador',
+                cancelada_por_id = ?,
+                cancelada_en = ?,
+                motivo_cancelacion = 'Reserva fija finalizada'
+            WHERE id = ?
+            """,
+            (administrador_id, ahora.isoformat(), reserva["id"]),
+        )
     conexion.commit()
     conexion.close()
     return True
@@ -525,6 +550,26 @@ def obtener_reporte_ganancias(administrador_id, cancha_id=None, modo="mes", peri
     reporte["modo"] = rango["modo"]
     reporte["periodo"] = rango["periodo"]
     return reporte
+
+
+def _horas_operativas_admin(administrador_id):
+    """Horas de los horarios de los negocios del administrador, en orden del día operativo."""
+    conexion = obtener_conexion()
+    negocios = conexion.execute(
+        "SELECT hora_apertura, hora_cierre FROM negocios WHERE administrador_id = ?",
+        (administrador_id,),
+    ).fetchall()
+    conexion.close()
+    horas, orden = [], {}
+    for n in negocios:
+        apertura, cierre = n["hora_apertura"] or "", n["hora_cierre"] or ""
+        for h in horas_del_horario(apertura, cierre, HORAS_POR_DEFECTO):
+            if h not in orden:
+                horas.append(h)
+                orden[h] = minutos_operativos(h, apertura, cierre)
+    if not horas:
+        return list(HORAS_POR_DEFECTO)
+    return sorted(horas, key=lambda h: orden[h])
 
 
 def obtener_mapa_calor_horas_muertas(administrador_id, cancha_id=None, mes_iso=None):
@@ -589,7 +634,7 @@ def obtener_mapa_calor_horas_muertas(administrador_id, cancha_id=None, mes_iso=N
     lista_franjas = []
     nombres_dia = {idx: nombre for idx, nombre, _ in DIAS_SEMANA}
 
-    for hora in HORAS_DISPONIBLES:
+    for hora in _horas_operativas_admin(administrador_id):
         celdas = []
         for dw, _, abrev in DIAS_SEMANA:
             capacidad = max(1, ocurrencias_dia[dw] * total_canchas)

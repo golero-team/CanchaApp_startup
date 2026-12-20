@@ -1,6 +1,14 @@
 """Cierre de caja diario y resumen operativo (Vista General) del negocio."""
 
-from CanchaApp.config import METODOS_PAGO, METODO_PAGO_HISTORICO, metodo_pago_normalizado
+from datetime import date, timedelta
+
+from CanchaApp.config import (
+    METODOS_PAGO,
+    METODO_PAGO_HISTORICO,
+    fecha_hora_colombia,
+    inicio_turno_fila,
+    metodo_pago_normalizado,
+)
 from CanchaApp.db.connection import obtener_conexion
 from CanchaApp.db.tienda import resumen_tienda_caja
 
@@ -204,32 +212,61 @@ def obtener_resumen_operativo(administrador_id, fecha_iso, hora_hm, negocio_id=N
         """,
         params,
     ).fetchall()
-    params = [administrador_id, fecha_iso]
+    # También se leen los turnos de ayer: la madrugada de un negocio que cierra tarde
+    # (p. ej. el turno de la 1 AM del día anterior) está ocurriendo hoy.
+    ayer_iso = (date.fromisoformat(fecha_iso) - timedelta(days=1)).isoformat()
+    params = [administrador_id, ayer_iso, fecha_iso]
     filtro = _filtro_negocio(negocio_id, params)
     reservas = conexion.execute(
         f"""
-        SELECT reservas.id, reservas.cancha_id, reservas.hora, reservas.estado_pago,
+        SELECT reservas.id, reservas.cancha_id, reservas.fecha, reservas.hora, reservas.estado_pago,
                COALESCE(reservas.es_bloqueo, 0) AS es_bloqueo,
                COALESCE(NULLIF(reservas.cliente_nombre, ''), NULLIF(reservas.nombre_reserva, ''), 'Cliente') AS cliente,
-               canchas.nombre AS cancha
+               canchas.nombre AS cancha,
+               negocios.hora_apertura AS hora_apertura, negocios.hora_cierre AS hora_cierre
         FROM reservas JOIN canchas ON canchas.id = reservas.cancha_id
-        WHERE canchas.administrador_id = ? AND reservas.fecha = ?
+        LEFT JOIN negocios ON negocios.id = canchas.negocio_id
+        WHERE canchas.administrador_id = ? AND reservas.fecha IN (?, ?)
           AND reservas.estado IN ('confirmada', 'pendiente'){filtro}
-        ORDER BY reservas.hora
+        ORDER BY reservas.fecha, reservas.hora
         """,
         params,
     ).fetchall()
     bloqueos = conexion.execute(
-        "SELECT cancha_id FROM horarios WHERE fecha = ? AND substr(hora, 1, 2) = ? AND bloqueado = 1",
-        (fecha_iso, hora_hm[:2]),
+        """
+        SELECT horarios.cancha_id, horarios.fecha, horarios.hora,
+               negocios.hora_apertura AS hora_apertura, negocios.hora_cierre AS hora_cierre
+        FROM horarios
+        JOIN canchas ON canchas.id = horarios.cancha_id
+        LEFT JOIN negocios ON negocios.id = canchas.negocio_id
+        WHERE horarios.fecha IN (?, ?) AND horarios.bloqueado = 1
+        """,
+        (ayer_iso, fecha_iso),
     ).fetchall()
     conexion.close()
 
+    hora_ahora = fecha_hora_colombia(fecha_iso, f"{hora_hm[:2]}:00")
+
+    def inicio(fila):
+        try:
+            return inicio_turno_fila(fila)
+        except ValueError:
+            return None
+
     ids_canchas = {c["id"] for c in canchas}
-    ocupadas_ahora = {r["cancha_id"] for r in reservas if r["hora"][:2] == hora_hm[:2]}
-    ocupadas_ahora |= {b["cancha_id"] for b in bloqueos if b["cancha_id"] in ids_canchas}
-    activas = [r for r in reservas if not r["es_bloqueo"]]
-    proximas = [dict(r) for r in activas if r["hora"][:2] >= hora_hm[:2]][:6]
+    # Reservas del día: las de hoy y la madrugada de ayer que todavía no termina.
+    del_dia = [
+        (inicio(r), r) for r in reservas
+        if r["fecha"] == fecha_iso or (inicio(r) and inicio(r) >= hora_ahora)
+    ]
+    del_dia = [(dt, r) for dt, r in del_dia if dt is not None]
+    del_dia.sort(key=lambda par: par[0])
+    ocupadas_ahora = {r["cancha_id"] for dt, r in del_dia if dt == hora_ahora}
+    ocupadas_ahora |= {b["cancha_id"] for b in bloqueos
+                       if b["cancha_id"] in ids_canchas and inicio(b) == hora_ahora}
+    activas = [(dt, r) for dt, r in del_dia if not r["es_bloqueo"]]
+    proximas = [dict(r) for dt, r in activas if dt >= hora_ahora][:6]
+    activas = [r for _dt, r in activas]
     return {
         "reservas_activas": len(activas),
         "total_canchas": len(canchas),

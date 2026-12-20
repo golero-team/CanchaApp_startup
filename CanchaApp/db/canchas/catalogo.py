@@ -2,7 +2,7 @@
 
 from datetime import timedelta
 from CanchaApp.config import (
-    HORAS_DISPONIBLES,
+    HORAS_POR_DEFECTO,
     ahora_colombia,
     hoy_colombia,
 )
@@ -170,7 +170,7 @@ def obtener_todas_las_canchas(
                 WHERE h.cancha_id = canchas.id AND h.fecha = ? AND h.bloqueado = 1
             ) < ?
         """
-        parametros.extend([fecha, fecha, len(HORAS_DISPONIBLES)])
+        parametros.extend([fecha, fecha, len(HORAS_POR_DEFECTO)])
 
     consulta += " ORDER BY canchas.id DESC"
     canchas = conexion.execute(consulta, parametros).fetchall()

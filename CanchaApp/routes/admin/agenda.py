@@ -8,6 +8,7 @@ from flask import flash, jsonify, redirect, request, session, url_for
 from CanchaApp.config import (
     GRACIA_AGENDAR_MIN,
     HORAS_DISPONIBLES,
+    HORAS_POR_DEFECTO,
     METODOS_PAGO,
     ahora_colombia,
     hoy_colombia,
@@ -17,6 +18,7 @@ from CanchaApp.config import (
 from CanchaApp.db import errors as sqlite3
 from CanchaApp.db.agenda import crear_reserva_fija, finalizar_reserva_fija
 from CanchaApp.db.canchas import (
+    negocio_horario,
     alternar_bloqueo_turno,
     cancelar_reserva,
     marcar_no_asistio,
@@ -24,7 +26,7 @@ from CanchaApp.db.canchas import (
 )
 from CanchaApp.db.connection import obtener_conexion
 from CanchaApp.db.partidos import crear_notificacion
-from CanchaApp.horas import formato_12h
+from CanchaApp.horas import formato_12h, horas_del_horario, minutos_operativos
 from CanchaApp.security import requiere_rol
 
 from .common import (
@@ -103,7 +105,7 @@ def agendar_manual():
         flash("Datos de turno no válidos.", "error")
         return redirect(_volver_agenda(None, fecha))
 
-    error_fecha = _error_turno_futuro(fecha, hora, gracia_min=GRACIA_AGENDAR_MIN)
+    error_fecha = _error_turno_futuro(fecha, hora, gracia_min=GRACIA_AGENDAR_MIN, cancha_id=int(cancha_id))
     if error_fecha:
         flash(error_fecha, "error")
         return redirect(_volver_agenda(int(cancha_id), fecha))
@@ -197,12 +199,15 @@ def extender_reserva_admin(reserva_id):
     if reserva["estado"] not in ("confirmada", "pendiente"):
         flash("Solo se puede agregar una hora a una reserva activa.", "error")
         return redirect(destino)
+    apertura, cierre = negocio_horario(cancha_id=reserva["cancha_id"])
+    horas_dia = horas_del_horario(apertura, cierre, HORAS_POR_DEFECTO)
     try:
-        siguiente = HORAS_DISPONIBLES[HORAS_DISPONIBLES.index(reserva["hora"]) + 1]
+        siguiente = horas_dia[horas_dia.index(reserva["hora"]) + 1]
     except (ValueError, IndexError):
         flash("No hay una hora siguiente dentro del horario del día.", "error")
         return redirect(destino)
-    error_fecha = _error_turno_futuro(reserva["fecha"], siguiente, gracia_min=GRACIA_AGENDAR_MIN)
+    error_fecha = _error_turno_futuro(reserva["fecha"], siguiente, gracia_min=GRACIA_AGENDAR_MIN,
+                                      cancha_id=reserva["cancha_id"])
     if error_fecha:
         flash(error_fecha, "error")
         return redirect(destino)
@@ -318,7 +323,7 @@ def bloquear_turno_agenda():
         flash("No puedes bloquear turnos de una cancha que no te pertenece.", "error")
         return redirect(url_for("admin.panel_administrador"))
 
-    error_fecha = _error_turno_futuro(fecha, hora)
+    error_fecha = _error_turno_futuro(fecha, hora, cancha_id=int(cancha_id))
     if error_fecha:
         flash(error_fecha, "error")
         return redirect(_volver_agenda(int(cancha_id), fecha))
@@ -357,11 +362,6 @@ def bloquear_rango_agenda():
     if hora_desde not in HORAS_DISPONIBLES or hora_hasta not in HORAS_DISPONIBLES:
         flash("Selecciona horas válidas dentro del horario de atención.", "error")
         return redirect(destino)
-    idx_desde = HORAS_DISPONIBLES.index(hora_desde)
-    idx_hasta = HORAS_DISPONIBLES.index(hora_hasta)
-    if idx_hasta < idx_desde:
-        idx_desde, idx_hasta = idx_hasta, idx_desde
-    horas = HORAS_DISPONIBLES[idx_desde:idx_hasta + 1]
 
     canchas = _canchas_activas(dueno_id, negocio_empleado_id)
     if not todas:
@@ -378,6 +378,25 @@ def bloquear_rango_agenda():
 
     fechas = [desde_dt + timedelta(days=i) for i in range((hasta_dt - desde_dt).days + 1)]
     ids_canchas = [c["id"] for c in canchas]
+    # Horas a bloquear en cada cancha, en el orden de su día operativo: si el negocio
+    # cierra de madrugada, "de 10 PM a 2 AM" incluye 22, 23, 00 y 01.
+    horas_por_cancha = {}
+    for cancha_id_c in ids_canchas:
+        apertura, cierre = negocio_horario(cancha_id=cancha_id_c)
+        op_desde = minutos_operativos(hora_desde, apertura, cierre)
+        op_hasta = minutos_operativos(hora_hasta, apertura, cierre)
+        if op_hasta < op_desde:
+            op_desde, op_hasta = op_hasta, op_desde
+        horas_por_cancha[cancha_id_c] = [
+            h for h in horas_del_horario(apertura, cierre, HORAS_POR_DEFECTO)
+            if op_desde <= minutos_operativos(h, apertura, cierre) <= op_hasta
+        ]
+    horas = []
+    for lista in horas_por_cancha.values():
+        horas.extend(h for h in lista if h not in horas)
+    if not horas:
+        flash("Esas horas están fuera del horario de atención.", "error")
+        return redirect(destino)
     marcas = ",".join("?" for _ in ids_canchas)
     conexion = obtener_conexion()
     try:
@@ -388,7 +407,7 @@ def bloquear_rango_agenda():
         for dia in fechas:
             fecha_iso = dia.isoformat()
             for cancha_id_c in ids_canchas:
-                for hora in horas:
+                for hora in horas_por_cancha[cancha_id_c]:
                     activa = cursor.execute(
                         "SELECT id FROM reservas WHERE cancha_id=? AND fecha=? AND hora=? "
                         "AND estado IN ('confirmada','pendiente')",
@@ -417,7 +436,7 @@ def bloquear_rango_agenda():
 
         afectadas = cursor.execute(
             f"""
-            SELECT reservas.id, reservas.fecha, reservas.hora,
+            SELECT reservas.id, reservas.cancha_id, reservas.fecha, reservas.hora,
                    COALESCE(reservas.cliente_nombre, reservas.nombre_reserva) AS nombre_cliente,
                    COALESCE(reservas.cliente_telefono, reservas.telefono_reserva, usuarios.telefono) AS telefono,
                    canchas.nombre AS cancha_nombre,
@@ -428,12 +447,12 @@ def bloquear_rango_agenda():
             JOIN usuarios ON reservas.usuario_id = usuarios.id
             WHERE reservas.cancha_id IN ({marcas})
               AND reservas.fecha BETWEEN ? AND ?
-              AND reservas.hora BETWEEN ? AND ?
               AND reservas.estado IN ('confirmada','pendiente')
             ORDER BY reservas.fecha ASC, reservas.hora ASC
             """,
-            ids_canchas + [desde_dt.isoformat(), hasta_dt.isoformat(), horas[0], horas[-1]],
+            ids_canchas + [desde_dt.isoformat(), hasta_dt.isoformat()],
         ).fetchall()
+        afectadas = [r for r in afectadas if r["hora"] in horas_por_cancha.get(r["cancha_id"], ())]
         conexion.commit()
     except sqlite3.OperationalError:
         conexion.rollback()

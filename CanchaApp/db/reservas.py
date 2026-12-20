@@ -2,18 +2,19 @@
 
 from datetime import timedelta
 
-from CanchaApp.config import ahora_colombia, fecha_hora_colombia
+from CanchaApp.config import ahora_colombia, inicio_turno_fila
 from CanchaApp.db.connection import obtener_conexion
 
 
 ESTADOS_NO_CALIFICABLES = {"cancelada", "no_asistio"}
 
 
-def reserva_finalizada(fecha_iso, hora_hm, ahora=None):
-    """True cuando el turno de 1 hora ya terminó."""
+def reserva_finalizada(fecha_iso, hora_hm, ahora=None, apertura="", cierre=""):
+    """True cuando el turno de 1 hora ya terminó (con el horario, la madrugada es del día siguiente)."""
     ahora = ahora or ahora_colombia()
     try:
-        fin_turno = fecha_hora_colombia(fecha_iso, hora_hm) + timedelta(hours=1)
+        fila = {"fecha": fecha_iso, "hora": hora_hm, "hora_apertura": apertura, "hora_cierre": cierre}
+        fin_turno = inicio_turno_fila(fila) + timedelta(hours=1)
     except Exception:
         return False
     return fin_turno <= ahora
@@ -26,7 +27,14 @@ def puede_calificar_reserva(reserva, ahora=None):
     estado = str(reserva["estado"] or "").strip().lower()
     if estado in ESTADOS_NO_CALIFICABLES:
         return False, "No puedes calificar una reserva cancelada o marcada como no asistió."
-    if not reserva_finalizada(reserva["fecha"], reserva["hora"], ahora=ahora):
+    def leer(clave):
+        try:
+            return reserva[clave] or ""
+        except (KeyError, IndexError):
+            return ""
+
+    if not reserva_finalizada(reserva["fecha"], reserva["hora"], ahora=ahora,
+                              apertura=leer("hora_apertura"), cierre=leer("hora_cierre")):
         return False, "Podrás calificar cuando el turno haya finalizado."
     if reserva.get("calificacion_id"):
         return False, "Esta reserva ya fue calificada."
@@ -67,9 +75,10 @@ def crear_calificacion_reserva(reserva_id, usuario_id, estrellas, comentario="")
         reserva = conexion.execute(
             """
             SELECT reservas.id, reservas.usuario_id, reservas.cancha_id, reservas.fecha, reservas.hora, reservas.estado,
-                   canchas.negocio_id
+                   canchas.negocio_id, negocios.hora_apertura, negocios.hora_cierre
             FROM reservas
             JOIN canchas ON canchas.id = reservas.cancha_id
+            LEFT JOIN negocios ON negocios.id = canchas.negocio_id
             WHERE reservas.id = ?
             """,
             (reserva_id,),

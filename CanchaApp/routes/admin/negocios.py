@@ -7,7 +7,7 @@ from flask import flash, redirect, render_template, request, session, url_for
 from CanchaApp.config import (
     DEPORTES_CATALOGO,
     DIAS_SEMANA,
-    HORAS_DISPONIBLES,
+    HORAS_POR_DEFECTO,
     METODOS_PAGO,
     MODALIDADES_POR_DEPORTE,
     TIPOS_CANCHA,
@@ -20,7 +20,8 @@ from CanchaApp.db.agenda import (
     sugerir_clientes_admin,
 )
 from CanchaApp.db.caja import obtener_cierre_caja, obtener_resumen_operativo
-from CanchaApp.db.canchas import obtener_agenda_dia, obtener_parrilla_horaria
+from CanchaApp.db.canchas import negocio_horario, obtener_agenda_dia, obtener_parrilla_horaria
+from CanchaApp.horas import es_madrugada, horas_del_horario, minutos_operativos, turno_dentro_horario
 from CanchaApp.db.negocios import (
     actualizar_negocio,
     crear_negocio,
@@ -75,9 +76,25 @@ def panel_administrador():
     # Vista General y dentro de una cancha siempre se muestra la lista).
     mis_canchas = _canchas_del_operador(admin_id, negocio_empleado_id)
     canchas_activas = _canchas_activas(admin_id, negocio_empleado_id)
-    hoy = hoy_colombia()
-    fecha_hoy = hoy.isoformat()
+    hoy_calendario = hoy_colombia()
     hora_actual = ahora_colombia().strftime("%H:%M")
+    # Día operativo: si un negocio cierra de madrugada (p. ej. 16:00 a 03:00) y ahora
+    # es la 1 AM, el turno en curso pertenece a la agenda de ayer, que sigue siendo "hoy".
+    hoy = hoy_calendario
+    # Horas para las listas (reservas fijas, bloqueo por rango): las de los horarios
+    # de los negocios del operador, en orden del día operativo.
+    horas_operador = []
+    orden_horas = {}
+    for negocio_id_c in sorted({c["negocio_id"] for c in mis_canchas if c["negocio_id"]}):
+        apertura, cierre = negocio_horario(negocio_id=negocio_id_c)
+        if es_madrugada(hora_actual, apertura, cierre) and turno_dentro_horario(hora_actual, apertura, cierre):
+            hoy = hoy_calendario - timedelta(days=1)
+        for h in horas_del_horario(apertura, cierre, HORAS_POR_DEFECTO):
+            if h not in orden_horas:
+                horas_operador.append(h)
+                orden_horas[h] = minutos_operativos(h, apertura, cierre)
+    horas_operador.sort(key=lambda h: orden_horas[h])
+    fecha_hoy = hoy.isoformat()
 
     cancha_id_param = request.args.get("cancha_id", "").strip()
     cancha_activa = None
@@ -173,9 +190,11 @@ def panel_administrador():
     # Vista General: resumen operativo de HOY visible al entrar (sin submenús).
     vista_general = None
     if tab_activo == "agenda" and not cancha_activa and canchas_activas:
-        vista_general = obtener_resumen_operativo(admin_id, fecha_hoy, hora_actual, negocio_id=negocio_empleado_id)
+        vista_general = obtener_resumen_operativo(
+            admin_id, hoy_calendario.isoformat(), hora_actual, negocio_id=negocio_empleado_id
+        )
         caja_hoy = obtener_cierre_caja(
-            admin_id, fecha_hoy, negocio_id=negocio_empleado_id,
+            admin_id, hoy_calendario.isoformat(), negocio_id=negocio_empleado_id,
             registrado_por=session["usuario_id"] if es_empleado else None,
         )
         vista_general["recibido_hoy"] = caja_hoy["neto_caja"]
@@ -216,7 +235,7 @@ def panel_administrador():
         recordatorios_pend=recordatorios_pend,
         choques_fija=choques_fija,
         dias_semana=DIAS_SEMANA,
-        horas_disponibles=HORAS_DISPONIBLES,
+        horas_disponibles=horas_operador or HORAS_POR_DEFECTO,
         metodos_pago=METODOS_PAGO,
         deportes_catalogo=DEPORTES_CATALOGO,
         modalidades_por_deporte=MODALIDADES_POR_DEPORTE,

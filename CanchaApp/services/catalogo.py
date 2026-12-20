@@ -2,12 +2,13 @@
 
 from datetime import timedelta
 
-from CanchaApp.config import HORAS_DISPONIBLES, ahora_colombia, fecha_hora_colombia
+from CanchaApp.config import HORAS_POR_DEFECTO, ahora_colombia, fecha_hora_colombia
+from CanchaApp.horas import horas_del_horario
 from CanchaApp.db.canchas.catalogo import cargar_catalogo
 
 
 def enriquecer_canchas(canchas, fecha_hoy, favoritos_ids, deporte_contexto=None):
-    from CanchaApp.db.canchas import _turno_dentro_horario, enriquecer_cancha
+    from CanchaApp.db.canchas import enriquecer_cancha
 
     canchas = list(canchas)
     ahora = ahora_colombia()
@@ -17,11 +18,11 @@ def enriquecer_canchas(canchas, fecha_hoy, favoritos_ids, deporte_contexto=None)
     for cancha in canchas:
         dato = datos[cancha["id"]]
         apertura, cierre = dato["horario"]
-        horas = [h for h in HORAS_DISPONIBLES if _turno_dentro_horario(h, apertura, cierre)]
+        horas = horas_del_horario(apertura, cierre, HORAS_POR_DEFECTO)
         disponibles = []
         for fecha in fechas:
             disponibles.append(sum(
-                fecha_hora_colombia(fecha, hora) > ahora
+                fecha_hora_colombia(fecha, hora, apertura, cierre) > ahora
                 and (fecha, hora) not in dato["ocupados"]
                 and (fecha, hora) not in dato["bloqueados"] for hora in horas
             ))

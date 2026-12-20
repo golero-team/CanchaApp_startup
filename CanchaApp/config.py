@@ -72,9 +72,35 @@ def hoy_colombia():
     return ahora_colombia().date()
 
 
-def fecha_hora_colombia(fecha_iso, hora_hm):
-    """Convierte fecha 'YYYY-MM-DD' y hora 'HH:MM' a datetime con zona America/Bogota."""
-    return datetime.strptime(f"{fecha_iso} {hora_hm}", "%Y-%m-%d %H:%M").replace(tzinfo=ZONA_COLOMBIA)
+def fecha_hora_colombia(fecha_iso, hora_hm, apertura="", cierre=""):
+    """Convierte fecha 'YYYY-MM-DD' y hora 'HH:MM' a datetime con zona America/Bogota.
+
+    Con el horario del negocio (apertura, cierre), un turno de madrugada de un
+    horario que cruza medianoche se ubica en el día calendario siguiente.
+    """
+    dt = datetime.strptime(f"{fecha_iso} {hora_hm}", "%Y-%m-%d %H:%M").replace(tzinfo=ZONA_COLOMBIA)
+    if apertura and cierre:
+        from CanchaApp.horas import es_madrugada
+
+        if es_madrugada(hora_hm, apertura, cierre):
+            dt += timedelta(days=1)
+    return dt
+
+
+def inicio_turno_fila(fila):
+    """Inicio real de un turno a partir de una fila con fecha, hora y (opcional) el horario del negocio.
+
+    Si la fila trae ``hora_apertura``/``hora_cierre`` del negocio y el turno es de la
+    madrugada de un horario que cruza medianoche, se ubica en el día siguiente.
+    """
+    def leer(clave):
+        try:
+            valor = fila[clave]
+        except (KeyError, IndexError, TypeError):
+            return ""
+        return valor or ""
+
+    return fecha_hora_colombia(fila["fecha"], fila["hora"], leer("hora_apertura"), leer("hora_cierre"))
 
 
 def normalizar_celular_colombiano(telefono):
@@ -97,11 +123,17 @@ def telefono_whatsapp_co(telefono):
 # pueden agendarlo (cliente que llega sin reserva). El jugador no tiene gracia.
 GRACIA_AGENDAR_MIN = 20
 
-HORAS_DISPONIBLES = [
+# Turnos que se muestran cuando el negocio no tiene horario definido.
+HORAS_POR_DEFECTO = [
     "07:00", "08:00", "09:00", "10:00", "11:00", "12:00",
     "13:00", "14:00", "15:00", "16:00", "17:00", "18:00",
     "19:00", "20:00", "21:00", "22:00",
 ]
+
+# Todas las horas en las que puede empezar un turno. Un negocio que cierra de
+# madrugada (p. ej. 16:00 a 03:00) usa también 00:00, 01:00 y 02:00. Van en orden
+# de un día de canchas (6 AM ... 11 PM, 12 AM ... 5 AM) para mostrarlas en listas.
+HORAS_DISPONIBLES = [f"{(h + 6) % 24:02d}:00" for h in range(24)]
 
 # Catálogo oficial de deportes y sus modalidades exclusivas
 DEPORTES_CATALOGO = [

@@ -3,7 +3,7 @@
 from CanchaApp.horas import formato_12h
 import logging
 
-from CanchaApp.config import HORAS_DISPONIBLES, ahora_colombia
+from CanchaApp.config import HORAS_DISPONIBLES, HORAS_POR_DEFECTO, ahora_colombia
 from CanchaApp.db import errors
 from CanchaApp.db.connection import obtener_conexion
 from CanchaApp.db.canchas.reservas import (
@@ -20,13 +20,18 @@ logger = logging.getLogger(__name__)
 def _reservar(usuario_id, cancha, fecha, inicio, duracion, nombre, telefono, *,
               origen, deporte, modalidad, cliente_id=None, estado_pago="pendiente",
               monto_abonado=0, metodo_pago="Efectivo", registrado_por=None, media_hora=False):
-    from CanchaApp.db.canchas import calcular_precio_turno, hora_dentro_horario_negocio
+    from CanchaApp.db.canchas import calcular_precio_turno, hora_dentro_horario_negocio, negocio_horario
+    from CanchaApp.horas import horas_del_horario
 
-    try:
-        indice = HORAS_DISPONIBLES.index(inicio)
-    except ValueError:
+    if inicio not in HORAS_DISPONIBLES:
         return False, "La hora seleccionada no es válida.", [], 0
-    horas = HORAS_DISPONIBLES[indice:indice + duracion]
+    # Horas seguidas en el orden del día operativo (23:00 -> 00:00 si el negocio cierra de madrugada).
+    apertura, cierre = negocio_horario(cancha_id=cancha["id"])
+    secuencia = horas_del_horario(apertura, cierre, HORAS_POR_DEFECTO)
+    if inicio not in secuencia:
+        secuencia = list(HORAS_DISPONIBLES)
+    indice = secuencia.index(inicio)
+    horas = secuencia[indice:indice + duracion]
     if len(horas) != duracion:
         mensaje = ("No hay una hora siguiente disponible para reservar 2 horas." if origen == "web"
                    else "La duración supera el horario disponible del día.")

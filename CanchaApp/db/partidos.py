@@ -3,6 +3,7 @@
 from datetime import datetime
 
 from CanchaApp.db.connection import obtener_conexion
+from CanchaApp.horas import turno_dentro_horario
 
 
 # ---------------- EQUIPOS E INTEGRANTES ----------------
@@ -555,7 +556,7 @@ def aceptar_solicitud_atomica(solicitud_id, capitan_publicador_id):
                 conexion.rollback()
                 return False, "Esta cancha ya no está disponible; acuerden otra hora o cancha", None
             if negocio and negocio["hora_apertura"] and negocio["hora_cierre"]:
-                if not (negocio["hora_apertura"] <= hora < negocio["hora_cierre"]):
+                if not turno_dentro_horario(hora, negocio["hora_apertura"], negocio["hora_cierre"]):
                     conexion.rollback()
                     return False, "Esta cancha ya fue ocupada en ese horario; acuerden otra hora o cancha", None
 

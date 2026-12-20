@@ -160,14 +160,14 @@ def crear_reserva_atomica(
         conexion.close()
 
 
-def puede_cancelar_jugador(fecha_iso, hora_hm):
+def puede_cancelar_jugador(fecha_iso, hora_hm, apertura="", cierre=""):
     """
     Valida en zona America/Bogota si un jugador puede cancelar su reserva:
     - No puede cancelar una reserva que ya pasó.
     - Debe faltar al menos HORAS_MIN_CANCELACION (3 horas) para el inicio.
     """
     ahora = ahora_colombia()
-    inicio_turno = fecha_hora_colombia(fecha_iso, hora_hm)
+    inicio_turno = fecha_hora_colombia(fecha_iso, hora_hm, apertura, cierre)
     if inicio_turno <= ahora:
         return False, "Esta reserva ya pasó y no se puede cancelar."
 
@@ -275,7 +275,8 @@ def cancelar_reserva(reserva_id, actor_rol, actor_id, motivo="", destino_abono=N
         SELECT reservas.*, CASE WHEN negocios.nombre IS NULL OR LOWER(TRIM(negocios.nombre)) = LOWER(TRIM(canchas.nombre)) THEN canchas.nombre ELSE negocios.nombre || ' · ' || canchas.nombre END AS nombre_cancha,
                canchas.administrador_id AS administrador_id,
                canchas.direccion AS direccion_cancha,
-               canchas.telefono AS telefono_cancha
+               canchas.telefono AS telefono_cancha,
+               negocios.hora_apertura AS hora_apertura, negocios.hora_cierre AS hora_cierre
         FROM reservas
         JOIN canchas ON reservas.cancha_id = canchas.id
         LEFT JOIN negocios ON canchas.negocio_id = negocios.id
@@ -296,7 +297,9 @@ def cancelar_reserva(reserva_id, actor_rol, actor_id, motivo="", destino_abono=N
         if reserva["usuario_id"] != actor_id or reserva["origen"] == "admin":
             conexion.close()
             return False, "No puedes cancelar esta reserva.", None
-        permitido, msg_error = puede_cancelar_jugador(reserva["fecha"], reserva["hora"])
+        permitido, msg_error = puede_cancelar_jugador(
+            reserva["fecha"], reserva["hora"], reserva["hora_apertura"] or "", reserva["hora_cierre"] or ""
+        )
         if not permitido:
             conexion.close()
             return False, msg_error, reserva
@@ -395,6 +398,7 @@ def obtener_reservas_por_usuario(usuario_id):
                canchas.precio AS precio_cancha,
                canchas.tipo_futbol AS tipo_futbol,
                canchas.deporte AS deporte_cancha,
+               negocios.hora_apertura AS hora_apertura, negocios.hora_cierre AS hora_cierre,
                calificaciones_cancha.id AS calificacion_id,
                calificaciones_cancha.estrellas AS calificacion_estrellas,
                calificaciones_cancha.comentario AS calificacion_comentario

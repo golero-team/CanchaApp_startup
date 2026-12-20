@@ -1,6 +1,6 @@
 """Acceso y reglas de canchas: utilidades."""
 
-from CanchaApp.horas import formato_12h
+from CanchaApp.horas import formato_12h, hora_a_minutos, hora_en_rango, turno_dentro_horario
 from urllib.parse import quote
 from CanchaApp.config import (
     metodo_pago_normalizado,
@@ -56,39 +56,22 @@ def construir_enlace_comprobante_whatsapp(
 
 def _hora_a_minutos(hora_hm):
     """'HH:MM' -> minutos desde medianoche, o None si no es válido."""
-    try:
-        h, m = str(hora_hm).strip().split(":")
-        return int(h) * 60 + int(m)
-    except (ValueError, AttributeError):
-        return None
+    return hora_a_minutos(hora_hm)
 
 
 def _hora_dentro(hora_hm, inicio, fin):
-    """True si inicio <= hora_hm <= fin (strings HH:MM; vacíos se ignoran)."""
-    if not inicio or not fin:
-        return False
-    h = _hora_a_minutos(hora_hm)
-    i = _hora_a_minutos(inicio)
-    f = _hora_a_minutos(fin)
-    if h is None or i is None or f is None:
-        return False
-    return i <= h <= f
+    """True si inicio <= hora_hm <= fin (vacíos se ignoran; fin < inicio cruza medianoche)."""
+    return hora_en_rango(hora_hm, inicio, fin)
 
 
 def _turno_dentro_horario(hora_hm, apertura, cierre):
     """True si un turno de 1 hora que empieza en hora_hm cabe en el horario del negocio.
 
     La apertura es inclusiva y el cierre exclusivo: si el negocio cierra a las 22:00,
-    el último turno es el de las 21:00. Sin horario definido, cualquier hora vale.
+    el último turno es el de las 21:00. Si cierra a las 03:00 (cruza medianoche),
+    el último es el de las 02:00. Sin horario definido, cualquier hora vale.
     """
-    if not apertura or not cierre:
-        return True
-    h = _hora_a_minutos(hora_hm)
-    i = _hora_a_minutos(apertura)
-    f = _hora_a_minutos(cierre)
-    if h is None or i is None or f is None:
-        return False
-    return i <= h < f
+    return turno_dentro_horario(hora_hm, apertura, cierre)
 
 
 def _valor(fila, clave, defecto=""):

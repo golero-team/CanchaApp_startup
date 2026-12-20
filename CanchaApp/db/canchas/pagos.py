@@ -4,7 +4,7 @@ from CanchaApp.db import errors as sqlite3
 from CanchaApp.config import (
     METODOS_PAGO,
     ahora_colombia,
-    fecha_hora_colombia,
+    inicio_turno_fila,
 )
 from CanchaApp.db.connection import obtener_conexion
 from .utilidades import _solo_digitos
@@ -119,6 +119,7 @@ def marcar_no_asistio(reserva_id, actor_rol, actor_id):
             SELECT reservas.*, canchas.administrador_id AS administrador_id,
                    canchas.negocio_id AS negocio_id, canchas.nombre AS cancha_nombre,
                    negocios.nombre AS negocio_nombre,
+                   negocios.hora_apertura AS hora_apertura, negocios.hora_cierre AS hora_cierre,
                    usuarios.nombre AS nombre_usuario, usuarios.telefono AS telefono_usuario
             FROM reservas
             JOIN canchas ON reservas.cancha_id = canchas.id
@@ -153,7 +154,7 @@ def marcar_no_asistio(reserva_id, actor_rol, actor_id):
             return False, "Esta reserva ya no está activa.", {}
 
         try:
-            turno_empezo = fecha_hora_colombia(reserva["fecha"], reserva["hora"]) <= ahora_colombia()
+            turno_empezo = inicio_turno_fila(reserva) <= ahora_colombia()
         except ValueError:
             turno_empezo = False
         if not turno_empezo:

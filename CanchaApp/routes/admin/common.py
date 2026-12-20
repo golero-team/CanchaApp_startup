@@ -9,7 +9,7 @@ from CanchaApp.config import (
     DEPORTES_CATALOGO,
     DEPORTES_NOMBRES,
     DIAS_SEMANA,
-    HORAS_DISPONIBLES,
+    HORAS_POR_DEFECTO,
     IMAGENES_PREDETERMINADAS,
     MODALIDADES_POR_DEPORTE,
     SUPERFICIE_POR_DEPORTE,
@@ -27,6 +27,7 @@ from CanchaApp.db.agenda import (
 )
 from CanchaApp.db.canchas import (
     agregar_foto_cancha,
+    negocio_horario,
     obtener_agenda_dia,
     obtener_cancha_por_id,
     obtener_canchas_por_administrador,
@@ -50,6 +51,7 @@ from CanchaApp.db.reservas import (
 from CanchaApp.db.usuarios import (
     obtener_dueno_y_negocio_empleado,
 )
+from CanchaApp.horas import cruza_medianoche, formato_12h, horas_del_horario, minutos_operativos
 from CanchaApp.maps_util import es_enlace_google_maps, extraer_coordenadas_google_maps
 from CanchaApp.media import guardar_imagen_subida
 
@@ -62,7 +64,7 @@ NOMBRES_DIA = {idx: nombre for idx, nombre, _ in DIAS_SEMANA}
 ABREV_DIA = {idx: abrev for idx, _, abrev in DIAS_SEMANA}
 
 
-def _error_turno_futuro(fecha_iso, hora_hm, gracia_min=0):
+def _error_turno_futuro(fecha_iso, hora_hm, gracia_min=0, cancha_id=None):
     """Valida en el servidor que el turno tenga fecha real y no haya empezado. None si está bien.
 
     Con gracia_min > 0 se acepta un turno que empezó hace menos de esos minutos
@@ -73,7 +75,9 @@ def _error_turno_futuro(fecha_iso, hora_hm, gracia_min=0):
     from CanchaApp.config import ahora_colombia, fecha_hora_colombia
 
     try:
-        inicio = fecha_hora_colombia(fecha_iso, hora_hm)
+        apertura, cierre = negocio_horario(cancha_id=cancha_id) if cancha_id else ("", "")
+        # La madrugada de un negocio que cierra tarde es del día calendario siguiente.
+        inicio = fecha_hora_colombia(fecha_iso, hora_hm, apertura, cierre)
     except (TypeError, ValueError):
         return "La fecha del turno no es válida."
     ahora = ahora_colombia()
@@ -194,8 +198,9 @@ def _validar_horario_negocio(apertura, cierre):
     ci = _hm_a_min(cierre)
     if ap is None or ci is None:
         return "El horario del negocio no es válido."
-    if ci <= ap:
-        return "La hora de cierre del negocio debe ser mayor que la hora de apertura."
+    if ci == ap:
+        return "La hora de cierre del negocio debe ser distinta de la hora de apertura."
+    # Si el cierre es menor que la apertura, el negocio cierra de madrugada (p. ej. 16:00 a 03:00).
     return None
 
 
@@ -205,28 +210,37 @@ def _validar_franjas(apertura, cierre, f1i, f1f, f2i, f2f, precio2_texto):
     if error_horario:
         return error_horario
 
-    ap = _hm_a_min(apertura)
-    ci = _hm_a_min(cierre)
     rango = _texto_rango_negocio(apertura, cierre)
+    tiene_horario = bool(apertura and cierre)
+    ap_op = minutos_operativos(apertura, apertura, cierre) if tiene_horario else None
+    ci_op = (minutos_operativos(cierre, apertura, cierre) if tiene_horario else None)
+    if tiene_horario and cruza_medianoche(apertura, cierre):
+        ci_op = _hm_a_min(cierre) + 24 * 60
 
-    def dentro(h):
-        m = _hm_a_min(h)
-        if m is None:
-            return False
-        if ap is not None and ci is not None:
-            return ap <= m <= ci
-        return True
+    def operativo(h):
+        # Minutos dentro del día operativo: con horario 16:00 a 03:00, las 01:00 valen 25:00.
+        return minutos_operativos(h, apertura, cierre) if tiene_horario else _hm_a_min(h)
 
     def validar_par(inicio, fin, etiqueta):
         if not (inicio and fin):
             return f"Completa inicio y fin de {etiqueta}."
-        mi = _hm_a_min(inicio)
-        mf = _hm_a_min(fin)
-        if mi is None or mf is None:
+        if _hm_a_min(inicio) is None or _hm_a_min(fin) is None:
             return f"El horario de {etiqueta} no es válido."
+        mi = operativo(inicio)
+        mf = operativo(fin)
+        if tiene_horario and cruza_medianoche(apertura, cierre) and _hm_a_min(fin) == _hm_a_min(apertura):
+            mf += 24 * 60  # la franja termina justo a la hora de apertura del día siguiente
+        if not tiene_horario and mf < mi:
+            mf += 24 * 60  # sin horario del negocio, una franja de 6 PM a 2 AM cruza medianoche
+        if tiene_horario and not (ap_op <= mi < ci_op):
+            return f"El horario de la cancha debe estar dentro del horario del negocio{rango}."
         if mf <= mi:
+            if tiene_horario and not cruza_medianoche(apertura, cierre) and _hm_a_min(fin) < _hm_a_min(inicio):
+                return (f"La cancha no puede cerrar de madrugada porque el negocio cierra a las "
+                        f"{formato_12h(cierre)}. Primero cambia la hora de cierre del negocio "
+                        "(Editar negocio) a la hora en que cierran, por ejemplo 3:00 AM.")
             return "La hora de cierre de la cancha debe ser mayor que la hora de apertura."
-        if not dentro(inicio) or not dentro(fin):
+        if tiene_horario and mf > ci_op:
             return f"El horario de la cancha debe estar dentro del horario del negocio{rango}."
         return None
 
@@ -478,7 +492,9 @@ def _contexto_panel_negocio(negocio, admin_id, abrir_nueva_cancha=False, abrir_e
         "abrir_nueva_cancha": abrir_nueva_cancha,
         "abrir_editar_negocio": abrir_editar_negocio,
         "dias_semana": DIAS_SEMANA,
-        "horas_disponibles": HORAS_DISPONIBLES,
+        "horas_disponibles": horas_del_horario(
+            _campo(negocio, "hora_apertura"), _campo(negocio, "hora_cierre"), HORAS_POR_DEFECTO
+        ),
         "deportes_catalogo": DEPORTES_CATALOGO,
         "modalidades_por_deporte": MODALIDADES_POR_DEPORTE,
         "tipos_cancha": TIPOS_CANCHA,
@@ -580,10 +596,8 @@ def _leer_filtros_reporte(admin_id):
 
 
 def _horas_operativas_negocio(apertura, cierre):
-    """Franjas de HORAS_DISPONIBLES dentro del horario del negocio (sin rango -> todas)."""
-    if not apertura or not cierre:
-        return list(HORAS_DISPONIBLES)
-    return [h for h in HORAS_DISPONIBLES if apertura <= h < cierre]
+    """Turnos del horario del negocio en orden del día operativo (sin rango -> horario por defecto)."""
+    return horas_del_horario(apertura, cierre, HORAS_POR_DEFECTO)
 
 
 def _construir_analisis_canchas(admin_id, canchas, modo, periodo, cancha_sel_id,

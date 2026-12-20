@@ -18,6 +18,7 @@ from CanchaApp.config import (
 from CanchaApp.db.canchas import (
     cancelar_reserva,
     crear_reserva_atomica,
+    negocio_horario,
     obtener_cancha_por_id,
     obtener_reservas_por_usuario,
     puede_cancelar_jugador,
@@ -81,7 +82,8 @@ def solicitar_reserva():
 
     # Verificar en hora de Colombia que el turno sea futuro
     try:
-        if fecha_hora_colombia(fecha, hora) <= ahora_colombia():
+        apertura, cierre = negocio_horario(cancha_id=cancha_id_num)
+        if fecha_hora_colombia(fecha, hora, apertura, cierre) <= ahora_colombia():
             flash("No puedes reservar un turno que ya pasó.", "error")
             return redirect(destino)
     except ValueError:
@@ -172,16 +174,21 @@ def mis_reservas():
     historial = []
     for r in todas:
         estado_efectivo = "confirmada" if r["estado"] == "pendiente" else r["estado"]
-        dt_turno = fecha_hora_colombia(r["fecha"], r["hora"])
+        apertura, cierre = r["hora_apertura"] or "", r["hora_cierre"] or ""
+        dt_turno = fecha_hora_colombia(r["fecha"], r["hora"], apertura, cierre)
         es_futura_activa = estado_efectivo == "confirmada" and dt_turno > ahora
 
-        puede_canc, motivo_no_canc = puede_cancelar_jugador(r["fecha"], r["hora"]) if es_futura_activa else (False, "")
+        puede_canc, motivo_no_canc = (
+            puede_cancelar_jugador(r["fecha"], r["hora"], apertura, cierre) if es_futura_activa else (False, "")
+        )
         calificacion_id = r["calificacion_id"] if "calificacion_id" in r.keys() else None
         puede_calificar, _ = puede_calificar_reserva(
             {
                 "estado": estado_efectivo,
                 "fecha": r["fecha"],
                 "hora": r["hora"],
+                "hora_apertura": apertura,
+                "hora_cierre": cierre,
                 "calificacion_id": calificacion_id,
             },
             ahora=ahora,

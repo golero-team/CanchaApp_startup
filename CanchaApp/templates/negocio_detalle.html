@@ -1157,6 +1157,7 @@
     // Horario maestro del negocio, capturado desde el propio panel.
     var NEGOCIO_APERTURA = {{ (negocio.hora_apertura or '') | tojson }};
     var NEGOCIO_CIERRE = {{ (negocio.hora_cierre or '') | tojson }};
+    var NEGOCIO_CIERRE_TEXTO = {{ (negocio.hora_cierre | formato_12h if negocio.hora_cierre else '') | tojson }};
 
     function horaAMinutos(valor) {
         if (!valor || valor.indexOf(":") === -1) return null;
@@ -1205,6 +1206,12 @@
         ];
         var ap = horaAMinutos(NEGOCIO_APERTURA);
         var ci = horaAMinutos(NEGOCIO_CIERRE);
+        // Horario que cruza medianoche (p. ej. 4:00 PM a 3:00 AM): la madrugada cuenta como +24 h.
+        var cruza = ap !== null && ci !== null && ci < ap;
+        if (cruza) ci += 24 * 60;
+        function operativo(min) {
+            return (cruza && min < ap) ? min + 24 * 60 : min;
+        }
 
         for (var i = 0; i < pares.length; i++) {
             var par = pares[i];
@@ -1228,11 +1235,30 @@
                 mostrarAlertaModal(alertId, "El horario de " + par.nombre + " no es válido.", par.ini, enfocar);
                 return false;
             }
+            var finEsApertura = cruza && mf === ap;
+            mi = operativo(mi);
+            mf = operativo(mf);
+            if (finEsApertura) mf += 24 * 60;
+            if ((ap === null || ci === null) && mf < mi) mf += 24 * 60;
 
-            if (mf <= mi) {
+            if (ap !== null && ci !== null && (mi < ap || mi >= ci)) {
                 mostrarAlertaModal(
                     alertId,
-                    "La hora de cierre de la cancha debe ser mayor que la hora de apertura.",
+                    "El horario de la cancha debe estar dentro del horario del negocio" + rangoNegocioTexto() + ".",
+                    par.ini,
+                    enfocar
+                );
+                return false;
+            }
+
+            if (mf <= mi) {
+                var negocioCierraAntes = ap !== null && ci !== null && !cruza && horaAMinutos(vf) < horaAMinutos(vi);
+                mostrarAlertaModal(
+                    alertId,
+                    negocioCierraAntes
+                        ? "La cancha no puede cerrar de madrugada porque el negocio cierra a las " + NEGOCIO_CIERRE_TEXTO +
+                          ". Primero cambia la hora de cierre del negocio (Editar negocio) a la hora en que cierran, por ejemplo 3:00 AM."
+                        : "La hora de cierre de la cancha debe ser mayor que la hora de apertura.",
                     par.fin,
                     enfocar
                 );
@@ -1326,10 +1352,11 @@
                 mostrarAlertaModal("alerta-negocio-horario", "El horario del negocio no es válido.", ci, enfocar);
                 return false;
             }
-            if (mc <= ma) {
+            // Un cierre menor que la apertura es válido: el negocio cierra de madrugada (p. ej. 3:00 AM).
+            if (mc === ma) {
                 mostrarAlertaModal(
                     "alerta-negocio-horario",
-                    "La hora de cierre del negocio debe ser mayor que la hora de apertura.",
+                    "La hora de cierre del negocio debe ser distinta de la hora de apertura.",
                     ci,
                     enfocar
                 );

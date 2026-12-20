@@ -2,16 +2,17 @@
 
 from datetime import timedelta
 
-from CanchaApp.horas import formato_12h
+from CanchaApp.horas import formato_12h, horas_del_horario, minutos_operativos
 from CanchaApp.db import errors as sqlite3
 from CanchaApp.config import (
     GRACIA_AGENDAR_MIN,
     HORAS_DISPONIBLES,
+    HORAS_POR_DEFECTO,
     ahora_colombia,
     fecha_hora_colombia,
 )
 from CanchaApp.db.connection import obtener_conexion
-from .utilidades import _cobrado_de_reserva, _turno_dentro_horario, _mapa_red_flags_negocio, _pagos_por_reserva, _red_flag_de_reserva, construir_enlace_comprobante_whatsapp
+from .utilidades import _cobrado_de_reserva, _mapa_red_flags_negocio, _pagos_por_reserva, _red_flag_de_reserva, construir_enlace_comprobante_whatsapp
 from .tarifas import calcular_precios_turnos
 
 
@@ -41,13 +42,13 @@ def obtener_agenda_dia(cancha_id, fecha_iso):
     nombre_negocio = cancha["negocio_nombre"] or cancha["cancha_nombre"] or "Golero"
 
     # Filtrar franjas al horario maestro del negocio [hora_apertura, hora_cierre]
-    horas_rango = list(HORAS_DISPONIBLES)
+    # Si cierra de madrugada (p. ej. 16:00 a 03:00) los turnos 00:00-02:00 van al final de este día.
+    _ap = _ci = ""
     if negocio_id is not None:
         _n = conexion.execute("SELECT hora_apertura, hora_cierre FROM negocios WHERE id = ?", (negocio_id,)).fetchone()
         _ap = (_n["hora_apertura"] or "") if _n else ""
         _ci = (_n["hora_cierre"] or "") if _n else ""
-        if _ap and _ci:
-            horas_rango = [h for h in HORAS_DISPONIBLES if _turno_dentro_horario(h, _ap, _ci)]
+    horas_rango = horas_del_horario(_ap, _ci, HORAS_POR_DEFECTO)
 
     bloqueos = {
         h["hora"]: h["id"]
@@ -88,7 +89,7 @@ def obtener_agenda_dia(cancha_id, fecha_iso):
     precios = calcular_precios_turnos(cancha_id, fecha_iso, horas_rango, precio_base, conexion)
     for hora in horas_rango:
         precio_turno = precios[hora]
-        dt_turno = fecha_hora_colombia(fecha_iso, hora)
+        dt_turno = fecha_hora_colombia(fecha_iso, hora, _ap, _ci)
         pasado = dt_turno <= ahora
         # El operador puede agendar un turno que empezó hace poco (cliente sin reserva).
         en_gracia = pasado and ahora <= dt_turno + timedelta(minutes=GRACIA_AGENDAR_MIN)
@@ -188,16 +189,20 @@ def obtener_parrilla_horaria(administrador_id, fecha_iso, negocio_id=None, canch
         return {"canchas": [], "horas": [], "filas": [], "fecha": fecha_iso, "agendas": {}}
 
     horas = []
+    orden = {}
     for c in canchas:
         apertura = c["hora_apertura"] or ""
         cierre = c["hora_cierre"] or ""
         if apertura and cierre:
-            for h in HORAS_DISPONIBLES:
-                if _turno_dentro_horario(h, apertura, cierre) and h not in horas:
+            for h in horas_del_horario(apertura, cierre, HORAS_POR_DEFECTO):
+                if h not in horas:
                     horas.append(h)
+                    orden[h] = minutos_operativos(h, apertura, cierre)
     if not horas:
-        horas = list(HORAS_DISPONIBLES)
-    horas.sort()
+        horas = list(HORAS_POR_DEFECTO)
+        orden = {h: minutos_operativos(h) for h in horas}
+    # Orden del día operativo: la madrugada (de negocios que cierran tarde) va al final.
+    horas.sort(key=lambda h: orden[h])
 
     # Agenda real de cada cancha (se devuelve también para que el panel cuente
     # turnos libres/ocupados sin volver a consultar la misma fecha).
