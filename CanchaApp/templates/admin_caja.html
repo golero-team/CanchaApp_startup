@@ -59,7 +59,7 @@
         <div class="fila-registro">
             <div class="fila-encabezado">
                 <h2 class="subtitulo">Recibido por método</h2>
-                <span class="texto-apoyo">Neto en caja: <strong>{{ caja.neto_caja | precio_cop }}</strong></span>
+                <span class="texto-apoyo">Caja neta: <strong>{{ caja_neta | precio_cop }}</strong></span>
             </div>
             <div class="desglose-metodos">
                 {% for item in caja.por_metodo %}
@@ -69,9 +69,80 @@
                 </div>
                 {% endfor %}
             </div>
-            <p class="texto-apoyo">Total recibido {{ caja.total_recibido | precio_cop }} − devoluciones {{ caja.devoluciones | precio_cop }}. Los abonos retenidos ya están dentro de lo recibido el día en que se pagaron.</p>
+            <p class="texto-apoyo">Total recibido {{ caja.total_recibido | precio_cop }} − devoluciones {{ caja.devoluciones | precio_cop }} − gastos {{ total_gastos | precio_cop }}. Los abonos retenidos ya están dentro de lo recibido el día en que se pagaron.</p>
         </div>
     </section>
+
+    <section class="seccion-compacta" id="gastos">
+        <div class="fila-registro">
+            <div class="fila-encabezado">
+                <h2 class="subtitulo">Gastos del día</h2>
+                <span class="texto-apoyo">Total: <strong>{{ total_gastos | precio_cop }}</strong></span>
+            </div>
+            {% for g in gastos %}
+            <div class="fila-encabezado">
+                <span>
+                    {{ g.concepto }}
+                    <br><span class="texto-apoyo">{{ g.metodo }}{% if negocios | length > 1 %} · {{ g.negocio }}{% endif %}{% if g.registrado_por %} · {{ g.registrado_por }}{% endif %}</span>
+                </span>
+                <span class="fila-botones">
+                    <span class="etiqueta etiqueta-gris">−{{ g.monto | precio_cop }}</span>
+                    {% if not es_empleado %}
+                    <form method="POST" action="{{ url_for('admin.eliminar_gasto_admin', gasto_id=g.id) }}" onsubmit="return confirm('¿Eliminar este gasto?');">
+                        {{ csrf_input() }}
+                        <input type="hidden" name="fecha" value="{{ fecha_sel }}">
+                        <input type="hidden" name="negocio_id" value="{{ negocio_id_sel or '' }}">
+                        <button type="submit" class="btn btn-peligro btn-sm">Eliminar</button>
+                    </form>
+                    {% endif %}
+                </span>
+            </div>
+            {% else %}
+            <p class="texto-apoyo">Sin gastos anotados este día.</p>
+            {% endfor %}
+
+            <form method="POST" action="{{ url_for('admin.registrar_gasto_admin') }}">
+                {{ csrf_input() }}
+                <input type="hidden" name="fecha" value="{{ fecha_sel }}">
+                <div class="fila-dos">
+                    <div class="campo">
+                        <label for="gasto_concepto">Concepto</label>
+                        <input type="text" id="gasto_concepto" name="concepto" maxlength="120" required placeholder="Ej: arbitraje, luz, aseo">
+                    </div>
+                    <div class="campo">
+                        <label for="gasto_monto">Monto</label>
+                        <input type="number" id="gasto_monto" name="monto" min="1" step="1" inputmode="numeric" required placeholder="20000">
+                    </div>
+                </div>
+                <div class="fila-dos">
+                    <div class="campo">
+                        <label for="gasto_metodo">Pagado con</label>
+                        <select id="gasto_metodo" name="metodo_pago">
+                            {% for m in metodos_pago %}<option value="{{ m }}">{{ m }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    {% if not es_empleado and negocios | length > 1 %}
+                    <div class="campo">
+                        <label for="gasto_negocio">Negocio</label>
+                        <select id="gasto_negocio" name="negocio_id">
+                            <option value="">General (todos)</option>
+                            {% for n in negocios %}
+                                <option value="{{ n.id }}" {% if negocio_id_sel == n.id %}selected{% endif %}>{{ n.nombre }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    {% elif not es_empleado and negocios | length == 1 %}
+                    <input type="hidden" name="negocio_id" value="{{ negocios[0].id }}">
+                    {% endif %}
+                </div>
+                <button type="submit" class="btn btn-borde btn-sm">Anotar gasto</button>
+            </form>
+        </div>
+    </section>
+
+    {% set id_resumen = 'resumen-caja' %}
+    {% set titulo_resumen = 'Cierre para WhatsApp' %}
+    {% include "partials/resumen_whatsapp.html" %}
 
     {% if caja.por_definir %}
     <section class="seccion-compacta">
