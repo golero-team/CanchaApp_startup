@@ -1,0 +1,296 @@
+{% extends "base.html" %}
+
+{% block titulo %}Nómina - Golero{% endblock %}
+{% block encabezado_titulo %}Nómina{% endblock %}
+
+{% block volver %}
+    <a href="/administrador?tab=equipo" class="btn-icono-barra" aria-label="Volver a Equipo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true">
+            <polyline points="15 18 9 12 15 6"/>
+        </svg>
+    </a>
+{% endblock %}
+
+{% block header_accion %}
+    <a href="/administrador/horarios" class="btn-texto-barra">Horarios</a>
+    <button type="button" class="btn-texto-barra naranja" onclick="abrirSheet('sheetNuevoPersonal')">+ Persona</button>
+{% endblock %}
+
+{# Campos de la ficha laboral/bancaria, compartidos por "nueva persona" y "editar". #}
+{% macro campos_ficha(p, sufijo) %}
+    <div class="campo">
+        <label for="nom_nombre_{{ sufijo }}">Nombre</label>
+        <input type="text" id="nom_nombre_{{ sufijo }}" name="nombre" minlength="2" maxlength="80" required value="{{ p.nombre if p else '' }}">
+    </div>
+    <div class="fila-dos">
+        <div class="campo">
+            <label for="nom_cargo_{{ sufijo }}">Cargo</label>
+            <input type="text" id="nom_cargo_{{ sufijo }}" name="cargo" maxlength="60" placeholder="Ej: Recepción, aseo, árbitro" value="{{ p.cargo if p else '' }}">
+        </div>
+        <div class="campo">
+            <label for="nom_ingreso_{{ sufijo }}">Fecha de ingreso</label>
+            <input type="date" id="nom_ingreso_{{ sufijo }}" name="fecha_ingreso" value="{{ p.fecha_ingreso if p else '' }}">
+        </div>
+    </div>
+    <div class="fila-dos">
+        <div class="campo">
+            <label for="nom_tdoc_{{ sufijo }}">Tipo de documento</label>
+            <select id="nom_tdoc_{{ sufijo }}" name="tipo_documento">
+                {% for t in tipos_documento %}
+                <option value="{{ t }}" {% if p and p.tipo_documento == t %}selected{% endif %}>{{ t }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="campo">
+            <label for="nom_doc_{{ sufijo }}">Número de documento</label>
+            <input type="text" id="nom_doc_{{ sufijo }}" name="documento" maxlength="20" inputmode="numeric" value="{{ p.documento if p else '' }}">
+        </div>
+    </div>
+    <div class="fila-dos">
+        <div class="campo">
+            <label for="nom_tel_{{ sufijo }}">Teléfono</label>
+            <input type="tel" id="nom_tel_{{ sufijo }}" name="telefono" maxlength="20" placeholder="3001234567" value="{{ p.telefono if p else '' }}">
+        </div>
+        <div class="campo">
+            <label for="nom_wa_{{ sufijo }}">WhatsApp</label>
+            <input type="tel" id="nom_wa_{{ sufijo }}" name="whatsapp" maxlength="20" placeholder="3001234567" value="{{ p.whatsapp if p else '' }}">
+        </div>
+    </div>
+    <div class="campo">
+        <label for="nom_correo_{{ sufijo }}">Correo de nómina y comprobantes</label>
+        <input type="email" id="nom_correo_{{ sufijo }}" name="correo" maxlength="160" value="{{ p.correo if p else '' }}">
+        {% if p and p.tiene_login %}<p class="texto-apoyo">No cambia el correo con el que entra al sistema.</p>{% endif %}
+    </div>
+    <div class="fila-dos">
+        <div class="campo">
+            <label for="nom_contrato_{{ sufijo }}">Tipo de contrato</label>
+            <select id="nom_contrato_{{ sufijo }}" name="tipo_contrato">
+                {% for clave, etiqueta in tipos_contrato.items() %}
+                <option value="{{ clave }}" {% if (p.tipo_contrato if p else 'por_turno') == clave %}selected{% endif %}>{{ etiqueta }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="campo">
+            <label for="nom_valor_{{ sufijo }}">Valor base (COP)</label>
+            <input type="number" id="nom_valor_{{ sufijo }}" name="valor_base" min="0" step="1" inputmode="numeric" value="{{ p.valor_base if p else 0 }}">
+        </div>
+    </div>
+    <div class="fila-dos">
+        <div class="campo">
+            <label for="nom_metodo_{{ sufijo }}">Método de pago</label>
+            <select id="nom_metodo_{{ sufijo }}" name="metodo_pago">
+                <option value="">Sin definir</option>
+                {% for m in metodos_pago %}
+                <option value="{{ m }}" {% if p and p.metodo_pago == m %}selected{% endif %}>{{ m }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="campo">
+            <label for="nom_banco_{{ sufijo }}">Banco</label>
+            <input type="text" id="nom_banco_{{ sufijo }}" name="banco" maxlength="60" value="{{ p.banco if p else '' }}">
+        </div>
+    </div>
+    <div class="fila-dos">
+        <div class="campo">
+            <label for="nom_tcuenta_{{ sufijo }}">Tipo de cuenta</label>
+            <select id="nom_tcuenta_{{ sufijo }}" name="tipo_cuenta">
+                <option value="">Sin definir</option>
+                {% for t in tipos_cuenta %}
+                <option value="{{ t }}" {% if p and p.tipo_cuenta == t %}selected{% endif %}>{{ t }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="campo">
+            <label for="nom_cuenta_{{ sufijo }}">Número de cuenta</label>
+            <input type="text" id="nom_cuenta_{{ sufijo }}" name="numero_cuenta" maxlength="30" inputmode="numeric" value="{{ p.numero_cuenta if p else '' }}">
+        </div>
+    </div>
+    <label class="check-inline">
+        <input type="checkbox" name="aplica_seguridad_social" value="1" {% if p and p.aplica_seguridad_social %}checked{% endif %}> Aplica seguridad social
+    </label>
+    <div class="campo">
+        <label for="nom_notas_{{ sufijo }}">Notas (observaciones, contacto de emergencia)</label>
+        <textarea id="nom_notas_{{ sufijo }}" name="notas" maxlength="500" rows="3">{{ p.notas if p else '' }}</textarea>
+    </div>
+{% endmacro %}
+
+{% block contenido %}
+    <header class="workspace-heading">
+        <p class="eyebrow">Equipo</p>
+        <h1>Nómina del personal</h1>
+        <p>Datos laborales y de pago de quienes trabajan en tus sedes, con o sin acceso al sistema.</p>
+    </header>
+
+    {% if negocios | length > 1 %}
+    <form method="GET" action="{{ url_for('admin.ver_nomina') }}" class="seccion-compacta report-filters">
+        <div class="campo">
+            <label for="nom_filtro_negocio">Sede</label>
+            <select id="nom_filtro_negocio" name="negocio_id" onchange="this.form.submit()">
+                <option value="">Todas mis sedes</option>
+                {% for n in negocios %}
+                <option value="{{ n.id }}" {% if negocio_id_sel == n.id %}selected{% endif %}>{{ n.nombre }}</option>
+                {% endfor %}
+            </select>
+        </div>
+    </form>
+    {% endif %}
+
+    {% if personal %}
+    <div class="lista-tarjetas-app lista-stagger">
+        {% for p in personal %}
+        <article class="fila-registro" id="personal-{{ p.id }}">
+            <div class="fila-registro-top">
+                <div style="min-width: 0;">
+                    <span class="fila-registro-titulo">{{ p.nombre }}</span>
+                    <p class="texto-apoyo con-separacion">
+                        {{ p.cargo or 'Sin cargo' }} · {{ p.negocio_nombre }} · {{ tipos_contrato.get(p.tipo_contrato, p.tipo_contrato) }}
+                        {% if p.valor_base %} · {{ p.valor_base | precio_cop }}{% endif %}
+                    </p>
+                </div>
+                <div style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center;">
+                    <span class="etiqueta {{ 'etiqueta-azul' if p.tiene_login else 'etiqueta-gris' }}">{{ 'Con acceso' if p.tiene_login else 'Sin acceso' }}</span>
+                    {% if not p.activo %}<span class="etiqueta estado-cancelada">Desactivado</span>{% endif %}
+                    {% if p.faltan_datos_pago %}<span class="etiqueta estado-pendiente">Faltan datos de pago</span>{% endif %}
+                </div>
+            </div>
+            <div class="fila-botones" style="margin-top: 8px;">
+                <button type="button" class="btn btn-primario btn-sm" onclick="abrirSheet('sheetPersonal-{{ p.id }}')">Editar ficha</button>
+                {% if p.wa_numero %}
+                <a href="https://wa.me/{{ p.wa_numero }}" target="_blank" rel="noopener" class="btn btn-borde btn-sm">WhatsApp</a>
+                {% endif %}
+                <form method="POST" action="{{ url_for('admin.alternar_personal_nomina', personal_id=p.id) }}">
+                    {{ csrf_input() }}
+                    <button type="submit" class="btn btn-borde btn-sm">{{ 'Desactivar' if p.activo else 'Activar' }}</button>
+                </form>
+            </div>
+        </article>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="estado-vacio">
+        <strong>Aún no hay personal en la nómina</strong>
+        <p>Los empleados que crees en Equipo aparecen aquí. También puedes agregar personal sin acceso al sistema.</p>
+        <div style="margin-top: 14px;">
+            <button type="button" class="btn btn-primario btn-sm" onclick="abrirSheet('sheetNuevoPersonal')">+ Persona</button>
+        </div>
+    </div>
+    {% endif %}
+
+    <section class="seccion-compacta" id="turnos-plantilla">
+        <div class="fila-registro">
+            <div class="fila-encabezado">
+                <h2 class="subtitulo">Turnos de trabajo</h2>
+                <a href="/administrador/horarios" class="btn btn-borde btn-sm">Ir a Horarios</a>
+            </div>
+            {% for t in turnos %}
+            <div class="fila-encabezado">
+                <span>
+                    {{ t.nombre }}
+                    <br><span class="texto-apoyo">
+                        {% if t.es_descanso %}Descanso{% else %}{{ t.hora_inicio }} – {{ t.hora_fin }} · {{ t.horas }} h{% endif %}
+                        {% if t.valor_turno is not none %} · {{ t.valor_turno | precio_cop }}{% endif %}
+                        {% if negocios | length > 1 %} · {{ t.negocio_nombre }}{% endif %}
+                    </span>
+                </span>
+                <form method="POST" action="{{ url_for('admin.alternar_turno_plantilla_nomina', turno_id=t.id) }}">
+                    {{ csrf_input() }}
+                    <button type="submit" class="btn btn-borde btn-sm">{{ 'Desactivar' if t.activo else 'Activar' }}</button>
+                </form>
+            </div>
+            {% else %}
+            <p class="texto-apoyo">Crea turnos como Mañana, Tarde o Noche para pintarlos en Horarios.</p>
+            {% endfor %}
+
+            <form method="POST" action="{{ url_for('admin.crear_turno_plantilla_nomina') }}">
+                {{ csrf_input() }}
+                <div class="fila-dos">
+                    <div class="campo">
+                        <label for="tp_nombre">Nombre del turno</label>
+                        <input type="text" id="tp_nombre" name="nombre" maxlength="40" required placeholder="Ej: Noche">
+                    </div>
+                    <div class="campo">
+                        <label for="tp_negocio">Sede</label>
+                        <select id="tp_negocio" name="negocio_id" required>
+                            {% for n in negocios %}
+                            <option value="{{ n.id }}" {% if negocio_id_sel == n.id %}selected{% endif %}>{{ n.nombre }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                <div class="fila-dos">
+                    <div class="campo">
+                        <label for="tp_inicio">Desde</label>
+                        <input type="time" id="tp_inicio" name="hora_inicio">
+                    </div>
+                    <div class="campo">
+                        <label for="tp_fin">Hasta</label>
+                        <input type="time" id="tp_fin" name="hora_fin">
+                    </div>
+                </div>
+                <div class="campo">
+                    <label for="tp_valor">Valor del turno (opcional)</label>
+                    <input type="number" id="tp_valor" name="valor_turno" min="0" step="1" inputmode="numeric">
+                </div>
+                <label class="check-inline">
+                    <input type="checkbox" name="es_descanso" value="1"> Es un día de descanso
+                </label>
+                <button type="submit" class="btn btn-primario btn-ancho">Guardar turno</button>
+            </form>
+        </div>
+    </section>
+
+    <!-- Bottom sheet: Nueva persona sin acceso al sistema -->
+    <div id="sheetNuevoPersonal" class="sheet-backdrop" role="dialog" aria-modal="true" aria-label="Agregar persona">
+        <div class="sheet-panel">
+            <div class="sheet-manija"></div>
+            <div class="sheet-header">
+                <h2>Nueva persona (sin acceso)</h2>
+                <button type="button" class="btn-icono-barra" onclick="cerrarSheet('sheetNuevoPersonal')" aria-label="Cerrar">&times;</button>
+            </div>
+            <div class="sheet-body">
+                <p class="texto-apoyo">Para aseo, celaduría, mantenimiento o árbitros. Si necesita entrar al sistema, créalo en Equipo.</p>
+                <form method="POST" action="{{ url_for('admin.crear_personal_nomina') }}">
+                    {{ csrf_input() }}
+                    <div class="campo">
+                        <label for="nom_negocio_nuevo">Sede</label>
+                        <select id="nom_negocio_nuevo" name="negocio_id" required>
+                            {% for n in negocios %}
+                            <option value="{{ n.id }}" {% if negocio_id_sel == n.id %}selected{% endif %}>{{ n.nombre }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    {{ campos_ficha(None, 'nuevo') }}
+                    <button type="submit" class="btn btn-primario btn-ancho">Agregar a la nómina</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bottom sheets: Editar ficha de cada persona -->
+    {% for p in personal %}
+    <div id="sheetPersonal-{{ p.id }}" class="sheet-backdrop" role="dialog" aria-modal="true" aria-label="Editar ficha">
+        <div class="sheet-panel">
+            <div class="sheet-manija"></div>
+            <div class="sheet-header">
+                <h2>{{ p.nombre }}</h2>
+                <button type="button" class="btn-icono-barra" onclick="cerrarSheet('sheetPersonal-{{ p.id }}')" aria-label="Cerrar">&times;</button>
+            </div>
+            <div class="sheet-body">
+                <form method="POST" action="{{ url_for('admin.editar_personal_nomina', personal_id=p.id) }}">
+                    {{ csrf_input() }}
+                    {{ campos_ficha(p, p.id) }}
+                    <button type="submit" class="btn btn-primario btn-ancho">Guardar datos</button>
+                </form>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+
+    {% if abrir_personal_id %}
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+            if (window.abrirSheet) window.abrirSheet("sheetPersonal-{{ abrir_personal_id }}");
+        });
+    </script>
+    {% endif %}
+{% endblock %}

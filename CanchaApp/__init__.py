@@ -50,7 +50,7 @@ def create_app(config=None):
 def proteger_csrf():
     """Valida el token CSRF en toda solicitud POST."""
     if request.method == "POST" and not validar_csrf_peticion():
-        if request.path.startswith("/api/"):
+        if request.path.startswith("/api/") or request.is_json:
             return jsonify({"ok": False, "error": "Token CSRF inválido"}), 403
         flash("La sesión del formulario expiró. Inténtalo de nuevo.", "error")
         return redirect(request.referrer or url_for("inicio.inicio"))
