@@ -348,3 +348,19 @@ def test_pagina_tienda_renderiza_y_escapa_nombres(app):
     assert "Código de barras, código corto (ej. 244) o nombre" in html
     agenda = dueno.get("/administrador").get_data(as_text=True)
     assert 'href="/administrador/tienda"' in agenda
+
+
+def test_navegacion_tienda_abajo_y_clientes_arriba(app):
+    _preparar(app)
+    agenda = _dueno(app).get("/administrador").get_data(as_text=True)
+    abajo = agenda[agenda.index('class="app-bottom-nav"'):]
+    arriba = agenda[agenda.index('class="app-topbar'):agenda.index("</header>")]
+    assert 'href="/administrador/tienda"' in abajo and 'href="/administrador/clientes"' not in abajo
+    assert 'href="/administrador/clientes"' in arriba and 'href="/administrador/caja"' not in arriba
+    # El dueño llega al cierre del día desde Reportes
+    assert "/administrador/caja" in _dueno(app).get("/administrador/reportes").get_data(as_text=True)
+    # El empleado ve Tienda y Caja abajo, y Clientes arriba
+    html = _empleado(app).get("/administrador").get_data(as_text=True)
+    abajo = html[html.index('class="app-bottom-nav"'):]
+    assert 'href="/administrador/tienda"' in abajo and 'href="/administrador/caja"' in abajo
+    assert 'href="/administrador/clientes"' in html[html.index('class="app-topbar'):html.index("</header>")]
