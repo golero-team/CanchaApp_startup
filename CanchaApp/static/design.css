@@ -434,3 +434,16 @@ body[data-page^="auth."] .app-screen > .seccion { background: var(--surface); pa
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* Inicio de sesión con Google (login y registro) */
+.separador-o {
+    display: flex; align-items: center; gap: 12px; margin: 18px 0 14px;
+    color: var(--muted); font-size: 13px;
+}
+.separador-o::before, .separador-o::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+.btn-google {
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    width: 100%; background: var(--surface); color: var(--text); font-weight: 700; text-decoration: none;
+}
+.btn-google:hover { background: var(--support); border-color: var(--muted); }
+.btn-google svg { width: 20px; height: 20px; }
