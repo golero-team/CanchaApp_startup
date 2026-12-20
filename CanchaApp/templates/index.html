@@ -100,6 +100,10 @@
         <div class="explorar-zona">
             <aside id="contenedor-mapa-zona" aria-label="Canchas en tu zona">
                 <button type="button" id="mapaCerrar" class="mapa-cerrar-x" aria-label="Cerrar mapa">&times;</button>
+                <div id="canchasCerca" class="cerca-tira-wrap" hidden>
+                    <p class="cerca-titulo" id="canchasCercaTitulo">Canchas a menos de 10 km</p>
+                    <div class="cerca-tira" role="list" aria-labelledby="canchasCercaTitulo"></div>
+                </div>
                 <div id="mapaNegocios" class="mapa-negocios"></div>
                 <button type="button" id="btnCercaDeMi" class="btn btn-borde btn-sm btn-ancho" hidden>📍 Ver canchas cerca de mí</button>
                 <p id="mapaAviso" class="texto-apoyo" role="status"></p>
@@ -162,6 +166,9 @@
         const lienzo = document.getElementById('mapaNegocios');
         const btnCerca = document.getElementById('btnCercaDeMi');
         const RADIO_KM = 10;
+        const bloqueCerca = document.getElementById('canchasCerca');
+        const tiraCerca = bloqueCerca.querySelector('.cerca-tira');
+        const formatoPesos = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 });
         const negocios = datos.filter(n => n.latitud != null && n.longitud != null &&
             Math.abs(n.latitud) <= 90 && Math.abs(n.longitud) <= 180);
         let mapa, ubicacion, encuadre, puntos, marcaUsuario, circuloPrecision;
@@ -365,9 +372,10 @@
             const caja = L.latLng(ubicacion).toBounds(radioM * 2);
             encuadre = [caja.getSouthWest(), caja.getNorthEast()];
 
-            const conDistancia = puntos.map(punto => ({ punto, km: haversine(...ubicacion, ...punto) }))
+            const conDistancia = puntos.map((punto, indice) => ({ punto, indice, km: haversine(...ubicacion, ...punto) }))
                 .sort((a, b) => a.km - b.km);
             const cercanas = conDistancia.filter(c => c.km <= RADIO_KM);
+            pintarCercanas(cercanas);
             if (cercanas.length) {
                 aviso.textContent = cercanas.length === 1
                     ? `Hay 1 cancha a menos de ${RADIO_KM} km de ti.`
@@ -378,6 +386,53 @@
             }
             explorando = false;
             ajustarMapa();
+        }
+
+        // Tira horizontal (se desliza con el dedo) con las canchas dentro del radio, de la más
+        // cercana a la más lejana. Se arma con textContent para no inyectar HTML.
+        function pintarCercanas(cercanas) {
+            tiraCerca.replaceChildren();
+            if (!cercanas.length) { bloqueCerca.hidden = true; return; }
+            cercanas.forEach(c => {
+                const n = negocios[c.indice];
+                const tarjeta = document.createElement('a');
+                tarjeta.className = 'cerca-card';
+                tarjeta.href = `/negocio/${n.id}`;
+                tarjeta.setAttribute('role', 'listitem');
+                const foto = n.foto_perfil || n.logo || '';
+                if (foto) {
+                    const img = document.createElement('img');
+                    img.src = '/static/' + foto;
+                    img.alt = '';
+                    img.loading = 'lazy';
+                    tarjeta.append(img);
+                } else {
+                    const inic = document.createElement('span');
+                    inic.className = 'cerca-inic';
+                    inic.textContent = (n.nombre || '?').slice(0, 2).toUpperCase();
+                    tarjeta.append(inic);
+                }
+                const info = document.createElement('span');
+                info.className = 'cerca-info';
+                const nombre = document.createElement('strong');
+                nombre.className = 'cerca-nombre';
+                nombre.textContent = n.nombre;
+                const dist = document.createElement('span');
+                dist.className = 'cerca-dato';
+                dist.textContent = `A ${c.km.toFixed(1)} km` + (n.ciudad ? ` · ${n.ciudad}` : '');
+                info.append(nombre, dist);
+                if (n.precio_minimo) {
+                    const precio = document.createElement('span');
+                    precio.className = 'cerca-precio';
+                    precio.textContent = `Desde ${formatoPesos.format(n.precio_minimo)} / h`;
+                    info.append(precio);
+                }
+                tarjeta.append(info);
+                tiraCerca.append(tarjeta);
+            });
+            bloqueCerca.hidden = false;
+            tiraCerca.scrollLeft = 0;
+            if (mapa) setTimeout(() => mapa.invalidateSize(), 0);
         }
 
         function errorUbicacion(err) {
