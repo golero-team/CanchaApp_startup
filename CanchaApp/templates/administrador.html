@@ -321,11 +321,13 @@
             </div>
             {% endif %}
 
-            <!-- Lista táctil moderna de franjas del día (única vista dentro de una cancha) -->
-            <div class="lista-tarjetas-app lista-stagger agenda-lista-moderna">
+            <!-- Vista Lista de la cancha: una fila por hora (hora · estado/cliente · acciones) -->
+            <div class="agenda-lista-filas" role="list" aria-label="Turnos del día">
                 {% for f in franjas %}
+                {% set bloqueable = not modo_lectura and f.agendable_operador and not f.pasado %}
                 <article
-                    class="franja-agenda turno-card estado-{{ f.estado }}{% if f.estado == 'reservado' %} franja-tocable{% endif %}"
+                    role="listitem"
+                    class="agenda-fila estado-{{ f.estado }}{% if f.pasado and not f.en_gracia %} af-pasada{% endif %}{% if f.es_ahora %} af-ahora{% endif %}{% if f.estado == 'reservado' %} franja-tocable{% endif %}"
                     {% if f.estado == 'reservado' %}
                     data-id="{{ f.reserva.id }}"
                     data-cliente="{{ f.reserva.nombre_cliente_mostrar or f.reserva.nombre_reserva or f.reserva.nombre_usuario }}"
@@ -342,101 +344,74 @@
                     onclick="abrirDetalleReserva(this, event)"
                     {% endif %}
                 >
-                    <div class="turno-head">
-                        <div class="turno-hora-bloque">
-                            <span class="turno-hora">{{ f.hora | formato_12h }} - {{ f.hora_fin | formato_12h }}</span>
-                            <span class="turno-tarifa">{{ f.precio | precio_cop }} <small>/ hora</small></span>
-                        </div>
-                        <div class="turno-badges">
-                            {% if f.es_ahora %}<span class="badge-ahora">Ahora</span>{% endif %}
-                            {% if f.estado == "libre" %}
-                                {% if f.pasado and not f.en_gracia %}
-                                    <span class="turno-estado estado-pasado">Pasado</span>
-                                {% else %}
-                                    <span class="turno-estado estado-libre">Libre</span>
-                                {% endif %}
-                            {% elif f.estado == "reservado" %}
-                                {% set r = f.reserva %}
-                                {% set ep = r.estado_pago or 'pendiente' %}
-                                {% if f.pasado %}<span class="turno-estado estado-pasado">Pasado</span>{% endif %}
-                                {% if ep == 'pagado' %}
-                                    <span class="turno-estado estado-pagada">Pagada</span>
-                                {% elif r.confirmada_por_dueno %}
-                                    <span class="turno-estado estado-confirmada">Confirmada</span>
-                                {% else %}
-                                    <span class="turno-estado estado-agendada">Agendada</span>
-                                {% endif %}
-                                {% if r.reserva_fija_id %}
-                                    <span class="etiqueta etiqueta-azul">Fija</span>
-                                {% endif %}
-                                {% if r.duracion_min == 30 %}
-                                    <span class="etiqueta etiqueta-gris">Media hora</span>
-                                {% endif %}
-                            {% elif f.estado == "bloqueado" %}
-                                <span class="turno-estado estado-bloqueada">Bloqueada / Mantenimiento</span>
-                            {% elif f.estado == "no_asistio" %}
-                                <span class="turno-estado estado-no-asistio">No asistió · Libre</span>
-                            {% else %}
-                                <span class="turno-estado estado-cancelada">Cancelado · Libre</span>
-                            {% endif %}
-                        </div>
+                    <div class="af-hora">
+                        <strong>{{ f.hora | formato_12h }}</strong>
+                        <span>{{ f.hora_fin | formato_12h }}</span>
                     </div>
 
-                    {% if f.estado == "reservado" %}
-                        {% set r = f.reserva %}
-                        {% set tel_cli = r.telefono_cliente or r.telefono_reserva or r.telefono_usuario %}
-                        {% set ep = r.estado_pago or 'pendiente' %}
-                        <div class="turno-cliente">
-                            <strong>{{ r.nombre_cliente_mostrar or r.nombre_reserva or r.nombre_usuario }}</strong>
-                            {% if tel_cli %}<span class="turno-tel">{{ tel_cli }}</span>{% endif %}
-                        </div>
-                        <div class="turno-pago-resumen">
-                            <span>Total <strong>{{ r.precio_aplicado | precio_cop }}</strong></span>
-                            <span>Pagado <strong>{{ r.total_pagado | precio_cop }}</strong></span>
-                            <span class="turno-saldo">Saldo <strong>{{ r.saldo_pendiente | precio_cop }}</strong></span>
-                        </div>
-                        {% if r.red_flag %}
-                        <div class="aviso-red-flag">
-                            ⚠ Cliente con historial de inasistencias ({{ r.inasistencias }} falla{{ 's' if r.inasistencias != 1 else '' }}) — Se recomienda pedir abono.
-                        </div>
+                    <div class="af-info">
+                        {% if f.estado == "reservado" %}
+                            {% set r = f.reserva %}
+                            {% set tel_cli = r.telefono_cliente or r.telefono_reserva or r.telefono_usuario %}
+                            {% set ep = r.estado_pago or 'pendiente' %}
+                            <div class="af-linea">
+                                <strong class="af-titulo">{{ r.nombre_cliente_mostrar or r.nombre_reserva or r.nombre_usuario }}</strong>
+                                {% if f.es_ahora %}<span class="badge-ahora">Ahora</span>{% endif %}
+                            </div>
+                            <div class="af-sub">
+                                {% if tel_cli %}<span>{{ tel_cli }}</span>{% endif %}
+                                <span>Total {{ r.precio_aplicado | precio_cop }}</span>
+                                <span>Saldo <strong>{{ r.saldo_pendiente | precio_cop }}</strong></span>
+                            </div>
+                            <div class="af-etiquetas">
+                                <span class="turno-estado {{ 'estado-pagada' if ep == 'pagado' else ('estado-confirmada' if r.confirmada_por_dueno else 'estado-agendada') }}">
+                                    {% if ep == 'pagado' %}Pagada{% elif r.confirmada_por_dueno %}Confirmada{% else %}Agendada{% endif %}
+                                </span>
+                                {% if ep != 'pagado' %}
+                                <span class="turno-estado estado-pago-{{ ep }}">{{ 'Abonado' if ep == 'abonado' else 'Pago pendiente' }}</span>
+                                {% endif %}
+                                {% if r.reserva_fija_id %}<span class="etiqueta etiqueta-azul">Fija</span>{% endif %}
+                                {% if r.duracion_min == 30 %}<span class="etiqueta etiqueta-gris">Media hora</span>{% endif %}
+                                {% if f.pasado %}<span class="turno-estado estado-pasado">Pasado</span>{% endif %}
+                                {% if r.red_flag %}<span class="turno-estado estado-no-asistio">⚠ {{ r.inasistencias }} falla{{ 's' if r.inasistencias != 1 else '' }}</span>{% endif %}
+                            </div>
+                        {% elif f.estado == "bloqueado" %}
+                            <div class="af-linea"><strong class="af-titulo">Bloqueado</strong></div>
+                            <div class="af-sub"><span>Mantenimiento, lluvia o decisión del negocio</span></div>
+                        {% else %}
+                            <div class="af-linea">
+                                {% if f.pasado and not f.en_gracia %}
+                                <span class="af-titulo af-apagado">Sin reserva</span>
+                                {% else %}
+                                <strong class="af-titulo af-libre">Libre</strong>
+                                {% endif %}
+                                {% if f.es_ahora %}<span class="badge-ahora">Ahora</span>{% endif %}
+                            </div>
+                            <div class="af-sub">
+                                <span>{{ f.precio | precio_cop }} / hora</span>
+                                {% if f.estado == "cancelado" and f.cancelada %}
+                                <span>Cancelada por {{ f.cancelada.cancelada_por_rol or 'usuario' }}{% if f.cancelada.motivo_cancelacion %} · {{ f.cancelada.motivo_cancelacion }}{% endif %}</span>
+                                {% elif f.estado == "no_asistio" and f.no_asistio_reserva %}
+                                <span>No asistió: {{ f.no_asistio_reserva.nombre_cliente_mostrar or 'Cliente' }}</span>
+                                {% endif %}
+                            </div>
                         {% endif %}
-                        <div class="turno-pie">
-                            <span class="pago-estado estado-pago-{{ ep }}">
-                                {% if ep == 'pagado' %}Pagado 100%{% elif ep == 'abonado' %}Abonado{% else %}Pendiente{% endif %}
-                            </span>
-                            {% if r.confirmada_por_dueno %}
-                            <span class="badge-confirmada-100">Confirmada 100%</span>
-                            {% endif %}
-                            <span class="texto-apoyo tocar-hint">Gestionar reserva</span>
-                        </div>
+                    </div>
 
-                    {% elif f.estado == "bloqueado" %}
-                        <p class="turno-nota">Horario bloqueado por mantenimiento, lluvia o decisión del negocio.</p>
-                        {% if not modo_lectura %}
-                        <div class="turno-acciones">
-                            <form method="POST" action="/administrador/bloquear_turno" class="turno-form-unico">
+                    <div class="af-acciones">
+                        {% if f.estado == "reservado" %}
+                            <span class="btn btn-borde btn-sm" aria-hidden="true">Gestionar</span>
+                        {% elif f.estado == "bloqueado" %}
+                            {% if not modo_lectura %}
+                            <form method="POST" action="/administrador/bloquear_turno">
                                 {{ csrf_input() }}
                                 <input type="hidden" name="cancha_id" value="{{ cancha_activa.id }}">
                                 <input type="hidden" name="fecha" value="{{ fecha_sel }}">
                                 <input type="hidden" name="hora" value="{{ f.hora }}">
-                                <button type="submit" class="btn btn-borde btn-sm btn-ancho">Desbloquear horario</button>
+                                <button type="submit" class="btn btn-borde btn-sm">Desbloquear</button>
                             </form>
-                        </div>
-                        {% endif %}
-
-                    {% else %}
-                        {% if f.estado == "cancelado" and f.cancelada %}
-                            <p class="turno-nota">
-                                Cancelada por {{ f.cancelada.cancelada_por_rol or 'usuario' }}
-                                {% if f.cancelada.motivo_cancelacion %} · {{ f.cancelada.motivo_cancelacion }}{% endif %}
-                            </p>
-                        {% elif f.estado == "no_asistio" and f.no_asistio_reserva %}
-                            <p class="turno-nota">
-                                No asistió: {{ f.no_asistio_reserva.nombre_cliente_mostrar or 'Cliente' }} · turno liberado
-                            </p>
-                        {% endif %}
-                        {% if not modo_lectura and f.agendable_operador %}
-                        <div class="turno-acciones">
+                            {% endif %}
+                        {% elif not modo_lectura and f.agendable_operador %}
                             <button
                                 type="button"
                                 class="btn btn-azul btn-sm"
@@ -445,12 +420,10 @@
                                 data-hora="{{ f.hora }}"
                                 data-precio="{{ f.precio | precio_cop }}"
                                 onclick="abrirAgendarManual(this)"
-                            >
-                                + Agendar aquí
-                            </button>
-                            {% if not f.pasado %}
-                            <details class="turno-bloqueo-detalle">
-                                <summary class="btn btn-borde btn-sm">Bloquear / Mantenimiento</summary>
+                            >+ Agendar</button>
+                            {% if bloqueable %}
+                            <details class="turno-bloqueo-detalle af-bloquear">
+                                <summary class="btn btn-borde btn-sm" aria-label="Bloquear {{ f.hora | formato_12h }}">Bloquear</summary>
                                 <form method="POST" action="/administrador/bloquear_turno" class="turno-bloqueo-form">
                                     {{ csrf_input() }}
                                     <input type="hidden" name="cancha_id" value="{{ cancha_activa.id }}">
@@ -466,9 +439,8 @@
                                 </form>
                             </details>
                             {% endif %}
-                        </div>
                         {% endif %}
-                    {% endif %}
+                    </div>
                 </article>
                 {% endfor %}
             </div>
