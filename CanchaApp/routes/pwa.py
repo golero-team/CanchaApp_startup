@@ -1,5 +1,6 @@
 """Rutas PWA (Service Worker, manifest) y API de notificaciones."""
 
+from CanchaApp.horas import formato_12h
 from datetime import datetime, timedelta
 import os
 
@@ -28,7 +29,7 @@ def _construir_mensaje_recordatorio():
     if partido:
         return (
             "Equipos buscando rival",
-            f"{partido['nombre_equipo']} busca partido el {partido['fecha']} a las {partido['hora']}.",
+            f"{partido['nombre_equipo']} busca partido el {partido['fecha']} a las {formato_12h(partido['hora'])}.",
             "/rivales",
         )
     if ultima_cancha and total_turnos > 0:

@@ -1,6 +1,7 @@
 """Blueprint de Mis reservas: reserva confirmada inmediata, Próximas/Historial y regla 3h."""
 
 
+from CanchaApp.horas import formato_12h
 from flask import Blueprint, flash, redirect, render_template, request, session, url_for
 
 from CanchaApp.config import (
@@ -119,14 +120,14 @@ def solicitar_reserva():
     crear_notificacion(
         cancha["administrador_id"],
         "Nueva reserva confirmada",
-        f"{nombre_reserva} reservó {cancha['nombre_completo']} el {fecha} a las {hora} ({duracion_txt}).",
+        f"{nombre_reserva} reservó {cancha['nombre_completo']} el {fecha} a las {formato_12h(hora)} ({duracion_txt}).",
         f"/administrador?cancha_id={cancha_id_num}&fecha={fecha}",
         "reserva",
         ahora_colombia().isoformat(),
     )
 
     flash(
-        f"Reserva confirmada en {cancha['nombre_completo']} ({fecha} · {hora} · {duracion_txt}). "
+        f"Reserva confirmada en {cancha['nombre_completo']} ({fecha} · {formato_12h(hora)} · {duracion_txt}). "
         f"Total: ${precio_total:,}".replace(",", ".") + ".",
         "exito",
     )
@@ -218,7 +219,7 @@ def cancelar_mi_reserva(reserva_id):
         crear_notificacion(
             reserva["administrador_id"],
             "Reserva cancelada por jugador",
-            f"{reserva['nombre_reserva'] or session.get('usuario_nombre')} canceló {reserva['nombre_cancha']} ({reserva['fecha']} · {reserva['hora']}).",
+            f"{reserva['nombre_reserva'] or session.get('usuario_nombre')} canceló {reserva['nombre_cancha']} ({reserva['fecha']} · {formato_12h(reserva['hora'])}).",
             f"/administrador?cancha_id={reserva['cancha_id']}&fecha={reserva['fecha']}",
             "reserva",
             ahora_colombia().isoformat(),
