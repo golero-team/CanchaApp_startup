@@ -165,7 +165,8 @@
         const aviso = document.getElementById('mapaAviso');
         const lienzo = document.getElementById('mapaNegocios');
         const btnCerca = document.getElementById('btnCercaDeMi');
-        const RADIO_KM = 10;
+        const RADIO_KM = 10;        // canchas que salen en la tira de arriba
+        const RADIO_MAPA_KM = 5;    // lo que se ve en el mapa al centrarse en la persona
         const bloqueCerca = document.getElementById('canchasCerca');
         const tiraCerca = bloqueCerca.querySelector('.cerca-tira');
         const formatoPesos = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 });
@@ -366,9 +367,9 @@
                 ? L.circle(ubicacion, { radius: precision, weight: 1, fillOpacity: 0.08, interactive: false }).addTo(mapa)
                 : null;
 
-            // Vista encuadrada en un radio de 10 km alrededor de la persona.
+            // Vista encuadrada en un radio de 5 km alrededor de la persona (la tira usa 10 km).
             // Zoom y arrastre quedan libres para alejarse o moverse.
-            const radioM = RADIO_KM * 1000;
+            const radioM = RADIO_MAPA_KM * 1000;
             const caja = L.latLng(ubicacion).toBounds(radioM * 2);
             encuadre = [caja.getSouthWest(), caja.getNorthEast()];
 
