@@ -24,6 +24,10 @@ def create_app(config=None):
     )
     if config:
         app.config.update(config)
+    if os.environ.get("DETRAS_DE_PROXY", "0") == "1":
+        # En Render la app recibe las peticiones a través de un proxy HTTPS.
+        from werkzeug.middleware.proxy_fix import ProxyFix
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
     from CanchaApp.db.engine import init_db
     from CanchaApp.cli import registrar_comandos
     from CanchaApp.routes import registrar_rutas
