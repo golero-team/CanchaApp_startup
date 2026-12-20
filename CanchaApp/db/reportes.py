@@ -485,6 +485,8 @@ def texto_whatsapp_caja(caja, fecha_iso, alcance, gastos):
         if item["total"]:
             l.append(f"{item['metodo']}: {_plata(item['total'])}")
     l.append(f"Total recibido: {_plata(caja['total_recibido'])}")
+    if caja.get("ingresos_tienda"):
+        l.append(f"   Canchas: {_plata(caja.get('ingresos_canchas', 0))} · Tienda: {_plata(caja['ingresos_tienda'])}")
     if caja["devoluciones"]:
         l.append(f"Devoluciones: -{_plata(caja['devoluciones'])}")
     if total_gastos:
@@ -492,7 +494,10 @@ def texto_whatsapp_caja(caja, fecha_iso, alcance, gastos):
         for g in gastos[:8]:
             l.append(f"   - {g['concepto']}: {_plata(g['monto'])}")
     l.append(f"*Caja neta: {_plata(caja['total_recibido'] - caja['devoluciones'] - total_gastos)}*")
-    devuelto_efectivo = sum(m["monto"] for m in caja["movimientos"] if m["es_devolucion"] and m["metodo"] == "Efectivo")
+    devuelto_efectivo = sum(
+        m["monto"] for m in [*caja["movimientos"], *caja.get("movimientos_tienda", [])]
+        if m["es_devolucion"] and m["metodo"] == "Efectivo"
+    )
     efectivo = (caja["efectivo_recibido"] - devuelto_efectivo
                 - sum(g["monto"] for g in gastos if g["metodo"] == "Efectivo"))
     l.append(f"Efectivo que debe haber en caja: {_plata(efectivo)}")

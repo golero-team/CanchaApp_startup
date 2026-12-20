@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+
+{% block titulo %}Auditoría de tienda - Golero{% endblock %}
+{% block encabezado_titulo %}Auditoría de tienda{% endblock %}
+
+{% block header_accion %}
+    <a href="{{ url_for('admin.ver_tienda', negocio_id=negocio_id_sel or None) }}" class="btn-texto-barra">Tienda</a>
+    <a href="/administrador/caja" class="btn-texto-barra">Caja</a>
+{% endblock %}
+
+{% block contenido %}
+    <header class="workspace-heading">
+        <p class="eyebrow">Solo para el dueño</p>
+        <h1>Utilidad de la tienda</h1>
+        <p>Ventas, costo de la mercancía vendida, anulaciones y cambios de precio entre {{ desde }} y {{ hasta }}.</p>
+    </header>
+
+    <form method="GET" action="{{ url_for('admin.ver_auditoria_tienda') }}" class="seccion-compacta report-filters">
+        <div class="fila-dos">
+            <div class="campo">
+                <label for="aud_desde">Desde</label>
+                <input type="date" id="aud_desde" name="desde" value="{{ desde }}">
+            </div>
+            <div class="campo">
+                <label for="aud_hasta">Hasta</label>
+                <input type="date" id="aud_hasta" name="hasta" value="{{ hasta }}">
+            </div>
+        </div>
+        {% if negocios | length > 1 %}
+        <div class="campo">
+            <label for="aud_negocio">Negocio</label>
+            <select id="aud_negocio" name="negocio_id">
+                <option value="">Todos mis negocios</option>
+                {% for n in negocios %}
+                    <option value="{{ n.id }}" {% if negocio_id_sel == n.id %}selected{% endif %}>{{ n.nombre }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        {% endif %}
+        <button type="submit" class="btn btn-borde btn-sm">Ver</button>
+    </form>
+
+    <section class="grid-kpis-reporte" aria-label="Utilidad de la tienda">
+        <div class="kpi-box cobrado">
+            <span>Ventas (sin anuladas)</span>
+            <strong>{{ utilidad.ventas | precio_cop }}</strong>
+        </div>
+        <div class="kpi-box">
+            <span>Costo de lo vendido</span>
+            <strong>{{ utilidad.costo_mercancia | precio_cop }}</strong>
+        </div>
+        <div class="kpi-box cobrado">
+            <span>Utilidad bruta</span>
+            <strong>{{ utilidad.utilidad_bruta | precio_cop }}</strong>
+        </div>
+        <div class="kpi-box">
+            <span>Margen</span>
+            <strong>{{ utilidad.margen }}%</strong>
+        </div>
+    </section>
+
+    <section class="seccion-compacta">
+        <div class="fila-registro">
+            <div class="fila-encabezado">
+                <h2 class="subtitulo">Dinero en caja por la tienda</h2>
+                <span class="texto-apoyo">Neto: <strong>{{ utilidad.cobrado_neto | precio_cop }}</strong></span>
+            </div>
+            <p class="texto-apoyo">Cobrado {{ utilidad.ingresos | precio_cop }} − devoluciones por anulación {{ utilidad.devoluciones | precio_cop }}. {{ utilidad.unidades }} unidades vendidas. Las cuentas abiertas aún no cobradas cuentan en ventas pero no en caja.</p>
+        </div>
+    </section>
+
+    <section class="seccion-compacta">
+        <div class="fila-registro">
+            <div class="fila-encabezado">
+                <h2 class="subtitulo">Utilidad por producto</h2>
+            </div>
+            {% for p in utilidad.por_producto %}
+            <div class="fila-encabezado">
+                <span>{{ p.producto }} <span class="texto-apoyo">· {{ p.unidades }} und · ventas {{ p.ventas | precio_cop }} · costo {{ p.costo | precio_cop }}</span></span>
+                <strong>{{ p.utilidad | precio_cop }}</strong>
+            </div>
+            {% else %}
+            <p class="texto-apoyo">Sin ventas en este rango.</p>
+            {% endfor %}
+        </div>
+    </section>
+
+    <section class="seccion-compacta">
+        <div class="fila-registro">
+            <div class="fila-encabezado">
+                <h2 class="subtitulo">Ventas anuladas</h2>
+                <span class="texto-apoyo">{{ anulaciones | length }}</span>
+            </div>
+            {% for a in anulaciones %}
+            <div class="fila-encabezado">
+                <span>
+                    {{ a.fecha }} · {{ a.etiqueta }}{% if negocios | length > 1 %} · {{ a.negocio }}{% endif %}
+                    <br><span class="texto-apoyo">Motivo: {{ a.motivo }} · anuló {{ a.anulada_por or '—' }} · vendió {{ a.registrado_por or '—' }}</span>
+                </span>
+                <span class="etiqueta etiqueta-gris">{{ a.total | precio_cop }}</span>
+            </div>
+            {% else %}
+            <p class="texto-apoyo">Sin anulaciones en este rango.</p>
+            {% endfor %}
+        </div>
+    </section>
+
+    <section class="seccion-compacta">
+        <div class="fila-registro">
+            <div class="fila-encabezado">
+                <h2 class="subtitulo">Cambios de precio y costo</h2>
+                <span class="texto-apoyo">{{ cambios | length }}</span>
+            </div>
+            {% for c in cambios %}
+            <div class="fila-encabezado">
+                <span>
+                    {{ c.fecha }} · {{ c.producto }}{% if negocios | length > 1 %} · {{ c.negocio }}{% endif %}
+                    <br><span class="texto-apoyo">{{ 'Precio de venta' if c.campo == 'precio_venta' else 'Costo de compra' }} · {{ c.usuario or '—' }}{% if c.motivo %} · {{ c.motivo }}{% endif %}</span>
+                </span>
+                <span class="etiqueta etiqueta-azul">{{ c.anterior | precio_cop }} → {{ c.nuevo | precio_cop }}</span>
+            </div>
+            {% else %}
+            <p class="texto-apoyo">Sin cambios de precio en este rango.</p>
+            {% endfor %}
+        </div>
+    </section>
+{% endblock %}
