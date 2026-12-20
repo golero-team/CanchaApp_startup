@@ -97,10 +97,14 @@
                 <span>Ocultar mapa</span>
             </button>
         </div>
-        <div class="explorar-zona">
+        <div class="explorar-zona zona-apilada">
             <div class="resultados-zona">
                 {% if negocios_destacados %}
-                    <div class="negocio-cards-grid" id="gridDestacadas">
+                    <div class="carrusel-flechas">
+                        <button type="button" class="btn btn-borde btn-sm carrusel-btn" id="carruselAtras" aria-label="Ver canchas anteriores" disabled>&#8249;</button>
+                        <button type="button" class="btn btn-borde btn-sm carrusel-btn" id="carruselAdelante" aria-label="Ver más canchas">&#8250;</button>
+                    </div>
+                    <div class="negocio-cards-grid carrusel-destacadas" id="gridDestacadas" tabindex="0" aria-label="Canchas, desliza para ver más">
                         {% for neg in negocios_destacados %}
                         <a href="/negocio/{{ neg.id }}" class="negocio-destacada" aria-label="{{ neg.nombre }}"
                            data-lat="{{ neg.latitud if neg.latitud is not none else '' }}" data-lng="{{ neg.longitud if neg.longitud is not none else '' }}">
@@ -407,8 +411,33 @@
                 return { t, km };
             });
             tarjetas.sort((a, b) => a.km - b.km).forEach(({ t }) => gridDestacadas.append(t));
+            gridDestacadas.scrollLeft = 0;
+            if (window.__actualizarCarrusel) window.__actualizarCarrusel();
             if (tituloDestacadas && tarjetas.some(x => x.km <= RADIO_KM)) tituloDestacadas.textContent = 'Canchas cerca de ti';
         }
+
+        // Carrusel: en celular se desliza con el dedo; en computador, con las flechas.
+        (function carrusel() {
+            const atras = document.getElementById('carruselAtras');
+            const adelante = document.getElementById('carruselAdelante');
+            if (!gridDestacadas || !atras || !adelante) return;
+            const paso = () => {
+                const tarjeta = gridDestacadas.querySelector('.negocio-destacada');
+                const gap = parseFloat(getComputedStyle(gridDestacadas).columnGap) || 16;
+                return tarjeta ? tarjeta.getBoundingClientRect().width + gap : gridDestacadas.clientWidth;
+            };
+            const actualizar = () => {
+                const max = gridDestacadas.scrollWidth - gridDestacadas.clientWidth - 2;
+                atras.disabled = gridDestacadas.scrollLeft <= 2;
+                adelante.disabled = gridDestacadas.scrollLeft >= max;
+            };
+            atras.addEventListener('click', () => gridDestacadas.scrollBy({ left: -paso(), behavior: 'smooth' }));
+            adelante.addEventListener('click', () => gridDestacadas.scrollBy({ left: paso(), behavior: 'smooth' }));
+            gridDestacadas.addEventListener('scroll', actualizar, { passive: true });
+            window.addEventListener('resize', actualizar);
+            actualizar();
+            window.__actualizarCarrusel = actualizar;
+        })();
 
         function errorUbicacion(err) {
             if (err && err.code === 1) {
