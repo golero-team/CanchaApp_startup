@@ -13,6 +13,7 @@ Soporta:
 """
 
 import re
+from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
 # User-Agent estándar para no ser bloqueado por Google al resolver enlaces cortos.
@@ -34,6 +35,34 @@ _RE_Q = re.compile(
 # Fallback genérico (al final): ...=lat,lng o /lat,lng
 _RE_COORDS_GENERIC = re.compile(r"[/=&?](-?\d+\.\d+),\s*(-?\d+\.\d+)")
 _RE_PLACE_COORDS = re.compile(r"/place/(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)")
+# Estado inicial de la página de Google Maps: [[[zoom, LNG, LAT] (ojo: longitud primero).
+_RE_APP_STATE = re.compile(
+    r"APP_INITIALIZATION_STATE=\[\[\[-?\d+(?:\.\d+)?,(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)\]"
+)
+
+# Solo se piden páginas a dominios de Google (nunca a sitios arbitrarios que pegue un usuario).
+_RE_HOST_GOOGLE = re.compile(r"^(?:www\.|maps\.)?google\.[a-z]{2,3}(?:\.[a-z]{2})?$")
+
+
+def es_enlace_google_maps(url):
+    """True si la URL es un enlace http(s) de Google Maps (largo o corto)."""
+    if not url or not isinstance(url, str):
+        return False
+    try:
+        partes = urlsplit(url.strip())
+    except ValueError:
+        return False
+    if partes.scheme not in ("http", "https"):
+        return False
+    host = (partes.hostname or "").lower()
+    ruta = partes.path or ""
+    if host == "maps.app.goo.gl":
+        return len(ruta.strip("/")) > 0
+    if host == "goo.gl":
+        return ruta.startswith("/maps/")
+    if _RE_HOST_GOOGLE.match(host):
+        return host.startswith("maps.") or ruta.startswith("/maps")
+    return False
 
 
 def _coord_valida(lat, lng):
@@ -52,6 +81,11 @@ def _extraer_de_texto(texto):
     if not texto:
         return None
     texto = texto.replace("%2C", ",").replace("%2c", ",").replace("%20", " ")
+    m = _RE_APP_STATE.search(texto)
+    if m:
+        r = _coord_valida(m.group(2), m.group(1))
+        if r:
+            return r
     # 1) !3d!4d (pin exacto) -> 2) @lat,lng -> 3) ?q/ll/destination=lat,lng
     for patron in (_RE_3D4D, _RE_AT, _RE_Q, _RE_PLACE_COORDS, _RE_COORDS_GENERIC):
         m = patron.search(texto)
@@ -97,8 +131,9 @@ def extraer_coordenadas_google_maps(maps_url):
     if directo:
         return directo
 
-    # 2) enlace corto / sin coordenadas: seguir redirección HTTP (timeout=6, UA Mozilla/5.0)
-    if url.lower().startswith(("http://", "https://")):
+    # 2) enlace de Google Maps sin coordenadas en la URL (corto o con ?cid=/place sin @):
+    #    pedir la página a Google y leer la URL final y el HTML. Solo dominios de Google.
+    if es_enlace_google_maps(url):
         final_url, cuerpo = _seguir_redireccion(url)
         r = _extraer_de_texto(final_url)
         if r:
