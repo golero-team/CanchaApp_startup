@@ -1,0 +1,32 @@
+# Configuración de Render (plan gratis). Render la lee al crear el servicio con
+# "New > Blueprint" y vuelve a desplegar en cada merge a main.
+services:
+  - type: web
+    name: golero
+    runtime: python
+    plan: free
+    region: virginia  # misma región que Supabase (us-east-1)
+    branch: main
+    autoDeploy: true
+    buildCommand: pip install -r requirements.txt
+    # Aplica migraciones pendientes (no hace nada si ya están) y arranca el servidor.
+    startCommand: flask --app app db-upgrade && gunicorn app:app --workers 2 --threads 4 --timeout 60 --bind 0.0.0.0:$PORT
+    healthCheckPath: /
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: DATABASE_URL
+        sync: false  # dirección del Session pooler de Supabase; se escribe a mano en Render
+      - key: SECRET_KEY
+        generateValue: true
+      - key: CODIGO_ADMIN_RM
+        sync: false
+      - key: SESSION_COOKIE_SECURE
+        value: "1"
+      - key: DETRAS_DE_PROXY
+        value: "1"
+      # Pool pequeño: el pooler gratis de Supabase admite pocas conexiones.
+      - key: DB_POOL_SIZE
+        value: "2"
+      - key: DB_MAX_OVERFLOW
+        value: "2"
