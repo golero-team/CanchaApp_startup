@@ -824,7 +824,7 @@
                     <div class="emp-avatar">{{ (emp.nombre or '?')[:1] | upper }}</div>
                     <div class="emp-info">
                         <strong>{{ emp.nombre }}</strong>
-                        <span class="texto-apoyo">{{ emp.correo }} · {{ emp.negocio_nombre }}</span>
+                        <span class="texto-apoyo">{% if emp.cedula %}CC {{ emp.cedula }}{% endif %}{% if emp.correo and not emp.correo.endswith('@empleado.golero.invalid') %}{% if emp.cedula %} · {% endif %}{{ emp.correo }}{% endif %} · {{ emp.negocio_nombre }}</span>
                         <span class="etiqueta {{ 'estado-disponible' if emp.activo else 'estado-cancelada' }}">
                             {{ 'Activo' if emp.activo else 'Desactivado' }}
                         </span>
@@ -971,8 +971,12 @@
                         <input type="text" id="emp_nombre" name="nombre" minlength="2" maxlength="80" required placeholder="Ej: Ana Pérez">
                     </div>
                     <div class="campo">
-                        <label for="emp_correo">Correo</label>
-                        <input type="email" id="emp_correo" name="correo" required placeholder="ana@micancha.com">
+                        <label for="emp_cedula">Cédula (con ella inicia sesión)</label>
+                        <input type="text" id="emp_cedula" name="cedula" inputmode="numeric" pattern="[0-9.\s-]{5,15}" maxlength="15" required placeholder="1023456789" autocomplete="off">
+                    </div>
+                    <div class="campo">
+                        <label for="emp_correo">Correo (opcional)</label>
+                        <input type="email" id="emp_correo" name="correo" placeholder="ana@micancha.com">
                     </div>
                     <div class="fila-dos">
                         <div class="campo">
