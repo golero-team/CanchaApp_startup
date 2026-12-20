@@ -227,30 +227,17 @@
     </section>
     {% endif %}
 
-    <!-- Gráfica CSS pura de cobrado vs pendiente -->
-    <section class="seccion-compacta">
-        <div class="fila-registro">
-            <div class="fila-encabezado">
-                <h2 class="subtitulo">Ganancias ({{ 'por hora' if reporte.agrupar == 'hora' else ('por mes' if reporte.agrupar == 'mes' else 'por día') }})</h2>
-                <span class="texto-apoyo">Verde: cobrado · Naranja: pendiente</span>
-            </div>
-            {% set serie_con_ventas = reporte.serie | selectattr('total') | list %}
-            {% if serie_con_ventas %}
-                {% for item in serie_con_ventas %}
-                <div class="barra-fila">
-                    <strong>{{ item.etiqueta }}</strong>
-                    <div class="barra-pista">
-                        <div class="barra-seg-cobrado" style="width: {{ item.pct_cobrado }}%;"></div>
-                        <div class="barra-seg-pendiente" style="width: {{ item.pct_pendiente }}%;"></div>
-                    </div>
-                    <span style="text-align: right; font-weight: 700;">{{ item.total | precio_cop }}</span>
-                </div>
-                {% endfor %}
-            {% else %}
-                <p class="texto-apoyo">Sin alquileres activos en este periodo.</p>
-            {% endif %}
-        </div>
-    </section>
+    <!-- Gráficos de ventas: el período elegido y el año mes a mes (barra verde = la que más vendió) -->
+    {% if modo != 'anio' %}
+    {% with g=grafico_periodo, unidad=('hora' if reporte.agrupar == 'hora' else ('mes' if reporte.agrupar == 'mes' else 'día')),
+            titulo=('Ventas por hora' if reporte.agrupar == 'hora' else ('Ventas por mes' if reporte.agrupar == 'mes' else 'Ventas por día')),
+            subtitulo=rango.etiqueta %}
+        {% include "partials/grafico_ventas.html" %}
+    {% endwith %}
+    {% endif %}
+    {% with g=grafico_anio, unidad='mes', titulo='Ventas del año ' ~ anio_grafico, subtitulo='Mes a mes' %}
+        {% include "partials/grafico_ventas.html" %}
+    {% endwith %}
 
     <!-- Fase 6.3: Rendimiento y horas muertas por cancha individual -->
     <section class="seccion" id="rendimiento-cancha">

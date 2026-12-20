@@ -15,7 +15,8 @@
         {% endif %}
         <div style="min-width: 0;">
             <h2>{{ usuario.nombre }}</h2>
-            <p>{{ usuario.correo }}</p>
+            {% set correo_interno = (usuario.correo or '').endswith('@empleado.golero.invalid') %}
+            <p>{{ ('Cédula ' ~ usuario.cedula) if correo_interno else usuario.correo }}</p>
             {% if usuario.telefono %}
                 <p style="margin-top: 1px;">Cel: {{ usuario.telefono }}</p>
             {% endif %}
@@ -169,7 +170,7 @@
                     </div>
                     <div class="campo{% if error_actual == 'correo' %} campo-con-error{% endif %}">
                         <label for="correo_perfil">Correo electrónico</label>
-                        <input type="email" id="correo_perfil" name="correo" value="{{ fd.get('correo', usuario.correo) }}" autocomplete="email"
+                        <input type="email" id="correo_perfil" name="correo" value="{{ fd.get('correo', '' if (usuario.correo or '').endswith('@empleado.golero.invalid') else usuario.correo) }}" autocomplete="email"
                                aria-invalid="{{ 'true' if error_actual == 'correo' else 'false' }}" aria-describedby="error-correo-perfil">
                         <p class="campo-error" id="error-correo-perfil" role="alert"{% if error_actual != 'correo' %} hidden{% endif %}>{{ error_mensaje if error_actual == 'correo' else '' }}</p>
                     </div>
