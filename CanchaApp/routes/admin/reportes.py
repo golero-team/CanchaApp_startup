@@ -1,25 +1,22 @@
 """Vistas administrativas: reportes."""
 
-from .common import (
-    _construir_analisis_canchas,
-    _contexto_operador,
-    _leer_filtros_reporte,
-    admin_bp,
-    date,
-    formatear_precio,
-    hoy_colombia,
-    io,
+import io
+from datetime import date, timedelta
+
+from flask import render_template, request, send_file
+
+from CanchaApp.config import hoy_colombia
+from CanchaApp.db.agenda import (
     obtener_historial_turnos,
     obtener_mapa_calor_horas_muertas,
-    obtener_negocios_por_administrador,
     obtener_ocupacion_por_franja,
     obtener_reporte_ganancias,
-    render_template,
-    request,
-    requiere_dueno,
-    send_file,
-    timedelta,
 )
+from CanchaApp.db.negocios import obtener_negocios_por_administrador
+from CanchaApp.media import formatear_precio
+from CanchaApp.security import requiere_dueno
+
+from .common import _construir_analisis_canchas, _contexto_operador, _leer_filtros_reporte, admin_bp
 
 
 @admin_bp.route("/administrador/reportes")

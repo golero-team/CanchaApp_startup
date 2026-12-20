@@ -6,7 +6,7 @@ import logging
 from CanchaApp.config import HORAS_DISPONIBLES, ahora_colombia
 from CanchaApp.db import errors
 from CanchaApp.db.connection import obtener_conexion
-from CanchaApp.repositories.reservas import estado_turno, insertar_pago, insertar_turno
+from CanchaApp.db.canchas.reservas import estado_turno, insertar_pago, insertar_turno
 
 logger = logging.getLogger(__name__)
 
