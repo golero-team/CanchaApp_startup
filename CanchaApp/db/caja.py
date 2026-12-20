@@ -2,6 +2,7 @@
 
 from CanchaApp.config import METODOS_PAGO, METODO_PAGO_HISTORICO, metodo_pago_normalizado
 from CanchaApp.db.connection import obtener_conexion
+from CanchaApp.db.tienda import resumen_tienda_caja
 
 
 def _filtro_negocio(negocio_id, params):
@@ -20,6 +21,10 @@ def obtener_cierre_caja(administrador_id, fecha_iso, negocio_id=None, registrado
     - abonos_retenidos: abonos de reservas canceladas ese día que se quedaron en caja.
     - devoluciones: abonos devueltos ese día (egresos).
     - saldo_pendiente: lo que falta cobrar en cancha de las reservas activas del día.
+    - ingresos_canchas / ingresos_tienda / devoluciones_tienda: desglose por origen. La tienda
+      se lee de ``tienda_pagos`` (nunca de ``reserva_pagos``) y se suma a los totales por
+      método, total_recibido, devoluciones y neto_caja.
+    - cuentas_tienda_abiertas, ventas_anuladas_hoy, cambios_precio_hoy: alertas de la tienda.
 
     Con ``registrado_por`` (empleado) solo cuenta lo que esa persona registró en su turno.
     """
@@ -72,6 +77,20 @@ def obtener_cierre_caja(administrador_id, fecha_iso, negocio_id=None, registrado
             "es_devolucion": es_devolucion,
             "registrado_por": m["registrado_por_nombre"] or "",
         })
+    ingresos_canchas = total_recibido
+    devoluciones_canchas = devoluciones
+
+    tienda = resumen_tienda_caja(conexion, administrador_id, fecha_iso, negocio_id, registrado_por)
+    ingresos_tienda = 0
+    devoluciones_tienda = 0
+    for m in tienda["movimientos"]:
+        if m["es_devolucion"]:
+            devoluciones_tienda += m["monto"]
+        else:
+            ingresos_tienda += m["monto"]
+            por_metodo[m["metodo"]] = por_metodo.get(m["metodo"], 0) + m["monto"]
+    total_recibido += ingresos_tienda
+    devoluciones += devoluciones_tienda
 
     params = [administrador_id, fecha_iso]
     filtro = _filtro_negocio(negocio_id, params)
@@ -161,6 +180,14 @@ def obtener_cierre_caja(administrador_id, fecha_iso, negocio_id=None, registrado
         "retenidas": [dict(r) for r in retenidas],
         "pendientes": pendientes,
         "por_definir": por_definir,
+        "ingresos_canchas": ingresos_canchas,
+        "devoluciones_canchas": devoluciones_canchas,
+        "ingresos_tienda": ingresos_tienda,
+        "devoluciones_tienda": devoluciones_tienda,
+        "movimientos_tienda": tienda["movimientos"],
+        "cuentas_tienda_abiertas": tienda["cuentas_abiertas"],
+        "ventas_anuladas_hoy": tienda["anuladas"],
+        "cambios_precio_hoy": tienda["cambios_precio"],
     }
 
 

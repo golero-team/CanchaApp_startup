@@ -1,0 +1,741 @@
+{% extends "base.html" %}
+
+{% block titulo %}Tienda - Golero{% endblock %}
+{% block encabezado_titulo %}Tienda{% endblock %}
+
+{% block header_accion %}
+    <a href="/administrador" class="btn-texto-barra">Agenda</a>
+    <a href="/administrador/caja" class="btn-texto-barra">Caja</a>
+    {% if not es_empleado %}
+    <a href="{{ url_for('admin.ver_auditoria_tienda', negocio_id=negocio_id_sel or None) }}" class="btn-texto-barra">Auditoría</a>
+    {% endif %}
+{% endblock %}
+
+{% block contenido %}
+    <header class="workspace-heading">
+        <p class="eyebrow">Tienda y cantina</p>
+        <h1>{{ 'Vender' if tab == 'vender' else ('Cuentas abiertas' if tab == 'cuentas' else ('Productos y compras' if tab == 'productos' else 'Historial de hoy')) }}</h1>
+        <p>El dinero de la tienda entra a la caja del día, separado del alquiler de canchas.</p>
+    </header>
+
+    {% if not es_empleado and negocios | length > 1 %}
+    <form method="GET" action="{{ url_for('admin.ver_tienda') }}" class="seccion-compacta report-filters">
+        <input type="hidden" name="tab" value="{{ tab }}">
+        <div class="campo">
+            <label for="tienda_negocio">Negocio</label>
+            <select id="tienda_negocio" name="negocio_id" onchange="this.form.submit()">
+                {% for n in negocios %}
+                    <option value="{{ n.id }}" {% if negocio_id_sel == n.id %}selected{% endif %}>{{ n.nombre }}</option>
+                {% endfor %}
+            </select>
+        </div>
+    </form>
+    {% endif %}
+
+    {% set pestanas = [
+        {"etiqueta": "Vender", "tab": "vender"},
+        {"etiqueta": "Cuentas (" ~ (abiertas | length) ~ ")", "tab": "cuentas"},
+        {"etiqueta": "Productos", "tab": "productos"},
+        {"etiqueta": "Historial", "tab": "historial"}
+    ] %}
+    <div class="segmentado" role="tablist">
+        <div class="segmentado-pill" aria-hidden="true"></div>
+        {% for p in pestanas %}
+        <a href="{{ url_for('admin.ver_tienda', tab=p.tab, negocio_id=None if es_empleado else negocio_id_sel) }}" class="{% if tab == p.tab %}activo{% endif %}" role="tab">{{ p.etiqueta }}</a>
+        {% endfor %}
+    </div>
+
+    {% if not negocio_id_sel %}
+    <div class="estado-vacio">
+        <strong>Primero crea tu negocio</strong>
+        <p>La tienda se maneja por negocio. Crea uno en la pestaña Negocio.</p>
+    </div>
+    {% else %}
+
+    {# Datos precargados una sola vez (sin fetch por tecla). tojson escapa <, > y &. #}
+    <script type="application/json" id="datosTienda">{{ {
+        "productos": productos,
+        "cuentas": abiertas,
+        "negocio_id": negocio_id_sel,
+        "metodos": metodos_pago,
+        "reserva_id": reserva_sel.id if reserva_sel else None
+    } | tojson }}</script>
+
+    {% if tab == 'vender' %}
+    <section class="seccion-compacta">
+        <div class="input-busqueda-wrap">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <circle cx="11" cy="11" r="7"/>
+                <line x1="16.5" y1="16.5" x2="21" y2="21"/>
+            </svg>
+            <input type="search" id="barraTienda" class="input-busqueda" autocomplete="off" autofocus
+                   placeholder="Código de barras, código corto (ej. 244) o nombre" aria-label="Código de barras, código corto o nombre">
+        </div>
+        <label class="check-inline">
+            <input type="checkbox" id="modoConsulta"> Consultar precio (no agrega al carrito)
+        </label>
+        <div id="tarjetaConsulta" class="fila-registro" hidden>
+            <div class="fila-registro-top">
+                <div>
+                    <span class="fila-registro-titulo" id="consultaNombre"></span>
+                    <p class="texto-apoyo" id="consultaDetalle"></p>
+                </div>
+                <span class="precio-destacado" id="consultaPrecio"></span>
+            </div>
+        </div>
+        <div id="crearConCodigo" hidden>
+            <button type="button" class="btn btn-borde btn-sm" id="btnCrearConCodigo"></button>
+        </div>
+    </section>
+
+    <section class="seccion-compacta">
+        <div class="fila-botones" role="tablist" aria-label="Categorías">
+            <button type="button" class="chip activo" data-categoria="">Todos</button>
+            {% for c in categorias %}
+            <button type="button" class="chip" data-categoria="{{ c }}">{{ c }}</button>
+            {% endfor %}
+        </div>
+        <div class="fila-botones" id="botonesProductos"></div>
+        <p class="texto-apoyo" id="sinProductos" hidden>No hay productos que coincidan.</p>
+    </section>
+
+    <section class="seccion-compacta" id="carrito">
+        <div class="fila-registro">
+            <div class="fila-encabezado">
+                <h2 class="subtitulo">Carrito</h2>
+                <span class="texto-apoyo">Total: <strong id="carritoTotal">$0</strong></span>
+            </div>
+            <div id="carritoItems"></div>
+            <p class="texto-apoyo" id="carritoVacio">Escanea, escribe un código o toca un producto.</p>
+            <div class="fila-dos">
+                <div class="campo">
+                    <label for="destinoCuenta">Cuenta</label>
+                    <select id="destinoCuenta">
+                        <option value="">Mostrador</option>
+                        {% if reservas %}
+                        <optgroup label="Reservas activas de hoy">
+                            {% for r in reservas %}
+                            <option value="r:{{ r.id }}" {% if reserva_sel and reserva_sel.id == r.id %}selected{% endif %}>{{ r.etiqueta }}</option>
+                            {% endfor %}
+                        </optgroup>
+                        {% endif %}
+                        {% if abiertas %}
+                        <optgroup label="Sumar a cuenta abierta">
+                            {% for v in abiertas %}
+                            <option value="v:{{ v.id }}">{{ v.etiqueta }} · saldo {{ v.saldo | precio_cop }}</option>
+                            {% endfor %}
+                        </optgroup>
+                        {% endif %}
+                    </select>
+                </div>
+                <div class="campo" id="campoEtiqueta">
+                    <label for="etiquetaCuenta">Nombre de la cuenta (opcional)</label>
+                    <input type="text" id="etiquetaCuenta" maxlength="120" placeholder="Mostrador">
+                </div>
+            </div>
+            <div class="fila-botones">
+                <button type="button" class="btn btn-borde" id="btnGuardarCuenta">Guardar cuenta abierta</button>
+                <button type="button" class="btn btn-primario" id="btnCobrar">Cobrar</button>
+            </div>
+        </div>
+    </section>
+    {% endif %}
+
+    {% if tab == 'cuentas' %}
+    <section class="seccion-compacta">
+        {% for v in abiertas %}
+        <div class="fila-registro">
+            <div class="fila-encabezado">
+                <span>
+                    <strong>{{ v.etiqueta }}</strong>
+                    <br><span class="texto-apoyo">{% for i in v['items'] %}{{ i.cantidad }}× {{ i.nombre }}{% if not loop.last %}, {% endif %}{% endfor %}</span>
+                    <br><span class="texto-apoyo">Abierta {{ v.creado_en[:10] }} {{ v.creado_en[11:16] | formato_12h }}{% if v.registrado_por_nombre %} · {{ v.registrado_por_nombre }}{% endif %}</span>
+                </span>
+                <span class="etiqueta etiqueta-azul">Saldo {{ v.saldo | precio_cop }}</span>
+            </div>
+            <div class="fila-botones">
+                <a href="{{ url_for('admin.ver_tienda', tab='vender', venta_id=v.id, negocio_id=None if es_empleado else negocio_id_sel) }}" class="btn btn-borde btn-sm">Agregar productos</a>
+                <button type="button" class="btn btn-primario btn-sm" data-cobrar-venta="{{ v.id }}" data-saldo="{{ v.saldo }}">Cobrar</button>
+                <button type="button" class="btn btn-peligro btn-sm" data-anular-venta="{{ v.id }}">Anular</button>
+            </div>
+        </div>
+        {% else %}
+        <div class="estado-vacio estado-vacio-compacto">
+            <strong>No hay cuentas abiertas</strong>
+            <p>Las cuentas de cancha que guardes sin cobrar aparecen aquí.</p>
+        </div>
+        {% endfor %}
+    </section>
+    {% endif %}
+
+    {% if tab == 'productos' %}
+    <section class="seccion-compacta">
+        <div class="fila-botones">
+            <button type="button" class="btn btn-primario btn-sm" id="btnNuevoProducto">+ Producto</button>
+            <button type="button" class="btn btn-borde btn-sm" data-movimiento="">Registrar compra / merma / ajuste</button>
+        </div>
+        {% for p in productos %}
+        <div class="fila-registro">
+            <div class="fila-encabezado">
+                <span>
+                    <strong>{{ p.nombre }}</strong>{% if p.codigo %} <span class="texto-apoyo">· {{ p.codigo }}</span>{% endif %}
+                    <br><span class="texto-apoyo">{{ p.categoria }} · Venta {{ p.precio_venta | precio_cop }} · Costo {{ p.costo_compra | precio_cop }}{% if not p.activo %} · Desactivado{% endif %}</span>
+                </span>
+                <span class="etiqueta {{ 'etiqueta-gris' if p.stock_actual <= p.stock_minimo else 'etiqueta-azul' }}">Stock {{ p.stock_actual }}</span>
+            </div>
+            <div class="fila-botones">
+                <button type="button" class="btn btn-borde btn-sm" data-editar-producto="{{ p.id }}">Editar</button>
+                <button type="button" class="btn btn-borde btn-sm" data-movimiento="{{ p.id }}">Inventario</button>
+                <form method="POST" action="{{ url_for('admin.cambiar_estado_producto_tienda', producto_id=p.id) }}">
+                    {{ csrf_input() }}
+                    <button type="submit" class="btn btn-borde btn-sm">{{ 'Desactivar' if p.activo else 'Activar' }}</button>
+                </form>
+            </div>
+        </div>
+        {% else %}
+        <div class="estado-vacio estado-vacio-compacto">
+            <strong>Aún no hay productos</strong>
+            <p>Crea cervezas, bebidas y snacks con su precio y, si quieres, un código.</p>
+        </div>
+        {% endfor %}
+    </section>
+    {% endif %}
+
+    {% if tab == 'historial' %}
+    <section class="seccion-compacta">
+        {% for v in historial %}
+        <div class="fila-registro">
+            <div class="fila-encabezado">
+                <span>
+                    <strong>{{ v.creado_en[11:16] | formato_12h }}</strong> · {{ v.etiqueta }}
+                    <br><span class="texto-apoyo">{% for i in v['items'] %}{{ i.cantidad }}× {{ i.nombre }}{% if not loop.last %}, {% endif %}{% endfor %}</span>
+                    <br><span class="texto-apoyo">{% for pg in v.pagos %}{{ pg.metodo }} {{ pg.monto | precio_cop }}{% if not loop.last %} · {% endif %}{% endfor %}{% if v.registrado_por_nombre %} · {{ v.registrado_por_nombre }}{% endif %}</span>
+                    {% if v.estado == 'anulada' %}<br><span class="texto-apoyo">Anulada{% if v.anulada_por_nombre %} por {{ v.anulada_por_nombre }}{% endif %}: {{ v.motivo_anulacion }}</span>{% endif %}
+                </span>
+                <span class="fila-botones">
+                    <span class="etiqueta {{ 'etiqueta-gris' if v.estado == 'anulada' else 'etiqueta-azul' }}">{{ v.estado | capitalize }} · {{ v.total | precio_cop }}</span>
+                    {% if v.estado != 'anulada' %}
+                    <button type="button" class="btn btn-peligro btn-sm" data-anular-venta="{{ v.id }}">Anular</button>
+                    {% endif %}
+                </span>
+            </div>
+        </div>
+        {% else %}
+        <p class="texto-apoyo">Sin ventas hoy en este negocio.</p>
+        {% endfor %}
+    </section>
+    {% endif %}
+
+    <!-- Hoja: cobrar (pago único o dividido) -->
+    <div id="sheetCobrarTienda" class="sheet-backdrop" role="dialog" aria-modal="true" aria-label="Cobrar">
+        <div class="sheet-panel">
+            <div class="sheet-manija"></div>
+            <div class="sheet-header">
+                <h2>Cobrar <span id="cobroTotal"></span></h2>
+                <button type="button" class="btn-icono-barra" onclick="cerrarSheet('sheetCobrarTienda')" aria-label="Cerrar">&times;</button>
+            </div>
+            <div class="sheet-body">
+                <div id="filasPago"></div>
+                <p class="texto-apoyo" id="cobroResta"></p>
+                <div class="fila-botones">
+                    <button type="button" class="btn btn-borde btn-sm" id="btnDividirPago">Dividir pago</button>
+                </div>
+                <button type="button" class="btn btn-primario btn-ancho" id="btnConfirmarCobro">Confirmar cobro</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Hoja: anular venta -->
+    <div id="sheetAnularTienda" class="sheet-backdrop" role="dialog" aria-modal="true" aria-label="Anular venta">
+        <div class="sheet-panel">
+            <div class="sheet-manija"></div>
+            <div class="sheet-header">
+                <h2>Anular venta</h2>
+                <button type="button" class="btn-icono-barra" onclick="cerrarSheet('sheetAnularTienda')" aria-label="Cerrar">&times;</button>
+            </div>
+            <div class="sheet-body">
+                <form method="POST" id="formAnularTienda" action="">
+                    {{ csrf_input() }}
+                    <input type="hidden" name="tab" value="{{ tab }}">
+                    <p class="texto-apoyo">Se devuelve el dinero cobrado (queda como egreso en caja) y el stock vuelve al inventario. No se borra nada.</p>
+                    <div class="campo">
+                        <label for="motivoAnulacion">Motivo</label>
+                        <input type="text" id="motivoAnulacion" name="motivo_anulacion" minlength="3" maxlength="180" required placeholder="Ej: se cobró dos veces">
+                    </div>
+                    <button type="submit" class="btn btn-peligro btn-ancho">Anular venta</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Hoja: crear / editar producto -->
+    <div id="sheetProductoTienda" class="sheet-backdrop" role="dialog" aria-modal="true" aria-label="Producto">
+        <div class="sheet-panel">
+            <div class="sheet-manija"></div>
+            <div class="sheet-header">
+                <h2 id="productoTitulo">Nuevo producto</h2>
+                <button type="button" class="btn-icono-barra" onclick="cerrarSheet('sheetProductoTienda')" aria-label="Cerrar">&times;</button>
+            </div>
+            <div class="sheet-body">
+                <form method="POST" id="formProductoTienda" action="{{ url_for('admin.crear_producto_tienda') }}">
+                    {{ csrf_input() }}
+                    <input type="hidden" name="negocio_id" value="{{ negocio_id_sel }}">
+                    <input type="hidden" name="tab" id="productoTab" value="{{ tab }}">
+                    <div class="fila-dos">
+                        <div class="campo">
+                            <label for="prodNombre">Nombre</label>
+                            <input type="text" id="prodNombre" name="nombre" maxlength="120" required placeholder="Ej: Cerveza Águila 330 ml">
+                        </div>
+                        <div class="campo">
+                            <label for="prodCodigo">Código (opcional)</label>
+                            <input type="text" id="prodCodigo" name="codigo" maxlength="64" autocomplete="off" placeholder="Escanea o escribe, ej. 244">
+                        </div>
+                    </div>
+                    <div class="fila-dos">
+                        <div class="campo">
+                            <label for="prodCategoria">Categoría</label>
+                            <select id="prodCategoria" name="categoria">
+                                {% for c in categorias %}<option value="{{ c }}">{{ c }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        <div class="campo">
+                            <label for="prodMinimo">Stock mínimo (aviso)</label>
+                            <input type="number" id="prodMinimo" name="stock_minimo" min="0" step="1" value="0" inputmode="numeric">
+                        </div>
+                    </div>
+                    <div class="fila-dos">
+                        <div class="campo">
+                            <label for="prodPrecio">Precio de venta</label>
+                            <input type="number" id="prodPrecio" name="precio_venta" min="1" step="1" required inputmode="numeric" placeholder="5000">
+                        </div>
+                        <div class="campo">
+                            <label for="prodCosto">Costo de compra</label>
+                            <input type="number" id="prodCosto" name="costo_compra" min="0" step="1" value="0" inputmode="numeric">
+                        </div>
+                    </div>
+                    <div class="campo" id="campoStockInicial">
+                        <label for="prodStock">Stock inicial</label>
+                        <input type="number" id="prodStock" name="stock_actual" min="0" step="1" value="0" inputmode="numeric">
+                    </div>
+                    <div class="campo" id="campoMotivoPrecio" hidden>
+                        <label for="prodMotivo">Motivo del cambio de precio o costo (opcional)</label>
+                        <input type="text" id="prodMotivo" name="motivo_precio" maxlength="180" placeholder="Ej: subió el proveedor">
+                    </div>
+                    <button type="submit" class="btn btn-primario btn-ancho">Guardar producto</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Hoja: compra, merma o ajuste de inventario -->
+    <div id="sheetInventarioTienda" class="sheet-backdrop" role="dialog" aria-modal="true" aria-label="Inventario">
+        <div class="sheet-panel">
+            <div class="sheet-manija"></div>
+            <div class="sheet-header">
+                <h2>Inventario</h2>
+                <button type="button" class="btn-icono-barra" onclick="cerrarSheet('sheetInventarioTienda')" aria-label="Cerrar">&times;</button>
+            </div>
+            <div class="sheet-body">
+                <form method="POST" action="{{ url_for('admin.movimiento_inventario_tienda') }}">
+                    {{ csrf_input() }}
+                    <input type="hidden" name="tab" value="productos">
+                    <div class="campo">
+                        <label for="invProducto">Producto</label>
+                        <select id="invProducto" name="producto_id" required>
+                            {% for p in productos %}<option value="{{ p.id }}">{{ p.nombre }} (stock {{ p.stock_actual }})</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="fila-dos">
+                        <div class="campo">
+                            <label for="invTipo">Tipo</label>
+                            <select id="invTipo" name="tipo">
+                                <option value="entrada">Compra (entra)</option>
+                                <option value="merma">Merma (sale)</option>
+                                <option value="ajuste">Ajuste (+ o −)</option>
+                            </select>
+                        </div>
+                        <div class="campo">
+                            <label for="invCantidad">Cantidad</label>
+                            <input type="number" id="invCantidad" name="cantidad" step="1" required inputmode="numeric" placeholder="24">
+                        </div>
+                    </div>
+                    <div class="fila-dos">
+                        <div class="campo">
+                            <label for="invCosto">Costo unitario de esta compra (opcional)</label>
+                            <input type="number" id="invCosto" name="costo_unitario" min="0" step="1" inputmode="numeric">
+                        </div>
+                        <div class="campo">
+                            <label for="invNota">Nota</label>
+                            <input type="text" id="invNota" name="nota" maxlength="180" placeholder="Ej: proveedor, se rompió una botella">
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primario btn-ancho">Guardar movimiento</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    (function () {
+        "use strict";
+        var datos = JSON.parse(document.getElementById("datosTienda").textContent);
+        var productos = datos.productos;
+        var porId = {};
+        productos.forEach(function (p) { porId[p.id] = p; });
+        var cuentas = {};
+        datos.cuentas.forEach(function (v) { cuentas[v.id] = v; });
+        var csrf = document.querySelector('meta[name="csrf-token"]').getAttribute("content");
+        var carrito = [];  // [{producto_id, cantidad}]
+        var categoria = "";
+        var cobro = null;  // {venta_id?, conItems, total}
+
+        function cop(valor) {
+            var n = parseInt(valor, 10) || 0;
+            try { return new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", maximumFractionDigits: 0 }).format(n); }
+            catch (e) { return "$" + n; }
+        }
+        function el(tag, clase, texto) {
+            var nodo = document.createElement(tag);
+            if (clase) nodo.className = clase;
+            if (texto !== undefined && texto !== null) nodo.textContent = String(texto);
+            return nodo;
+        }
+        function aviso(texto, tipo) {
+            var zona = document.querySelector(".toast-zona");
+            if (!zona) {
+                zona = el("div", "toast-zona");
+                zona.setAttribute("role", "status");
+                zona.setAttribute("aria-live", "polite");
+                document.body.appendChild(zona);
+            }
+            var t = el("div", "toast toast-" + (tipo || "exito"));
+            t.appendChild(el("span", "", texto));
+            zona.appendChild(t);
+            setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, 4000);
+        }
+        function enviar(url, cuerpo) {
+            return fetch(url, {
+                method: "POST",
+                credentials: "same-origin",
+                headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf, "Accept": "application/json" },
+                body: JSON.stringify(cuerpo)
+            }).then(function (r) {
+                return r.json().catch(function () { return { ok: false, error: "Respuesta inesperada del servidor." }; });
+            });
+        }
+
+        // ---------------- hoja de anulación
+        document.querySelectorAll("[data-anular-venta]").forEach(function (b) {
+            b.addEventListener("click", function () {
+                document.getElementById("formAnularTienda").action = "/administrador/tienda/venta/" + b.getAttribute("data-anular-venta") + "/anular";
+                document.getElementById("motivoAnulacion").value = "";
+                abrirSheet("sheetAnularTienda");
+            });
+        });
+
+        // ---------------- hoja de producto (crear / editar)
+        var formProducto = document.getElementById("formProductoTienda");
+        function abrirProducto(producto, codigo) {
+            formProducto.reset();
+            document.getElementById("productoTitulo").textContent = producto ? "Editar producto" : "Nuevo producto";
+            formProducto.action = producto ? "/administrador/tienda/producto/" + producto.id + "/editar" : "/administrador/tienda/producto/crear";
+            document.getElementById("campoStockInicial").hidden = !!producto;
+            document.getElementById("campoMotivoPrecio").hidden = !producto;
+            if (producto) {
+                document.getElementById("prodNombre").value = producto.nombre;
+                document.getElementById("prodCodigo").value = producto.codigo;
+                document.getElementById("prodCategoria").value = producto.categoria;
+                document.getElementById("prodMinimo").value = producto.stock_minimo;
+                document.getElementById("prodPrecio").value = producto.precio_venta;
+                document.getElementById("prodCosto").value = producto.costo_compra;
+            } else if (codigo) {
+                document.getElementById("prodCodigo").value = codigo;
+            }
+            abrirSheet("sheetProductoTienda");
+        }
+        var btnNuevo = document.getElementById("btnNuevoProducto");
+        if (btnNuevo) btnNuevo.addEventListener("click", function () { abrirProducto(null, ""); });
+        document.querySelectorAll("[data-editar-producto]").forEach(function (b) {
+            b.addEventListener("click", function () { abrirProducto(porId[b.getAttribute("data-editar-producto")], ""); });
+        });
+        document.querySelectorAll("[data-movimiento]").forEach(function (b) {
+            b.addEventListener("click", function () {
+                var id = b.getAttribute("data-movimiento");
+                if (id) document.getElementById("invProducto").value = id;
+                abrirSheet("sheetInventarioTienda");
+            });
+        });
+
+        // ---------------- cobro (pago único o dividido)
+        var filasPago = document.getElementById("filasPago");
+        function sumaPagos() {
+            var s = 0;
+            filasPago.querySelectorAll("input[type=number]").forEach(function (i) { s += parseInt(i.value, 10) || 0; });
+            return s;
+        }
+        function actualizarResta() {
+            if (!cobro) return;
+            var resta = cobro.total - sumaPagos();
+            document.getElementById("cobroResta").textContent = resta > 0 ? "Falta por asignar: " + cop(resta) : (resta < 0 ? "Los pagos superan el total en " + cop(-resta) : "");
+        }
+        function agregarFilaPago(monto) {
+            var fila = el("div", "fila-dos");
+            var c1 = el("div", "campo");
+            var sel = document.createElement("select");
+            sel.setAttribute("aria-label", "Método de pago");
+            datos.metodos.forEach(function (m) { var o = el("option", "", m); o.value = m; sel.appendChild(o); });
+            c1.appendChild(sel);
+            var c2 = el("div", "campo");
+            var inp = document.createElement("input");
+            inp.type = "number"; inp.min = "0"; inp.step = "1"; inp.inputMode = "numeric";
+            inp.setAttribute("aria-label", "Monto");
+            inp.value = monto || "";
+            inp.addEventListener("input", actualizarResta);
+            c2.appendChild(inp);
+            fila.appendChild(c1); fila.appendChild(c2);
+            filasPago.appendChild(fila);
+            return fila;
+        }
+        function abrirCobro(info) {
+            cobro = info;
+            filasPago.textContent = "";
+            document.getElementById("cobroTotal").textContent = cop(info.total);
+            agregarFilaPago(info.total);
+            actualizarResta();
+            abrirSheet("sheetCobrarTienda");
+        }
+        document.getElementById("btnDividirPago").addEventListener("click", function () {
+            var resta = cobro ? cobro.total - sumaPagos() : 0;
+            var fila = agregarFilaPago(resta > 0 ? resta : "");
+            var metodos = fila.querySelector("select");
+            if (metodos.options.length > 1) metodos.selectedIndex = Math.min(filasPago.children.length - 1, metodos.options.length - 1);
+            actualizarResta();
+        });
+        document.getElementById("btnConfirmarCobro").addEventListener("click", function () {
+            if (!cobro) return;
+            var pagos = [];
+            filasPago.querySelectorAll(".fila-dos").forEach(function (f) {
+                var monto = parseInt(f.querySelector("input").value, 10) || 0;
+                if (monto > 0) pagos.push({ metodo_pago: f.querySelector("select").value, monto: monto });
+            });
+            if (!pagos.length) { aviso("Escribe cuánto se paga.", "error"); return; }
+            var boton = this;
+            boton.disabled = true;
+            var url, cuerpo;
+            if (cobro.conItems) {
+                url = "/administrador/tienda/venta/guardar";
+                cuerpo = cuerpoVenta();
+                cuerpo.pagos = pagos;
+            } else {
+                url = "/administrador/tienda/venta/" + cobro.venta_id + "/cobrar";
+                cuerpo = { pagos: pagos };
+            }
+            enviar(url, cuerpo).then(function (r) {
+                boton.disabled = false;
+                if (!r.ok) { aviso(r.error || "No se pudo cobrar.", "error"); return; }
+                cerrarSheet("sheetCobrarTienda");
+                if (cobro.conItems) { despuesDeGuardar(r); } else { window.location.reload(); }
+            }).catch(function () { boton.disabled = false; aviso("Sin conexión. Intenta de nuevo.", "error"); });
+        });
+        document.querySelectorAll("[data-cobrar-venta]").forEach(function (b) {
+            b.addEventListener("click", function () {
+                abrirCobro({ venta_id: b.getAttribute("data-cobrar-venta"), conItems: false, total: parseInt(b.getAttribute("data-saldo"), 10) || 0 });
+            });
+        });
+
+        // ---------------- venta rápida (solo en la pestaña Vender)
+        var barra = document.getElementById("barraTienda");
+        if (!barra) return;
+        var contBotones = document.getElementById("botonesProductos");
+        var destino = document.getElementById("destinoCuenta");
+        var params = new URLSearchParams(window.location.search);
+        if (params.get("venta_id") && cuentas[params.get("venta_id")]) destino.value = "v:" + params.get("venta_id");
+
+        function coincide(p, texto) {
+            if (!texto) return true;
+            texto = texto.toLowerCase();
+            return p.nombre.toLowerCase().indexOf(texto) !== -1 || (p.codigo && p.codigo.toLowerCase().indexOf(texto) !== -1);
+        }
+        function pintarBotones() {
+            contBotones.textContent = "";
+            var texto = barra.value.trim();
+            var n = 0;
+            productos.forEach(function (p) {
+                if (!p.activo || (categoria && p.categoria !== categoria) || !coincide(p, texto)) return;
+                var b = el("button", "btn btn-borde btn-sm");
+                b.type = "button";
+                b.appendChild(el("span", "", p.nombre + " · " + cop(p.precio_venta)));
+                if (p.stock_actual <= 0) b.appendChild(el("span", "texto-apoyo", " (sin stock)"));
+                b.addEventListener("click", function () { usarProducto(p); });
+                contBotones.appendChild(b);
+                n++;
+            });
+            document.getElementById("sinProductos").hidden = n > 0;
+        }
+        document.querySelectorAll("[data-categoria]").forEach(function (chip) {
+            chip.addEventListener("click", function () {
+                categoria = chip.getAttribute("data-categoria");
+                document.querySelectorAll("[data-categoria]").forEach(function (c) { c.classList.toggle("activo", c === chip); });
+                pintarBotones();
+            });
+        });
+
+        function mostrarConsulta(p) {
+            document.getElementById("consultaNombre").textContent = p.nombre;
+            document.getElementById("consultaPrecio").textContent = cop(p.precio_venta);
+            document.getElementById("consultaDetalle").textContent =
+                (p.codigo ? "Código " + p.codigo + " · " : "") + "Stock " + p.stock_actual + (p.activo ? "" : " · Desactivado");
+            document.getElementById("tarjetaConsulta").hidden = false;
+        }
+        function usarProducto(p) {
+            document.getElementById("crearConCodigo").hidden = true;
+            if (document.getElementById("modoConsulta").checked) { mostrarConsulta(p); return; }
+            document.getElementById("tarjetaConsulta").hidden = true;
+            agregar(p.id, 1);
+            if (p.stock_actual - cantidadEnCarrito(p.id) < 0) aviso("Ojo: «" + p.nombre + "» queda sin stock en el sistema.", "error");
+        }
+        function procesarBarra() {
+            var texto = barra.value.trim();
+            if (!texto) return;
+            var codigo = texto.toUpperCase();
+            var exacto = productos.filter(function (p) { return p.codigo && p.codigo === codigo; })[0];
+            if (exacto) {
+                barra.value = "";
+                pintarBotones();
+                if (!exacto.activo && !document.getElementById("modoConsulta").checked) { aviso("«" + exacto.nombre + "» está desactivado.", "error"); return; }
+                usarProducto(exacto);
+                return;
+            }
+            var visibles = productos.filter(function (p) { return p.activo && coincide(p, texto); });
+            if (visibles.length === 1 && !document.getElementById("modoConsulta").checked) {
+                barra.value = "";
+                pintarBotones();
+                usarProducto(visibles[0]);
+                return;
+            }
+            var btn = document.getElementById("btnCrearConCodigo");
+            btn.textContent = "Crear producto con código " + codigo;
+            btn.onclick = function () { abrirProducto(null, codigo); };
+            document.getElementById("crearConCodigo").hidden = false;
+        }
+        barra.addEventListener("input", function () { document.getElementById("crearConCodigo").hidden = true; pintarBotones(); });
+        barra.addEventListener("keydown", function (e) {
+            if (e.key === "Enter") { e.preventDefault(); procesarBarra(); }
+        });
+        // Lector USB/Bluetooth (HID): si el foco no está en otro campo, las teclas van a la barra.
+        document.addEventListener("keydown", function (e) {
+            var t = e.target;
+            if (document.querySelector(".sheet-backdrop.abierto")) return;
+            if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
+            if (e.ctrlKey || e.metaKey || e.altKey) return;
+            if (e.key && e.key.length === 1) {
+                e.preventDefault();
+                barra.focus();
+                barra.value += e.key;
+                pintarBotones();
+            } else if (e.key === "Enter" && barra.value.trim()) {
+                e.preventDefault();
+                procesarBarra();
+            }
+        });
+
+        // ---------------- carrito
+        function cantidadEnCarrito(id) {
+            var item = carrito.filter(function (i) { return i.producto_id === id; })[0];
+            return item ? item.cantidad : 0;
+        }
+        function agregar(id, cantidad) {
+            var item = carrito.filter(function (i) { return i.producto_id === id; })[0];
+            if (item) item.cantidad += cantidad; else carrito.push({ producto_id: id, cantidad: cantidad });
+            carrito = carrito.filter(function (i) { return i.cantidad > 0; });
+            pintarCarrito();
+        }
+        function totalCarrito() {
+            return carrito.reduce(function (s, i) { return s + i.cantidad * porId[i.producto_id].precio_venta; }, 0);
+        }
+        function pintarCarrito() {
+            var cont = document.getElementById("carritoItems");
+            cont.textContent = "";
+            carrito.forEach(function (item) {
+                var p = porId[item.producto_id];
+                var fila = el("div", "fila-encabezado");
+                var info = el("span");
+                info.appendChild(el("strong", "", p.nombre));
+                info.appendChild(document.createElement("br"));
+                var detalle = cop(p.precio_venta) + " c/u · " + cop(p.precio_venta * item.cantidad);
+                if (p.stock_actual - item.cantidad < 0) detalle += " · sin stock suficiente";
+                info.appendChild(el("span", "texto-apoyo", detalle));
+                var controles = el("span", "fila-botones");
+                var menos = el("button", "btn btn-borde btn-sm", "−");
+                menos.type = "button";
+                menos.setAttribute("aria-label", "Quitar uno");
+                menos.addEventListener("click", function () { agregar(p.id, -1); });
+                var cantidad = document.createElement("input");
+                cantidad.type = "number"; cantidad.min = "0"; cantidad.step = "1"; cantidad.inputMode = "numeric";
+                cantidad.value = item.cantidad;
+                cantidad.size = 3;
+                cantidad.setAttribute("aria-label", "Cantidad de " + p.nombre);
+                cantidad.addEventListener("change", function () {
+                    item.cantidad = Math.max(0, parseInt(cantidad.value, 10) || 0);
+                    carrito = carrito.filter(function (i) { return i.cantidad > 0; });
+                    pintarCarrito();
+                });
+                var mas = el("button", "btn btn-borde btn-sm", "+");
+                mas.type = "button";
+                mas.setAttribute("aria-label", "Agregar uno");
+                mas.addEventListener("click", function () { agregar(p.id, 1); });
+                controles.appendChild(menos); controles.appendChild(cantidad); controles.appendChild(mas);
+                fila.appendChild(info); fila.appendChild(controles);
+                cont.appendChild(fila);
+            });
+            document.getElementById("carritoVacio").hidden = carrito.length > 0;
+            document.getElementById("carritoTotal").textContent = cop(totalCarrito());
+        }
+        function cuerpoVenta() {
+            var cuerpo = { items: carrito.slice(), negocio_id: datos.negocio_id };
+            var valor = destino.value;
+            if (valor.indexOf("r:") === 0) cuerpo.reserva_id = parseInt(valor.slice(2), 10);
+            else if (valor.indexOf("v:") === 0) cuerpo.venta_id = parseInt(valor.slice(2), 10);
+            else cuerpo.etiqueta = document.getElementById("etiquetaCuenta").value.trim() || "Mostrador";
+            return cuerpo;
+        }
+        function despuesDeGuardar(r) {
+            Object.keys(r.stocks || {}).forEach(function (id) { if (porId[id]) porId[id].stock_actual = r.stocks[id]; });
+            carrito = [];
+            pintarCarrito();
+            pintarBotones();
+            aviso(r.mensaje || "Listo.", "exito");
+            if (r.venta && r.venta.estado === "abierta") {
+                // La cuenta abierta queda disponible para seguir sumando.
+                setTimeout(function () { window.location.href = "/administrador/tienda?tab=cuentas" + (datos.negocio_id ? "&negocio_id=" + datos.negocio_id : ""); }, 600);
+            }
+        }
+        destino.addEventListener("change", function () {
+            document.getElementById("campoEtiqueta").hidden = destino.value !== "";
+        });
+        document.getElementById("campoEtiqueta").hidden = destino.value !== "";
+        document.getElementById("btnGuardarCuenta").addEventListener("click", function () {
+            if (!carrito.length) { aviso("El carrito está vacío.", "error"); return; }
+            var boton = this;
+            boton.disabled = true;
+            enviar("/administrador/tienda/venta/guardar", cuerpoVenta()).then(function (r) {
+                boton.disabled = false;
+                if (!r.ok) { aviso(r.error || "No se pudo guardar.", "error"); return; }
+                despuesDeGuardar(r);
+            }).catch(function () { boton.disabled = false; aviso("Sin conexión. Intenta de nuevo.", "error"); });
+        });
+        document.getElementById("btnCobrar").addEventListener("click", function () {
+            var valor = destino.value;
+            var previo = 0;
+            if (valor.indexOf("v:") === 0 && cuentas[valor.slice(2)]) previo = cuentas[valor.slice(2)].saldo;
+            if (!carrito.length && !previo) { aviso("El carrito está vacío.", "error"); return; }
+            if (!carrito.length) { abrirCobro({ venta_id: valor.slice(2), conItems: false, total: previo }); return; }
+            abrirCobro({ conItems: true, total: totalCarrito() + previo });
+        });
+
+        pintarBotones();
+        pintarCarrito();
+    })();
+    </script>
+    {% endif %}
+{% endblock %}
