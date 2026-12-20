@@ -447,3 +447,39 @@ body[data-page^="auth."] .app-screen > .seccion { background: var(--surface); pa
 }
 .btn-google:hover { background: var(--support); border-color: var(--muted); }
 .btn-google svg { width: 20px; height: 20px; }
+
+/* Agenda de una cancha: Vista Lista en filas (hora · estado/cliente · acciones). */
+.agenda-lista-filas { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--border); border-radius: 18px; overflow: hidden; margin-top: 14px; }
+.agenda-fila { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 12px 16px; border-left: 3px solid transparent; }
+.agenda-fila + .agenda-fila { border-top: 1px solid var(--border); }
+.agenda-fila.estado-libre, .agenda-fila.estado-cancelado, .agenda-fila.estado-no_asistio { border-left-color: var(--action); }
+.agenda-fila.estado-reservado { border-left-color: var(--info); cursor: pointer; }
+.agenda-fila.estado-reservado:hover { background: var(--support); }
+.agenda-fila.estado-bloqueado { border-left-color: var(--muted); background: var(--support); }
+.agenda-fila.af-pasada { border-left-color: var(--border); opacity: .6; }
+.agenda-fila.af-ahora { box-shadow: inset 0 0 0 2px var(--coral); }
+.af-hora { display: flex; flex-direction: column; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.af-hora strong { font-size: 16px; color: var(--text); white-space: nowrap; }
+.af-hora span { font-size: 12px; color: var(--muted); }
+.af-info { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.af-linea { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.af-titulo { font-size: 15px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.af-libre { color: var(--ok-text); }
+.af-apagado { color: var(--muted); }
+.af-sub { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; color: var(--muted); }
+.af-sub strong { color: var(--text); }
+.af-etiquetas { display: flex; flex-wrap: wrap; gap: 6px; }
+.af-acciones { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.af-acciones form { margin: 0; }
+.af-acciones .btn { white-space: nowrap; }
+.af-bloquear { position: relative; }
+.af-bloquear[open] .turno-bloqueo-form { position: absolute; right: 0; top: calc(100% + 6px); z-index: 5; width: 230px; padding: 12px; border: 1px solid var(--border); border-radius: 14px; display: flex; flex-direction: column; gap: 8px; }
+@media (max-width: 699px) {
+    .agenda-fila { grid-template-columns: 66px minmax(0, 1fr) auto; gap: 8px; padding: 10px 12px; }
+    .af-hora strong { font-size: 14px; }
+    .af-hora span { font-size: 11px; }
+    .af-titulo { font-size: 14px; }
+    .af-sub { font-size: 12px; }
+    .af-acciones { flex-wrap: nowrap; gap: 6px; }
+    .af-acciones .btn { padding-inline: 10px; }
+}
