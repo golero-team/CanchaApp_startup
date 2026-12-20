@@ -10,6 +10,7 @@ from CanchaApp.db.agenda import obtener_historial_turnos, obtener_ocupacion_por_
 from CanchaApp.db.reportes import (
     comparar,
     enlace_whatsapp,
+    grafico_ventas,
     obtener_cartera,
     obtener_reporte,
     texto_whatsapp,
@@ -54,6 +55,13 @@ def _datos_reporte(admin_id, analisis_sel_raw=""):
         desde=rango["desde"], hasta=rango["hasta"], por_cancha=por_cancha,
     )
 
+    # Gráficos: el período elegido y el año completo (mes a mes).
+    anio = rango["hasta"][:4]
+    if rango["modo"] == "anio":
+        reporte_anio = reporte
+    else:
+        reporte_anio = obtener_reporte(admin_id, f"{anio}-01-01", f"{anio}-12-31", "mes", cancha_id, negocio_id)
+
     texto = texto_whatsapp(reporte, rango["etiqueta"], f["alcance"], cartera)
     return {
         **f,
@@ -63,6 +71,9 @@ def _datos_reporte(admin_id, analisis_sel_raw=""):
         "cartera": cartera,
         "ocupacion_franja": ocupacion_franja,
         "analisis_canchas": analisis_canchas,
+        "grafico_periodo": grafico_ventas(reporte["serie"], reporte["agrupar"]) if rango["modo"] != "anio" else None,
+        "grafico_anio": grafico_ventas(reporte_anio["serie"], "mes"),
+        "anio_grafico": anio,
         "whatsapp_texto": texto,
         "whatsapp_url": enlace_whatsapp(texto),
     }

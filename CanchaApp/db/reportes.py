@@ -326,7 +326,9 @@ def obtener_reporte(administrador_id, desde, hasta, agrupar="dia", cancha_id=Non
         for g in gastos:
             punto(_clave(g["fecha"], "", agrupar))["gastos"] += g["monto"]
 
-    serie_lista = [p for p in serie.values() if p is not None]
+    for clave in list(serie):  # días o meses sin ventas también cuentan (barra en cero)
+        punto(clave)
+    serie_lista = list(serie.values())
     if agrupar == "hora":
         serie_lista.sort(key=lambda x: x["clave"])
     max_valor = max((x["total"] for x in serie_lista), default=0) or 1
@@ -503,3 +505,77 @@ def texto_whatsapp_caja(caja, fecha_iso, alcance, gastos):
 
 def enlace_whatsapp(texto):
     return "https://wa.me/?text=" + quote(texto)
+
+
+# ---------------------------------------------------------------- gráficos
+
+DIAS_CORTOS = ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"]
+DIAS_LARGOS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábados", "domingos"]
+_ANCHO, _ALTO, _ARRIBA, _ABAJO = 640, 240, 24, 200
+
+
+def _etiquetas_barra(clave, agrupar):
+    """(etiqueta corta bajo la barra, etiqueta larga para el detalle)."""
+    if agrupar == "mes":
+        mes = MESES[int(clave[5:7]) - 1]
+        return mes[:3].capitalize(), f"{mes.capitalize()} {clave[:4]}"
+    if agrupar == "dia":
+        d = date.fromisoformat(clave)
+        return str(d.day), f"{DIAS_CORTOS[d.weekday()]} {d.day} {MESES[d.month - 1][:3]}"
+    hora = int(clave[:2]) if clave[:2].isdigit() else 0
+    corta = f"{(hora % 12) or 12}{'a' if hora < 12 else 'p'}"
+    return corta, clave
+
+
+def grafico_ventas(serie, agrupar):
+    """Barras verticales (SVG) de lo vendido en cada día, mes u hora de la serie.
+
+    Devuelve la geometría lista para dibujar, la barra más alta marcada como la mejor
+    y, por día, el día de la semana que más vende en promedio.
+    """
+    puntos = list(serie)
+    if not puntos or not any(p["total"] for p in puntos):
+        return None
+    n = len(puntos)
+    paso = _ANCHO / n
+    ancho = max(2.0, paso * 0.72)
+    maximo = max(p["total"] for p in puntos)
+    alto_util = _ABAJO - _ARRIBA
+    cada = max(1, -(-n // 16))  # como mucho ~16 etiquetas para que no se pisen
+    mejor = max(puntos, key=lambda p: p["total"])
+    barras = []
+    for i, p in enumerate(puntos):
+        alto = round(p["total"] * alto_util / maximo, 1) if maximo else 0
+        corta, larga = _etiquetas_barra(p["clave"], agrupar)
+        barras.append({
+            "x": round(i * paso + (paso - ancho) / 2, 1),
+            "y": round(_ABAJO - alto, 1),
+            "ancho": round(ancho, 1),
+            "alto": alto,
+            "centro": round(i * paso + paso / 2, 1),
+            "etiqueta": corta if (i % cada == 0 or p is mejor) else "",
+            "detalle": larga,
+            "total": p["total"],
+            "alquileres": p["alquileres"],
+            "mejor": p is mejor,
+        })
+
+    dia_semana = None
+    if agrupar == "dia" and n >= 7:
+        suma, cuenta = [0] * 7, [0] * 7
+        for p in puntos:
+            wd = date.fromisoformat(p["clave"]).weekday()
+            suma[wd] += p["total"]
+            cuenta[wd] += 1
+        promedios = [suma[i] / cuenta[i] if cuenta[i] else 0 for i in range(7)]
+        top = max(range(7), key=lambda i: promedios[i])
+        if promedios[top]:
+            dia_semana = {"nombre": DIAS_LARGOS[top], "promedio": round(promedios[top])}
+
+    return {
+        "ancho": _ANCHO, "alto": _ALTO, "base": _ABAJO, "y_etiqueta": _ABAJO + 22,
+        "barras": barras,
+        "mejor": next(b for b in barras if b["mejor"]),
+        "dia_semana": dia_semana,
+        "total": sum(p["total"] for p in puntos),
+    }
