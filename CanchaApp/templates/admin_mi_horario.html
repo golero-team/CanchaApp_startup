@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+
+{% block titulo %}Mi horario - Golero{% endblock %}
+{% block encabezado_titulo %}Mi horario{% endblock %}
+
+{% block header_accion %}
+    <a href="/administrador" class="btn-texto-barra">Agenda</a>
+{% endblock %}
+
+{% block contenido %}
+    <header class="workspace-heading">
+        <p class="eyebrow">Tus turnos</p>
+        <h1>{{ dias[0].fecha }} al {{ dias[-1].fecha }}</h1>
+        <p>{{ total_horas }} horas programadas en estos 14 días.</p>
+    </header>
+
+    <div class="fila-botones seccion-compacta">
+        <a class="btn btn-borde btn-sm" href="{{ url_for('admin.ver_mi_horario', inicio=anterior) }}">Anterior</a>
+        <a class="btn btn-borde btn-sm" href="{{ url_for('admin.ver_mi_horario') }}">Hoy</a>
+        <a class="btn btn-borde btn-sm" href="{{ url_for('admin.ver_mi_horario', inicio=siguiente) }}">Siguiente</a>
+    </div>
+
+    <div class="lista-tarjetas-app lista-stagger">
+        {% for d in dias %}
+        <article class="fila-registro">
+            <div class="fila-registro-top">
+                <div>
+                    <span class="fila-registro-titulo">{{ d.nombre }} {{ d.num }}</span>
+                    <p class="texto-apoyo">{{ d.fecha }}</p>
+                </div>
+                {% if d.es_hoy %}<span class="etiqueta etiqueta-azul">Hoy</span>{% endif %}
+            </div>
+            {% for t in d.turnos %}
+            <div class="fila-encabezado">
+                <span>
+                    {{ t.turno_nombre or ('Descanso' if t.estado == 'descanso' else 'Turno') }}
+                    {% if t.estado != 'descanso' %}<br><span class="texto-apoyo">{{ t.hora_inicio }} – {{ t.hora_fin }} · {{ t.horas }} h · {{ t.negocio_nombre }}</span>{% endif %}
+                </span>
+                <span class="etiqueta {{ 'estado-confirmada' if t.estado == 'cumplido' else ('estado-cancelada' if t.estado == 'falta' else 'etiqueta-gris') }}">{{ t.estado | capitalize }}</span>
+            </div>
+            {% else %}
+            <p class="texto-apoyo">Sin turno asignado.</p>
+            {% endfor %}
+        </article>
+        {% endfor %}
+    </div>
+{% endblock %}

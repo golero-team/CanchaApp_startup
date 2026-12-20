@@ -1,0 +1,219 @@
+{% extends "base.html" %}
+
+{% block titulo %}Horarios del personal - Golero{% endblock %}
+{% block encabezado_titulo %}Horarios{% endblock %}
+
+{% block volver %}
+    <a href="/administrador?tab=equipo" class="btn-icono-barra" aria-label="Volver a Equipo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true">
+            <polyline points="15 18 9 12 15 6"/>
+        </svg>
+    </a>
+{% endblock %}
+
+{% block header_accion %}
+    <a href="/administrador/nomina" class="btn-texto-barra">Nómina</a>
+{% endblock %}
+
+{# Clase visual existente de la parrilla según el estado del turno. #}
+{% macro clase_celda(turnos) -%}
+    {%- if not turnos -%}celda-cancelada
+    {%- else -%}
+        {%- set e = turnos[0].estado -%}
+        {%- if e == 'cumplido' -%}celda-libre
+        {%- elif e == 'falta' -%}celda-no-asistio
+        {%- elif e == 'descanso' -%}celda-bloqueada
+        {%- else -%}celda-reservada{%- endif -%}
+    {%- endif -%}
+{%- endmacro %}
+
+{% block contenido %}
+    <header class="workspace-heading">
+        <p class="eyebrow">Equipo</p>
+        <h1>Horarios del personal</h1>
+        <p>Elige un turno o un estado y toca las celdas para pintarlas. Se guarda al instante.</p>
+    </header>
+
+    <form method="GET" action="{{ url_for('admin.ver_horarios') }}" class="seccion-compacta report-filters">
+        <div class="fila-dos">
+            {% if negocios | length > 1 %}
+            <div class="campo">
+                <label for="hor_negocio">Sede</label>
+                <select id="hor_negocio" name="negocio_id" onchange="this.form.submit()">
+                    {% for n in negocios %}
+                    <option value="{{ n.id }}" {% if negocio_id_sel == n.id %}selected{% endif %}>{{ n.nombre }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            {% else %}
+            <input type="hidden" name="negocio_id" value="{{ negocio_id_sel or '' }}">
+            {% endif %}
+            <div class="campo">
+                <label for="hor_inicio">Desde</label>
+                <input type="date" id="hor_inicio" name="inicio" value="{{ inicio }}" onchange="this.form.submit()">
+            </div>
+            <div class="campo">
+                <label for="hor_dias">Ver</label>
+                <select id="hor_dias" name="dias" onchange="this.form.submit()">
+                    <option value="7" {% if num_dias == 7 %}selected{% endif %}>Semana</option>
+                    <option value="14" {% if num_dias == 14 %}selected{% endif %}>Quincena</option>
+                </select>
+            </div>
+        </div>
+        <div class="fila-botones">
+            <a class="btn btn-borde btn-sm" href="{{ url_for('admin.ver_horarios', negocio_id=negocio_id_sel, inicio=anterior, dias=num_dias) }}">Anterior</a>
+            <a class="btn btn-borde btn-sm" href="{{ url_for('admin.ver_horarios', negocio_id=negocio_id_sel, semana=semana_actual, dias=num_dias) }}">Esta semana</a>
+            <a class="btn btn-borde btn-sm" href="{{ url_for('admin.ver_horarios', negocio_id=negocio_id_sel, inicio=siguiente, dias=num_dias) }}">Siguiente</a>
+        </div>
+    </form>
+
+    {% if not negocio_id_sel %}
+        <div class="estado-vacio">
+            <strong>Primero crea tu negocio</strong>
+            <p>Los horarios se organizan por sede.</p>
+        </div>
+    {% elif not filas %}
+        <div class="estado-vacio">
+            <strong>No hay personal activo en esta sede</strong>
+            <p>Agrega personas en Nómina o crea empleados en Equipo.</p>
+            <div style="margin-top: 14px;">
+                <a href="/administrador/nomina" class="btn btn-primario btn-sm">Ir a Nómina</a>
+            </div>
+        </div>
+    {% else %}
+        <div class="chips-scroll" role="toolbar" aria-label="Brocha" id="brocha">
+            {% for t in turnos %}
+            <button type="button" class="chip {% if loop.first %}activo{% endif %}" data-accion="turno" data-turno-id="{{ t.id }}">
+                {{ t.nombre }}{% if not t.es_descanso %} · {{ t.hora_inicio }}–{{ t.hora_fin }}{% endif %}
+            </button>
+            {% endfor %}
+            <button type="button" class="chip {% if not turnos %}activo{% endif %}" data-accion="programado">Programado</button>
+            <button type="button" class="chip" data-accion="cumplido">Cumplido</button>
+            <button type="button" class="chip" data-accion="falta">Falta</button>
+            <button type="button" class="chip" data-accion="descanso">Descanso</button>
+            <button type="button" class="chip" data-accion="borrar">Borrar</button>
+        </div>
+        {% if not turnos %}
+        <p class="texto-apoyo">Aún no tienes turnos de trabajo. <a href="/administrador/nomina#turnos-plantilla">Créalos en Nómina</a> para poder pintarlos.</p>
+        {% endif %}
+        <p class="texto-apoyo" id="brochaEstado" role="status" aria-live="polite"></p>
+
+        <div class="parrilla-scroll">
+            <table class="parrilla-horaria" aria-label="Horarios del personal por día">
+                <thead>
+                    <tr>
+                        <th class="ph-hora">Persona</th>
+                        {% for d in dias %}
+                        <th>
+                            <span class="ph-cancha">{{ d.nombre }} {{ d.num }}</span>
+                            {% if d.es_hoy %}<span class="ph-negocio">Hoy</span>{% endif %}
+                        </th>
+                        {% endfor %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for fila in filas %}
+                    <tr>
+                        <th class="ph-hora">
+                            <span class="ph-cancha">{{ fila.nombre }}</span>
+                            {% if fila.cargo %}<span class="ph-negocio">{{ fila.cargo }}</span>{% endif %}
+                        </th>
+                        {% for celda in fila.celdas %}
+                        <td>
+                            <button type="button" class="celda-grid {{ clase_celda(celda.turnos) }}"
+                                data-personal-id="{{ fila.id }}" data-fecha="{{ celda.fecha }}"
+                                aria-label="{{ fila.nombre }} {{ celda.fecha }}">
+                                {% for t in celda.turnos %}
+                                <span class="cg-cliente">{{ t.turno_nombre or ('Descanso' if t.estado == 'descanso' else 'Turno') }}</span>
+                                {% if t.estado != 'descanso' %}<span class="cg-saldo">{{ t.hora_inicio }}–{{ t.hora_fin }}</span>{% endif %}
+                                <span class="cg-pago">{{ t.estado | capitalize }}</span>
+                                {% else %}
+                                <span>—</span>
+                                {% endfor %}
+                            </button>
+                        </td>
+                        {% endfor %}
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% endif %}
+
+    <script>
+    (function () {
+        var brocha = document.getElementById("brocha");
+        if (!brocha) return;
+        var negocioId = {{ negocio_id_sel | tojson }};
+        var estadoTxt = document.getElementById("brochaEstado");
+        var meta = document.querySelector('meta[name="csrf-token"]');
+        var CLASES = ["celda-cancelada", "celda-libre", "celda-no-asistio", "celda-bloqueada", "celda-reservada"];
+
+        function claseEstado(turnos) {
+            if (!turnos.length) return "celda-cancelada";
+            var e = turnos[0].estado;
+            if (e === "cumplido") return "celda-libre";
+            if (e === "falta") return "celda-no-asistio";
+            if (e === "descanso") return "celda-bloqueada";
+            return "celda-reservada";
+        }
+
+        function span(clase, texto) {
+            var s = document.createElement("span");
+            if (clase) s.className = clase;
+            s.textContent = texto;
+            return s;
+        }
+
+        function pintar(boton, turnos) {
+            CLASES.forEach(function (c) { boton.classList.remove(c); });
+            boton.classList.add(claseEstado(turnos));
+            while (boton.firstChild) boton.removeChild(boton.firstChild);
+            if (!turnos.length) { boton.appendChild(span("", "—")); return; }
+            turnos.forEach(function (t) {
+                boton.appendChild(span("cg-cliente", t.turno_nombre || (t.estado === "descanso" ? "Descanso" : "Turno")));
+                if (t.estado !== "descanso") boton.appendChild(span("cg-saldo", t.hora_inicio + "–" + t.hora_fin));
+                boton.appendChild(span("cg-pago", t.estado.charAt(0).toUpperCase() + t.estado.slice(1)));
+            });
+        }
+
+        brocha.addEventListener("click", function (e) {
+            var chip = e.target.closest(".chip");
+            if (!chip) return;
+            brocha.querySelectorAll(".chip").forEach(function (c) { c.classList.remove("activo"); });
+            chip.classList.add("activo");
+        });
+
+        document.querySelectorAll(".parrilla-horaria .celda-grid").forEach(function (boton) {
+            boton.addEventListener("click", function () {
+                var chip = brocha.querySelector(".chip.activo");
+                if (!chip) return;
+                var cuerpo = {
+                    personal_id: boton.dataset.personalId,
+                    fecha: boton.dataset.fecha,
+                    negocio_id: negocioId,
+                    accion: chip.dataset.accion,
+                    turno_id: chip.dataset.turnoId || ""
+                };
+                boton.style.opacity = "0.5";
+                fetch("{{ url_for('admin.asignar_horario_admin') }}", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "X-CSRF-Token": meta ? meta.getAttribute("content") : "",
+                        "X-Requested-With": "XMLHttpRequest"
+                    },
+                    body: JSON.stringify(cuerpo)
+                }).then(function (r) { return r.json(); }).then(function (datos) {
+                    boton.style.opacity = "";
+                    estadoTxt.textContent = datos.mensaje || "";
+                    if (datos.ok) pintar(boton, datos.celda || []);
+                }).catch(function () {
+                    boton.style.opacity = "";
+                    estadoTxt.textContent = "No se pudo guardar. Revisa tu conexión.";
+                });
+            });
+        });
+    })();
+    </script>
+{% endblock %}
