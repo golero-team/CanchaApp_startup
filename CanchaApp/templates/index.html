@@ -326,15 +326,16 @@
         }
 
         function iniciar() {
-            if (!window.L || !negocios.length) {
+            if (!window.L) {
                 lienzo.hidden = true;
-                aviso.textContent = !negocios.length ? 'Aún no hay canchas con ubicación.' : 'No se pudo cargar el mapa.';
+                aviso.textContent = 'No se pudo cargar el mapa.';
                 return;
             }
             mapa = L.map(lienzo, { scrollWheelZoom: false, zoomSnap: 0.5 });
             ponerFondo();
             puntos = negocios.map(n => [+n.latitud, +n.longitud]);
-            encuadre = puntos;
+            // Sin canchas con ubicación todavía: se muestra Bogotá mientras llega la ubicación.
+            encuadre = puntos.length ? puntos : L.latLng(4.6486, -74.0817).toBounds(20000);
             ajustarMapa();
             mapa.on('dragstart popupopen', () => { explorando = true; });
             lienzo.addEventListener('pointerdown', () => { explorando = true; });
@@ -346,10 +347,12 @@
                     });
             });
             new ResizeObserver(ajustarMapa).observe(lienzo);
-            // El mapa carga normal, con todas las canchas. La ubicación solo se pide al tocar
-            // "Ver canchas cerca de mí": entonces se centra en la persona (radio de 10 km).
+            // La ubicación se pide al entrar a la página y otra vez al tocar "Ver canchas cerca
+            // de mí" (por si la persona la negó o no respondió). Si la da, el mapa se centra en
+            // ella y arriba salen las canchas a menos de 10 km.
             btnCerca.hidden = false;
             btnCerca.addEventListener('click', ubicarme);
+            ubicarme();
         }
 
         function mostrarUbicacion(pos) {
@@ -377,7 +380,9 @@
                 .sort((a, b) => a.km - b.km);
             const cercanas = conDistancia.filter(c => c.km <= RADIO_KM);
             pintarCercanas(cercanas);
-            if (cercanas.length) {
+            if (!conDistancia.length) {
+                aviso.textContent = 'Aún no hay canchas con ubicación en el mapa.';
+            } else if (cercanas.length) {
                 aviso.textContent = cercanas.length === 1
                     ? `Hay 1 cancha a menos de ${RADIO_KM} km de ti.`
                     : `Hay ${cercanas.length} canchas a menos de ${RADIO_KM} km de ti.`;
@@ -439,7 +444,7 @@
         function errorUbicacion(err) {
             if (err && err.code === 1) {
                 aviso.textContent = 'No diste permiso de ubicación. Para activarlo, toca el candado junto a la ' +
-                    'dirección de la página y permite "Ubicación". Mientras tanto ves todas las canchas.';
+                    'dirección de la página, permite "Ubicación" y recarga. Mientras tanto ves todas las canchas.';
             } else {
                 aviso.textContent = 'No pudimos obtener tu ubicación. Revisa que el GPS esté encendido e intenta de nuevo. ' +
                     'Mientras tanto ves todas las canchas.';
