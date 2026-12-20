@@ -687,18 +687,6 @@ textarea {
     font-weight: 700;
 }
 
-.acceso-todas svg {
-    width: 18px;
-    height: 18px;
-    color: var(--blue);
-    transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.acceso-todas:hover svg,
-.acceso-todas:active svg {
-    transform: translateX(4px);
-}
-
 /* ---------------- 6. BOTONES Y CONTROLES ---------------- */
 .btn {
     display: inline-flex;
@@ -759,12 +747,14 @@ textarea {
 
 .fila-botones {
     display: flex;
-    gap: 8px;
-    margin-top: 12px;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-top: 16px;
 }
 
 .fila-botones > * {
-    flex: 1;
+    min-width: 0;
+    max-width: 100%;
 }
 
 /* ---------------- 7. CONTROL SEGMENTADO CON PÍLDORA DESLIZANTE ---------------- */
@@ -2319,21 +2309,6 @@ textarea {
     overflow: hidden;
 }
 
-.ns-chevron {
-    flex: none;
-    width: 18px;
-    height: 18px;
-    color: var(--blue);                         /* azul primario */
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.ns-chevron svg {
-    width: 18px;
-    height: 18px;
-}
-
 .ns-slogan {
     margin: 3px 0 0;
     color: var(--muted);                        /* gris suave */
@@ -2450,8 +2425,6 @@ textarea {
     min-width: 0;
     overflow-wrap: anywhere;
 }
-
-.ns-flecha { flex: none; font-weight: 800; }
 
 .ns-btn-editar {
     flex: none;
@@ -2830,7 +2803,7 @@ textarea {
 
 .nd-cancha-extra { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); }
 .nd-cancha-acciones { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); flex-wrap: wrap; }
-.nd-cancha-acciones .btn { flex: 1 1 auto; }
+.nd-cancha-acciones .btn { flex: 0 1 auto; }
 
 /* ---- Modal: previsualización portada/logo ---- */
 .nd-preview {
@@ -3015,20 +2988,46 @@ textarea {
 .ver-cerca-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;}
 .ver-cerca-btn svg{width:18px;height:18px;}
 
-/* Contenedor del mapa "Ver canchas en tu zona" (oculto por defecto; 360px; esquinas redondeadas; sombra limpia) */
-#contenedor-mapa-zona{display:none;position:relative;margin:12px 0 0;border-radius:16px;overflow:hidden;box-shadow:var(--shadow-card);background:var(--surface);border:1px solid var(--border);max-width:100%;}
-#contenedor-mapa-zona .mapa-negocios{height:360px;border-radius:16px;border:none;}
+/* Mapa junto al listado. El contexto de apilamiento contiene los controles de Leaflet. */
+#contenedor-mapa-zona {
+    position: relative;
+    isolation: isolate;
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: var(--shadow-card);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    min-width: 0;
+}
+#contenedor-mapa-zona .mapa-negocios { height: clamp(260px, 44dvh, 380px); border: none; }
+#contenedor-mapa-zona .mapa-cerrar-x { z-index: 1001; width: 36px; height: 36px; }
+#mapaAviso:not(:empty) { padding: 12px 48px 12px 16px; min-height: 52px; }
+.map-ficha { display: grid; gap: 6px; overflow-wrap: anywhere; }
+.explorar-zona { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); }
+.resultados-zona { min-width: 0; }
+@media (min-width: 900px) {
+    .explorar-zona:has(aside:not([hidden])) { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+    #contenedor-mapa-zona {
+        position: sticky;
+        top: calc(var(--topbar-h) + 16px);
+        grid-column: 2;
+        grid-row: 1;
+        align-self: start;
+    }
+    #contenedor-mapa-zona .mapa-negocios { height: clamp(280px, 55dvh, 540px); }
+    .resultados-zona { grid-column: 1; grid-row: 1; }
+}
 .mapa-cerrar-x{position:absolute;top:8px;right:8px;z-index:500;width:32px;height:32px;border-radius:50%;border:none;background:rgba(7,13,26,.65);color:#fff;font-size:18px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;}
 .ver-zona-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;}
 
-.negocio-cards-grid{display:grid;grid-template-columns:1fr;gap:14px;}
+.negocio-cards-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%, 260px),1fr));gap:16px;}
 .negocio-destacada{display:block;background:var(--surface);border:1px solid var(--border);border-radius:14px;overflow:hidden;box-shadow:var(--shadow-card);text-decoration:none;color:inherit;}
-.negocio-destacada .nd-portada{height:135px;}
-.negocio-destacada-body{padding:0 12px 12px;}
-.nd-cancha-badges{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px;}
-@media(min-width:640px){.negocio-cards-grid{grid-template-columns:repeat(2,minmax(0,1fr));}}
-
-.negocio-destacada .nd-logo-wrap{border-radius:50%;}
+.negocio-destacada-body { padding: 40px 16px 16px; display: flex; flex-direction: column; flex: 1; gap: 8px; }
+.nd-cancha-badges { display: flex; flex-wrap: wrap; gap: 6px; }
+.negocio-destacada .nd-logo-wrap {
+    width: 56px; height: 56px; bottom: -28px; left: 16px;
+    transform: none; border-width: 3px; border-radius: 50%;
+}
 
 .lightbox-overlay{position:fixed;inset:0;z-index:300;background:rgba(7,13,26,.92);display:none;align-items:center;justify-content:center;padding:18px;}
 .lightbox-overlay.visible{display:flex;}
@@ -3196,7 +3195,6 @@ button.hora-publica.libre:active{transform:scale(.98);}
 .selector-turno-libre,.selector-turno-ocupado{display:inline-flex;align-items:center;min-height:24px;padding:3px 8px;border-radius:999px;font-size:11px;font-weight:800;}
 .selector-turno-libre{background:#E7F8EE;color:#0E703B;border:1px solid #B7E7CC;}
 .selector-turno-ocupado{background:#EEF3FF;color:#0052CC;border:1px solid #C9D9FF;}
-.selector-cancha-flecha{flex:none;font-size:20px;font-weight:900;color:#0066FF;padding-left:4px;}
 @media(min-width:620px){.grid-selector-canchas{grid-template-columns:repeat(2,minmax(0,1fr));}}
 
 /* ---------- Agenda moderna: tarjetas de turno ---------- */

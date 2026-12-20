@@ -41,7 +41,7 @@
     {% endif %}
 
     {% if usuario.tipo_usuario == "administrador" %}
-    <a href="{{ url_for('perfil.cambiar_modo_vista', modo='jugador') }}" class="btn btn-borde profile-view-switch">Explorar como jugador <span aria-hidden="true">↗</span></a>
+    <a href="{{ url_for('perfil.cambiar_modo_vista', modo='jugador') }}" class="btn btn-borde profile-view-switch">Explorar como jugador</a>
     {% endif %}
 
     <!-- Lista de ajustes con iconos en círculos de tonos suaves -->
@@ -59,7 +59,6 @@
                     <span class="ajuste-sub">Edita tu nombre y fotografía</span>
                 </span>
             </span>
-            <span class="texto-apoyo">&rsaquo;</span>
         </button>
 
         {% if usuario.tipo_usuario == "jugador" %}
@@ -78,7 +77,6 @@
                     <span class="ajuste-sub">Arma tu equipo para retar rivales</span>
                 </span>
             </span>
-            <span class="texto-apoyo">&rsaquo;</span>
         </a>
         {% endif %}
         <a href="/equipos" class="ajuste-item">
@@ -98,7 +96,6 @@
                     </span>
                 </span>
             </span>
-            <span class="texto-apoyo">&rsaquo;</span>
         </a>
         {% endif %}
 
@@ -117,7 +114,6 @@
                     </span>
                 </span>
             </span>
-            <span class="texto-apoyo">&rsaquo;</span>
         </button>
 
         <button type="button" class="ajuste-item" onclick="abrirSheet('sheetConfiguracion')">
@@ -133,7 +129,6 @@
                     <span class="ajuste-sub">Notificaciones y contraseña</span>
                 </span>
             </span>
-            <span class="texto-apoyo">&rsaquo;</span>
         </button>
 
         <a
@@ -151,7 +146,6 @@
                 </span>
                 <span class="ajuste-titulo">Cerrar sesión</span>
             </span>
-            <span class="texto-apoyo">&rsaquo;</span>
         </a>
     </div>
 

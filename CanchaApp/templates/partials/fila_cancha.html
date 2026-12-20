@@ -22,7 +22,7 @@
         </a>
         {% endif %}
         <a href="/cancha/{{ cancha.id }}">
-            <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 3px;">
+            <div class="datos-fila">
                 <span class="etiqueta etiqueta-{{ cancha.deporte | clase_deporte }}">{{ cancha.deporte }}</span>
                 <span class="texto-apoyo" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ cancha.tipo_futbol }}</span>
             </div>

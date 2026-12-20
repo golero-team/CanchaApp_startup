@@ -39,9 +39,9 @@
         <div class="fila-registro-top">
             <div>
                 <h1 class="titulo-pantalla">{{ cancha.nombre }}</h1>
-                <p class="texto-apoyo" style="margin-top: 3px;">{{ cancha.direccion }}</p>
+                <p class="texto-apoyo con-separacion">{{ cancha.direccion }}</p>
             </div>
-            <div style="text-align: right;">
+            <div class="reserva-precio">
                 <span class="precio-destacado" style="font-size: 15.5px;">
                     {% if tiene_tarifas %}<span>Desde </span>{% endif %}{{ precio_desde | precio_cop }} <span>/ h</span>
                 </span>
