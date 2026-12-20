@@ -19,7 +19,7 @@ logger = logging.getLogger(__name__)
 
 def _reservar(usuario_id, cancha, fecha, inicio, duracion, nombre, telefono, *,
               origen, deporte, modalidad, cliente_id=None, estado_pago="pendiente",
-              monto_abonado=0, metodo_pago="Efectivo", registrado_por=None):
+              monto_abonado=0, metodo_pago="Efectivo", registrado_por=None, media_hora=False):
     from CanchaApp.db.canchas import calcular_precio_turno, hora_dentro_horario_negocio
 
     try:
@@ -56,7 +56,9 @@ def _reservar(usuario_id, cancha, fecha, inicio, duracion, nombre, telefono, *,
                 else:
                     mensaje = "Ese turno ya fue reservado. Elige otra hora."
                 return False, mensaje, [], 0
-            precios.append(int(calcular_precio_turno(cancha["id"], fecha, hora, cancha["precio"], conexion) or 0))
+            precio_hora = int(calcular_precio_turno(cancha["id"], fecha, hora, cancha["precio"], conexion) or 0)
+            # Media hora: ocupa el turno de esa hora y cobra la mitad de la tarifa.
+            precios.append(precio_hora // 2 if media_hora else precio_hora)
 
         total = sum(precios)
         try:
@@ -78,6 +80,8 @@ def _reservar(usuario_id, cancha, fecha, inicio, duracion, nombre, telefono, *,
                 origen=origen, estado_pago=estado_hora, monto_abonado=pago,
                 precio_aplicado=precio, telefono_reserva=telefono or "",
             )
+            if media_hora:
+                datos["duracion_min"] = 30
             if origen == "admin":
                 datos.update(cliente_id=cliente_id, cliente_nombre=nombre, cliente_telefono=telefono or "",
                              metodo_pago=metodo_pago if pago > 0 else "")
@@ -92,6 +96,8 @@ def _reservar(usuario_id, cancha, fecha, inicio, duracion, nombre, telefono, *,
             mensaje = f"Reserva de 2 horas confirmada ({horas[0]}–{horas[1]})."
         elif duracion == 2:
             mensaje = f"Turnos agendados para {nombre}: {horas[0]}–{horas[-1]} ({duracion} h)."
+        elif media_hora:
+            mensaje = f"Media hora agendada para {nombre} ({formato_12h(inicio)})."
         else:
             mensaje = f"Turno agendado para {nombre} ({inicio})."
         return True, mensaje, ids, total
@@ -114,7 +120,10 @@ def crear_reserva_web_dos_horas(usuario_id, cancha, fecha_iso, hora_inicio, nomb
 
 def crear_reservas_agenda(dueno_id, cancha, fecha_iso, hora_inicio, duracion, nombre_cliente, telefono,
                          cliente_id, estado_pago, monto_abonado, metodo_pago, registrado_por):
+    """duracion: "1" (una hora), "2" (dos horas seguidas) o "media" (media hora, mitad de tarifa)."""
+    media_hora = str(duracion) == "media"
     return _reservar(dueno_id, cancha, fecha_iso, hora_inicio, 2 if str(duracion) == "2" else 1,
                      nombre_cliente, telefono, origen="admin", deporte=cancha["deporte"] or "Fútbol",
                      modalidad=cancha["tipo_futbol"] or "", cliente_id=cliente_id, estado_pago=estado_pago,
-                     monto_abonado=monto_abonado, metodo_pago=metodo_pago, registrado_por=registrado_por)
+                     monto_abonado=monto_abonado, metodo_pago=metodo_pago, registrado_por=registrado_por,
+                     media_hora=media_hora)

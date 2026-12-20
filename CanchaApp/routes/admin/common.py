@@ -62,15 +62,27 @@ NOMBRES_DIA = {idx: nombre for idx, nombre, _ in DIAS_SEMANA}
 ABREV_DIA = {idx: abrev for idx, _, abrev in DIAS_SEMANA}
 
 
-def _error_turno_futuro(fecha_iso, hora_hm):
-    """Valida en el servidor que el turno tenga fecha real y no haya empezado. None si está bien."""
+def _error_turno_futuro(fecha_iso, hora_hm, gracia_min=0):
+    """Valida en el servidor que el turno tenga fecha real y no haya empezado. None si está bien.
+
+    Con gracia_min > 0 se acepta un turno que empezó hace menos de esos minutos
+    (el operador agenda a un cliente que llegó sin reserva).
+    """
+    from datetime import timedelta
+
     from CanchaApp.config import ahora_colombia, fecha_hora_colombia
 
     try:
         inicio = fecha_hora_colombia(fecha_iso, hora_hm)
     except (TypeError, ValueError):
         return "La fecha del turno no es válida."
-    if inicio <= ahora_colombia():
+    ahora = ahora_colombia()
+    # Sin gracia el turno debe ser futuro; con gracia vale hasta inicio + gracia (inclusive).
+    vencido = (inicio + timedelta(minutes=gracia_min) < ahora) if gracia_min else (inicio <= ahora)
+    if vencido:
+        if gracia_min:
+            return (f"Ese turno empezó hace más de {gracia_min} minutos. "
+                    "Elige la hora siguiente o una fecha futura.")
         return "Ese turno ya pasó o ya empezó. Elige una fecha y hora futuras."
     return None
 
