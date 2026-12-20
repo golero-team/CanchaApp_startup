@@ -286,3 +286,31 @@ def test_metodos_de_pago_actuales_y_anteriores(app):
     pagina = _dueno(app).get("/administrador?cancha_id=1")
     assert pagina.status_code == 200
     assert b"Nequi" not in pagina.data and b"Daviplata" not in pagina.data
+
+
+def test_graficos_de_ventas(app):
+    from CanchaApp.db.reportes import grafico_ventas
+
+    _reserva(app, "2099-10-04", precio=100000)            # domingo
+    _reserva(app, "2099-10-11", precio=100000)            # domingo
+    _reserva(app, "2099-10-11", hora="19:00", precio=100000)
+    _reserva(app, "2099-10-06", precio=50000)             # martes
+    _reserva(app, "2099-03-01", precio=20000)
+    with app.app_context():
+        mes = obtener_reporte(1, "2099-10-01", "2099-10-31", "dia")
+        anio = obtener_reporte(1, "2099-01-01", "2099-12-31", "mes")
+    g = grafico_ventas(mes["serie"], "dia")
+    assert len(g["barras"]) == 31
+    assert g["mejor"]["detalle"] == "dom 11 oct" and g["mejor"]["total"] == 200000
+    assert g["dia_semana"]["nombre"] == "domingos"
+    assert max(b["alto"] for b in g["barras"]) == g["base"] - 24
+
+    ga = grafico_ventas(anio["serie"], "mes")
+    assert [b["etiqueta"] for b in ga["barras"]][:3] == ["Ene", "Feb", "Mar"]
+    assert ga["mejor"]["detalle"] == "Octubre 2099"
+    assert grafico_ventas([], "dia") is None
+
+    pagina = _dueno(app).get("/administrador/reportes?modo=mes&periodo=2099-10")
+    assert "Ventas por día".encode() in pagina.data
+    assert "Ventas del año 2099".encode() in pagina.data
+    assert "Mejor día: <strong>dom 11 oct</strong>".encode() in pagina.data

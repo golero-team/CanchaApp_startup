@@ -1,0 +1,33 @@
+{# Gráfico de barras de ventas. Recibe g (de grafico_ventas), titulo, subtitulo y unidad ('día', 'mes' u 'hora'). #}
+<section class="seccion-compacta">
+    <div class="fila-registro">
+        <div class="fila-encabezado">
+            <h2 class="subtitulo">{{ titulo }}</h2>
+            <span class="texto-apoyo">{{ subtitulo }}</span>
+        </div>
+        {% if g %}
+        <svg viewBox="0 0 {{ g.ancho }} {{ g.alto }}" width="100%" style="max-height: 260px; display: block;" role="img"
+             aria-label="{{ titulo }}. Mejor {{ unidad }}: {{ g.mejor.detalle }}, {{ g.mejor.total | precio_cop }}">
+            <line x1="0" y1="{{ g.base }}" x2="{{ g.ancho }}" y2="{{ g.base }}" style="stroke: var(--border);" stroke-width="1"></line>
+            {% for b in g.barras %}
+            <g>
+                <title>{{ b.detalle }}: {{ b.total | precio_cop }} · {{ b.alquileres }} alquiler{{ '' if b.alquileres == 1 else 'es' }}</title>
+                <rect x="{{ b.x }}" y="{{ b.y }}" width="{{ b.ancho }}" height="{{ b.alto }}" rx="3"
+                      style="fill: {{ 'var(--action)' if b.mejor else 'var(--border)' }};"></rect>
+                {% if b.etiqueta %}
+                <text x="{{ b.centro }}" y="{{ g.y_etiqueta }}" text-anchor="middle" font-size="13"
+                      style="fill: var(--muted);{% if b.mejor %} font-weight: 700;{% endif %}">{{ b.etiqueta }}</text>
+                {% endif %}
+            </g>
+            {% endfor %}
+        </svg>
+        <p class="texto-apoyo">
+            Mejor {{ unidad }}: <strong>{{ g.mejor.detalle }}</strong> · {{ g.mejor.total | precio_cop }}
+            ({{ g.mejor.alquileres }} alquiler{{ '' if g.mejor.alquileres == 1 else 'es' }}).
+            {% if g.dia_semana %}Los <strong>{{ g.dia_semana.nombre }}</strong> son los que más venden: {{ g.dia_semana.promedio | precio_cop }} en promedio.{% endif %}
+        </p>
+        {% else %}
+        <p class="texto-apoyo">Sin ventas en este período.</p>
+        {% endif %}
+    </div>
+</section>
