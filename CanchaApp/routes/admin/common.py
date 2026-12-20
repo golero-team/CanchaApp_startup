@@ -524,12 +524,27 @@ def _guardar_fotos_extra(cancha_id, datos):
 
 
 def _leer_filtros_reporte(admin_id):
+    """Filtros del reporte: negocio, cancha y período (día, mes, año o rango libre).
+
+    Pantalla, Excel y PDF leen los mismos parámetros, así muestran las mismas cifras.
+    """
+    from CanchaApp.db.negocios import obtener_negocios_por_administrador
+    from CanchaApp.db.reportes import rango_periodo
+
     mis_canchas = obtener_canchas_por_administrador(admin_id)
-    cancha_id_raw = request.args.get("cancha_id", "").strip()
+    negocios = obtener_negocios_por_administrador(admin_id)
+
+    negocio_id = None
+    negocio_raw = request.args.get("negocio_id", "").strip()
+    if negocio_raw.isdigit() and any(n["id"] == int(negocio_raw) for n in negocios):
+        negocio_id = int(negocio_raw)
+
+    canchas_visibles = [c for c in mis_canchas if not negocio_id or c["negocio_id"] == negocio_id]
     cancha_id = None
     nombre_cancha = "Todas mis canchas"
+    cancha_id_raw = request.args.get("cancha_id", "").strip()
     if cancha_id_raw.isdigit():
-        match = next((c for c in mis_canchas if c["id"] == int(cancha_id_raw)), None)
+        match = next((c for c in canchas_visibles if c["id"] == int(cancha_id_raw)), None)
         if match:
             cancha_id = match["id"]
             nombre_cancha = match["nombre"]
@@ -537,18 +552,31 @@ def _leer_filtros_reporte(admin_id):
         cancha_id = mis_canchas[0]["id"]
         nombre_cancha = mis_canchas[0]["nombre"]
 
-    modo = request.args.get("modo", "mes").strip()
-    if modo not in ("dia", "mes"):
-        modo = "mes"
-    hoy = hoy_colombia()
-    periodo_def = hoy.isoformat() if modo == "dia" else hoy.strftime("%Y-%m")
-    periodo = request.args.get("periodo", "").strip() or periodo_def
-    if modo == "dia" and len(periodo) != 10:
-        periodo = hoy.isoformat()
-    if modo == "mes" and len(periodo) != 7:
-        periodo = hoy.strftime("%Y-%m")
+    rango = rango_periodo(
+        request.args.get("modo", "mes").strip(),
+        request.args.get("periodo", "").strip(),
+        request.args.get("desde", "").strip(),
+        request.args.get("hasta", "").strip(),
+        hoy=hoy_colombia(),
+    )
 
-    return mis_canchas, cancha_id, nombre_cancha, modo, periodo
+    nombre_negocio = next((n["nombre"] for n in negocios if n["id"] == negocio_id), "Todos mis negocios")
+    alcance = nombre_negocio if not cancha_id else f"{nombre_negocio} · {nombre_cancha}"
+    if len(negocios) <= 1 and cancha_id:
+        alcance = nombre_cancha
+    elif len(negocios) == 1 and not cancha_id:
+        alcance = negocios[0]["nombre"]
+
+    return {
+        "mis_canchas": mis_canchas,
+        "canchas_visibles": canchas_visibles,
+        "negocios": negocios,
+        "negocio_id": negocio_id,
+        "cancha_id": cancha_id,
+        "nombre_cancha": nombre_cancha,
+        "rango": rango,
+        "alcance": alcance,
+    }
 
 
 def _horas_operativas_negocio(apertura, cierre):
@@ -558,17 +586,25 @@ def _horas_operativas_negocio(apertura, cierre):
     return [h for h in HORAS_DISPONIBLES if apertura <= h < cierre]
 
 
-def _construir_analisis_canchas(admin_id, canchas, modo, periodo, cancha_sel_id):
+def _construir_analisis_canchas(admin_id, canchas, modo, periodo, cancha_sel_id,
+                                desde=None, hasta=None, por_cancha=None):
     """Rendimiento y horas muertas por cancha individual (Fase 6.3).
 
     Devuelve una tarjeta por cancha con el resumen monetario del periodo y la
     actividad horaria de la cancha seleccionada. Soporta negocios sin reservas:
     en ese caso todo el horario operativo aparece como horas muertas y los
-    totales quedan en cero.
+    totales quedan en cero. ``por_cancha`` (del reporte general) evita repetir
+    el reporte completo por cada cancha.
     """
     canchas = list(canchas)
     if not canchas:
         return {"tarjetas": [], "seleccionada": None, "seleccionada_id": None, "dias_periodo": 0}
+
+    if not desde or not hasta:
+        from CanchaApp.db.reportes import rango_periodo
+
+        r = rango_periodo(modo, periodo)
+        desde, hasta = r["desde"], r["hasta"]
 
     ids = [c["id"] for c in canchas]
     marcas = ",".join("?" for _ in ids)
@@ -586,37 +622,39 @@ def _construir_analisis_canchas(admin_id, canchas, modo, periodo, cancha_sel_id)
         ).fetchall()
     }
 
-    # Capacidad del periodo: un día en modo día, todos los días del mes en modo mes.
-    if modo == "dia":
-        dias_periodo = 1
-    else:
-        anio, mes = int(periodo[:4]), int(periodo[5:7])
-        siguiente = date(anio + 1, 1, 1) if mes == 12 else date(anio, mes + 1, 1)
-        dias_periodo = (siguiente - date(anio, mes, 1)).days
+    # Capacidad del periodo: los días entre desde y hasta.
+    dias_periodo = (date.fromisoformat(hasta) - date.fromisoformat(desde)).days + 1
 
     # Conteo de reservas por hora y cancha para el periodo (solo estados activos).
     conteos = {}
-    if modo == "mes":
+    if modo != "dia":
         for fila in conexion.execute(
             f"""
             SELECT reservas.cancha_id AS cancha_id, reservas.hora AS hora, COUNT(*) AS total
             FROM reservas
             JOIN canchas ON reservas.cancha_id = canchas.id
             WHERE canchas.administrador_id = ?
-              AND substr(reservas.fecha, 1, 7) = ?
+              AND reservas.fecha >= ? AND reservas.fecha <= ?
               AND reservas.estado IN ('confirmada', 'pendiente')
+              AND COALESCE(reservas.es_bloqueo, 0) = 0
               AND reservas.cancha_id IN ({marcas})
             GROUP BY reservas.cancha_id, reservas.hora
             """,
-            [admin_id, periodo] + ids,
+            [admin_id, desde, hasta] + ids,
         ).fetchall():
             conteos.setdefault(fila["cancha_id"], {})[fila["hora"]] = int(fila["total"] or 0)
     conexion.close()
 
+    vacio = {"total_alquileres": 0, "total_ingresos": 0, "total_cobrado": 0, "total_pendiente": 0}
+    resumen = {c["cancha_id"]: c for c in (por_cancha or [])}
+
     tarjetas = []
     seleccionada = None
     for cancha in canchas:
-        reporte = obtener_reporte_ganancias(admin_id, cancha["id"], modo, periodo)
+        if por_cancha is not None:
+            reporte = resumen.get(cancha["id"], vacio)
+        else:
+            reporte = obtener_reporte_ganancias(admin_id, cancha["id"], modo, periodo)
         apertura, cierre = horarios.get(cancha["id"], ("", ""))
 
         if modo == "dia":

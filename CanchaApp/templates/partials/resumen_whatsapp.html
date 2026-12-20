@@ -1,0 +1,32 @@
+{# Resumen listo para WhatsApp. Recibe whatsapp_texto, whatsapp_url y un id_resumen único. #}
+<section class="seccion-compacta" aria-label="Resumen para WhatsApp">
+    <div class="fila-registro">
+        <div class="fila-encabezado">
+            <h2 class="subtitulo">{{ titulo_resumen or 'Resumen para WhatsApp' }}</h2>
+            <span class="texto-apoyo">Cópialo o envíalo al dueño o al grupo del negocio</span>
+        </div>
+        <div class="campo">
+            <label for="{{ id_resumen }}">Texto del resumen</label>
+            <textarea id="{{ id_resumen }}" rows="8" readonly>{{ whatsapp_texto }}</textarea>
+        </div>
+        <div class="fila-botones">
+            <button type="button" class="btn btn-borde btn-sm" data-copiar="{{ id_resumen }}">Copiar</button>
+            <a href="{{ whatsapp_url }}" class="btn btn-primario btn-sm" target="_blank" rel="noopener">Enviar por WhatsApp</a>
+        </div>
+    </div>
+</section>
+<script>
+(function () {
+    var boton = document.querySelector('[data-copiar="{{ id_resumen }}"]');
+    if (!boton) return;
+    boton.addEventListener('click', function () {
+        var area = document.getElementById(boton.getAttribute('data-copiar'));
+        var listo = function () { boton.textContent = 'Copiado'; setTimeout(function () { boton.textContent = 'Copiar'; }, 2000); };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(area.value).then(listo).catch(function () { area.select(); document.execCommand('copy'); listo(); });
+        } else {
+            area.select(); document.execCommand('copy'); listo();
+        }
+    });
+})();
+</script>
