@@ -109,7 +109,10 @@
         <div class="fila-registro">
             <div class="fila-encabezado">
                 <h2 class="subtitulo">Caja del período</h2>
-                <strong class="precio-destacado">{{ reporte.caja.neta | precio_cop }}</strong>
+                <span class="fila-botones">
+                    <strong class="precio-destacado">{{ reporte.caja.neta | precio_cop }}</strong>
+                    <a href="{{ url_for('admin.ver_cierre_caja') }}" class="btn btn-borde btn-sm">Cierre del día</a>
+                </span>
             </div>
             {% if metodos_con_plata or reporte.caja.devoluciones or reporte.caja.gastos %}
             <div class="desglose-metodos">
