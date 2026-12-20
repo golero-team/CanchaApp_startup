@@ -285,7 +285,7 @@ def test_vista_de_cancha_solo_lista_y_boton_volver(app):
             resp = client.get(url)
             html = resp.get_data(as_text=True)
             assert resp.status_code == 200, url
-            assert "agenda-lista-moderna" in html, url
+            assert "agenda-lista-filas" in html, url
             assert 'class="parrilla-horaria"' not in html, url
             assert "Vista Parrilla Horaria" not in html and "segmentado-vista" not in html, url
             assert "selector-canchas-agenda" not in html, url
