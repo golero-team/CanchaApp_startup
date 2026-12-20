@@ -981,9 +981,12 @@
                     <label for="ed-ciudad">Ciudad</label>
                     <input type="text" id="ed-ciudad" name="ciudad" maxlength="80" value="{{ fn.get('ciudad', negocio.ciudad or '') }}" placeholder="Ej: Bogotá">
                 </div>
-                <div class="campo">
-                    <label for="ed-maps">Enlace de Google Maps (opcional)</label>
-                    <input type="url" id="ed-maps" name="maps_url" maxlength="400" value="{{ fn.get('maps_url', negocio.maps_url or '') }}" placeholder="https://maps.google.com/...">
+                <div class="campo{% if campo_negocio_actual == 'maps_url' %} campo-con-error{% endif %}">
+                    <label for="ed-maps">Enlace de Google Maps</label>
+                    <input type="url" id="ed-maps" name="maps_url" maxlength="400" value="{{ fn.get('maps_url', negocio.maps_url or '') }}" placeholder="https://maps.app.goo.gl/..." required
+                           aria-invalid="{{ 'true' if campo_negocio_actual == 'maps_url' else 'false' }}" aria-describedby="error-negocio-maps">
+                    <p class="campo-error" id="error-negocio-maps" role="alert"{% if campo_negocio_actual != 'maps_url' %} hidden{% endif %}>{{ error_negocio_actual if campo_negocio_actual == 'maps_url' else '' }}</p>
+                    <p class="texto-apoyo">En Google Maps busca tu negocio, toca Compartir y pega aquí el enlace. Así aparece en el mapa de canchas.</p>
                     <div style="margin-top: 6px;">
                         <a class="btn btn-borde btn-sm" id="btnBuscarMaps" href="#" target="_blank" rel="noopener"
                            onclick="abrirBuscarMaps(); return false;">Buscar dirección en Google Maps</a>
