@@ -238,7 +238,16 @@ def _empleado_y_sede_b(app):
 def test_vista_general_muestra_parrilla_y_elige_cancha(app):
     emp_id = _empleado_y_sede_b(app)
     dueno = _cliente_agenda(app, usuario_id=1, tipo_usuario="administrador", nombre="Dueño")
-    for url in ("/administrador", "/administrador?vista=parrilla", f"/administrador?fecha={FECHA}"):
+    # Al entrar NO aparece la parrilla: solo el botón "Vista general" y las tarjetas.
+    for url in ("/administrador", f"/administrador?fecha={FECHA}"):
+        resp = dueno.get(url)
+        html = resp.get_data(as_text=True)
+        assert resp.status_code == 200, url
+        assert 'class="parrilla-horaria"' not in html, url
+        assert "Elige una cancha" in html and "selector-canchas-agenda" in html, url
+        assert f'href="/administrador?vista=general&fecha=' in html, url
+    # Al pulsar "Vista general" (o con el enlace antiguo ?vista=parrilla) sí aparece.
+    for url in (f"/administrador?vista=general&fecha={FECHA}", "/administrador?vista=parrilla"):
         resp = dueno.get(url)
         html = resp.get_data(as_text=True)
         assert resp.status_code == 200, url
@@ -246,13 +255,16 @@ def test_vista_general_muestra_parrilla_y_elige_cancha(app):
         assert "Elige una cancha" in html, url
         assert "segmentado-vista" not in html and "Vista Parrilla Horaria" not in html, url
         assert "Cancha de prueba" in html and "Cancha Sede B" in html, url
-    # La tira de días de la Vista General no fuerza una cancha.
+    # La tira de días no fuerza una cancha y conserva la vista elegida.
     html = dueno.get(f"/administrador?fecha={FECHA}").get_data(as_text=True)
     assert 'href="/administrador?fecha=2099-01-11"' in html
+    html = dueno.get(f"/administrador?vista=general&fecha={FECHA}").get_data(as_text=True)
+    assert 'href="/administrador?vista=general&fecha=2099-01-11"' in html
+    assert f'href="/administrador?fecha={FECHA}" class="btn btn-borde btn-sm" data-vista-general>Cerrar vista general' in html
 
     empleado = _cliente_agenda(app, usuario_id=emp_id, tipo_usuario="empleado", nombre="Emp",
                                dueno_id=1, negocio_id=1)
-    resp = empleado.get(f"/administrador?fecha={FECHA}")
+    resp = empleado.get(f"/administrador?vista=general&fecha={FECHA}")
     html = resp.get_data(as_text=True)
     assert resp.status_code == 200
     assert 'class="parrilla-horaria"' in html and "Elige una cancha" in html
@@ -313,6 +325,11 @@ def test_post_de_agenda_vuelve_a_la_pantalla_de_origen(app):
     # Las hojas de la Vista General marcan su origen para que el redirect respete la pantalla.
     html = client.get(f"/administrador?fecha={FECHA}").get_data(as_text=True)
     assert 'name="origen_agenda" value="general"' in html
+    html = client.get(f"/administrador?vista=general&fecha={FECHA}").get_data(as_text=True)
+    assert 'name="origen_agenda" value="parrilla"' in html
+    # Desde la parrilla de la Vista general se vuelve a la parrilla.
+    resp = client.post("/administrador/agendar", data={**base, "hora": "14:00", "origen_agenda": "parrilla"})
+    assert resp.headers["Location"].endswith(f"/administrador?fecha={FECHA}&vista=general")
     html = client.get(f"/administrador?cancha_id=1&fecha={FECHA}").get_data(as_text=True)
     assert 'name="origen_agenda" value="cancha"' in html
 
@@ -389,6 +406,6 @@ def test_media_hora_cobra_la_mitad_y_se_marca(app):
     assert _reservas(app) == [("09:00", 50000, 30, "Medio", "pendiente")]
     html = client.get(f"/administrador?cancha_id=1&fecha={FECHA}").get_data(as_text=True)
     assert "Media hora</span>" in html
-    html = client.get(f"/administrador?fecha={FECHA}").get_data(as_text=True)
+    html = client.get(f"/administrador?vista=general&fecha={FECHA}").get_data(as_text=True)
     assert '<span class="cg-saldo">Media hora</span>' in html
     assert 'value="media"' in html

@@ -117,13 +117,20 @@ def panel_administrador():
         except (ValueError, AttributeError):
             franja["hora_fin"] = franja["hora"]
 
-    # Vista General: parrilla horaria (columnas = canchas activas del operador,
-    # filas = horas) y tarjetas "Elige una cancha" con los turnos del día. Los
-    # conteos salen de las mismas agendas de la parrilla: una consulta por cancha.
+    # Pantalla principal: tarjetas "Elige una cancha" con los turnos del día.
+    # La parrilla horaria de todas las canchas (Vista general) solo se calcula y
+    # se muestra cuando el operador pulsa el botón (?vista=general). El enlace
+    # antiguo ?vista=parrilla abre lo mismo. Si hay parrilla, los conteos de las
+    # tarjetas salen de sus agendas: una sola consulta por cancha.
+    ver_parrilla = (
+        tab_activo == "agenda" and not cancha_activa
+        and request.args.get("vista", "").strip() in ("general", "parrilla")
+    )
     parrilla = {"canchas": [], "horas": [], "filas": [], "fecha": fecha_sel, "agendas": {}}
     canchas_selector = []
     if tab_activo == "agenda" and not cancha_activa and canchas_activas:
-        parrilla = obtener_parrilla_horaria(admin_id, fecha_sel, negocio_id=negocio_empleado_id)
+        if ver_parrilla:
+            parrilla = obtener_parrilla_horaria(admin_id, fecha_sel, negocio_id=negocio_empleado_id)
         agendas = parrilla.get("agendas", {})
         for c in canchas_activas:
             agenda_c = agendas.get(c["id"])
@@ -183,6 +190,7 @@ def panel_administrador():
         "administrador.html",
         tab_activo=tab_activo,
         vista_general=vista_general,
+        ver_parrilla=ver_parrilla,
         es_empleado=es_empleado,
         puede_gestionar=not es_empleado,
         mis_canchas=mis_canchas,

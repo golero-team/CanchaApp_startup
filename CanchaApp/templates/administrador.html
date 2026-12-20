@@ -47,11 +47,11 @@
 
             <!-- Tira ágil de días con flechas -->
             <div class="tira-dias-wrap">
-                <a href="/administrador?{% if cancha_activa %}cancha_id={{ cancha_activa.id }}&{% endif %}fecha={{ fecha_ant }}" class="btn-nav-dia" aria-label="Día anterior">&lsaquo;</a>
+                <a href="/administrador?{% if cancha_activa %}cancha_id={{ cancha_activa.id }}&{% elif ver_parrilla %}vista=general&{% endif %}fecha={{ fecha_ant }}" class="btn-nav-dia" aria-label="Día anterior">&lsaquo;</a>
                 <div class="tira-dias">
                     {% for d in dias_strip %}
                     <a
-                        href="/administrador?{% if cancha_activa %}cancha_id={{ cancha_activa.id }}&{% endif %}fecha={{ d.iso }}"
+                        href="/administrador?{% if cancha_activa %}cancha_id={{ cancha_activa.id }}&{% elif ver_parrilla %}vista=general&{% endif %}fecha={{ d.iso }}"
                         class="dia-pill {% if d.iso == fecha_sel %}activo{% endif %} {% if d.pasado %}dia-pasado{% endif %}"
                     >
                         <span class="d-abrev">{{ d.abrev }}</span>
@@ -59,10 +59,10 @@
                     </a>
                     {% endfor %}
                 </div>
-                <a href="/administrador?{% if cancha_activa %}cancha_id={{ cancha_activa.id }}&{% endif %}fecha={{ fecha_sig }}" class="btn-nav-dia" aria-label="Día siguiente">&rsaquo;</a>
+                <a href="/administrador?{% if cancha_activa %}cancha_id={{ cancha_activa.id }}&{% elif ver_parrilla %}vista=general&{% endif %}fecha={{ fecha_sig }}" class="btn-nav-dia" aria-label="Día siguiente">&rsaquo;</a>
             </div>
         {% endmacro %}
-        {% set origen_agenda = 'cancha' if cancha_activa else 'general' %}
+        {% set origen_agenda = 'cancha' if cancha_activa else ('parrilla' if ver_parrilla else 'general') %}
         {% set cancha_ref = cancha_activa or (canchas_activas[0] if canchas_activas else none) %}
         {% if not canchas_activas %}
             <div class="estado-vacio">
@@ -88,6 +88,17 @@
             <div id="agendaDiaContenido" data-fecha="{{ fecha_sel }}" data-modo-lectura="{{ 1 if modo_lectura else 0 }}">
 {{ tira_dias() }}
 
+            <!-- Botón Vista general: la parrilla de todas las canchas solo se abre al pulsarlo -->
+            <div class="barra-selector-cancha agenda-toolbar">
+                {% if ver_parrilla %}
+                <strong class="subtitulo">Vista general · todas las canchas</strong>
+                <a href="/administrador?fecha={{ fecha_sel }}" class="btn btn-borde btn-sm" data-vista-general>Cerrar vista general</a>
+                {% else %}
+                <a href="/administrador?vista=general&fecha={{ fecha_sel }}" class="btn btn-borde btn-sm" data-vista-general>Vista general</a>
+                {% endif %}
+            </div>
+
+            {% if ver_parrilla %}
             <!-- Fase 4: Parrilla horaria (filas = horas, columnas = canchas activas) -->
             {% if parrilla.canchas %}
             <p class="texto-apoyo" style="margin: 0 0 8px;">
@@ -182,6 +193,7 @@
                 <strong>No hay canchas activas para mostrar</strong>
                 <p>Activa al menos una cancha para ver la parrilla horaria.</p>
             </div>
+            {% endif %}
             {% endif %}
 
             <!-- Selector previo: elige una cancha antes de abrir su agenda -->
