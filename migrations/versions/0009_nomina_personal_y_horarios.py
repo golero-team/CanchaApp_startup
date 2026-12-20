@@ -4,10 +4,6 @@ Migración no destructiva: cada tabla e índice se crea solo si aún no existe, 
 que se puede aplicar varias veces sobre SQLite y PostgreSQL. Incluye un backfill
 idempotente: cada empleado con login que aún no tenga ficha recibe una.
 
-Nota de numeración: 0008 la usa la migración de cédula de empleados (PR 18).
-Esta migración cuelga de 0007; si 0008 se fusiona antes, basta cambiar
-down_revision a "0008" para dejar una sola cabeza.
-
 Revision ID: 0009
 """
 
@@ -17,7 +13,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "0009"
-down_revision = "0007"
+down_revision = "0008"
 branch_labels = None
 depends_on = None
 

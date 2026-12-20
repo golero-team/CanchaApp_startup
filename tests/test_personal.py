@@ -55,7 +55,7 @@ def test_migracion_idempotente_y_backfill_de_empleados_existentes(app):
     engine = app.extensions["database"]
     for _ in range(2):  # re-ejecutar la migración no duplica tablas, índices ni fichas
         with engine.begin() as conn:
-            conn.execute(text("UPDATE alembic_version SET version_num = '0007'"))
+            conn.execute(text("UPDATE alembic_version SET version_num = '0008'"))
         upgrade_database(engine)
     filas = _sql(app, "SELECT * FROM personal_negocio WHERE nombre = 'Viejo'")
     assert len(filas) == 1
@@ -225,3 +225,9 @@ def test_empleado_solo_ve_su_horario_sin_datos_de_pago(app):
         assert secreto not in html
     assert emp.get("/administrador/nomina").status_code == 302
     assert emp.get("/administrador/horarios").status_code == 302
+
+
+def test_empleado_solo_con_cedula_llena_documento_sin_correo_de_relleno(app):
+    uid = _crear_empleado(app, correo="")
+    f = _ficha(app, uid)
+    assert f["documento"] == "10203040" and f["correo"] == ""

@@ -19,15 +19,15 @@
     {% set error_actual = campo_error if campo_error is defined and campo_error else '' %}
     <section class="seccion">
         <p class="texto-apoyo" style="margin-bottom: 16px;">
-            Ingresa con tu correo y contraseña para acceder a Golero.
+            Ingresa con tu correo (o tu cédula si eres empleado) y contraseña para acceder a Golero.
         </p>
 
         <form method="POST" action="/login" id="formLogin" novalidate>
             {{ csrf_input() }}
             <div class="campo{% if error_actual == 'correo' %} campo-con-error{% endif %}">
-                <label for="correo">Correo electrónico</label>
-                <input type="email" id="correo" name="correo" placeholder="nombre@correo.com"
-                       value="{{ valores.get('correo', '') }}" autocomplete="email" required
+                <label for="correo">Correo o cédula</label>
+                <input type="text" id="correo" name="correo" placeholder="nombre@correo.com o tu cédula"
+                       value="{{ valores.get('correo', '') }}" autocomplete="username" autocapitalize="none" spellcheck="false" required
                        aria-invalid="{{ 'true' if error_actual == 'correo' else 'false' }}"
                        aria-describedby="error-correo"{% if error_actual == 'correo' %} autofocus{% endif %}>
                 <p class="campo-error" id="error-correo" role="alert"{% if error_actual != 'correo' %} hidden{% endif %}>{{ mensaje_error if error_actual == 'correo' else '' }}</p>
@@ -90,9 +90,11 @@
             formulario.addEventListener("submit", function (evento) {
                 var correo = (formulario.querySelector('[name="correo"]').value || "").trim();
                 var contrasena = formulario.querySelector('[name="contrasena"]').value || "";
-                if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) {
+                var esCorreo = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo);
+                var esCedula = /^[0-9][0-9.\s-]{3,}$/.test(correo);
+                if (!esCorreo && !esCedula) {
                     evento.preventDefault();
-                    mostrarErrorLogin("correo", "Ingresa un correo electrónico válido.");
+                    mostrarErrorLogin("correo", "Ingresa un correo válido o tu cédula (solo números).");
                     return false;
                 }
                 if (!contrasena) {

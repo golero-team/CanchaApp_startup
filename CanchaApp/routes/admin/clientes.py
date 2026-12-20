@@ -13,7 +13,7 @@ from CanchaApp.db.agenda import (
 )
 from CanchaApp.db.canchas import perdonar_red_flag
 from CanchaApp.db.personal import crear_ficha_para_empleado, reflejar_activo_de_usuario
-from CanchaApp.db.usuarios import alternar_activo_empleado, crear_empleado
+from CanchaApp.db.usuarios import alternar_activo_empleado, crear_empleado, normalizar_cedula
 from CanchaApp.security import requiere_dueno, requiere_rol
 
 from .common import _contexto_operador, admin_bp
@@ -68,6 +68,7 @@ def perdonar_red_flag_admin(cliente_id):
 def crear_empleado_admin():
     """Crea una cuenta de empleado vinculada a uno de los negocios del dueño."""
     nombre = request.form.get("nombre", "").strip()
+    cedula = normalizar_cedula(request.form.get("cedula", ""))
     correo = request.form.get("correo", "").strip().lower()
     telefono_raw = request.form.get("telefono", "").strip()
     contrasena = request.form.get("contrasena", "")
@@ -77,8 +78,11 @@ def crear_empleado_admin():
     if len(nombre) < 2:
         flash("Escribe el nombre del empleado.", "error")
         return volver
-    if "@" not in correo or "." not in correo:
-        flash("Ingresa un correo electrónico válido para el empleado.", "error")
+    if not cedula:
+        flash("Ingresa la cédula del empleado (solo números, entre 5 y 12 dígitos).", "error")
+        return volver
+    if correo and ("@" not in correo or "." not in correo):
+        flash("El correo del empleado no es válido. Corrígelo o déjalo vacío.", "error")
         return volver
     if len(contrasena) < 6:
         flash("La contraseña del empleado debe tener al menos 6 caracteres.", "error")
@@ -98,16 +102,17 @@ def crear_empleado_admin():
         int(negocio_id),
         session["usuario_id"],
         nombre,
-        correo,
+        cedula,
         generate_password_hash(contrasena),
         telefono,
+        correo,
     )
     if error:
         flash(error, "error")
     else:
         # Aparece de una vez en Nómina; los datos de pago se completan allá.
         crear_ficha_para_empleado(empleado_id, session["usuario_id"])
-        flash(f"Empleado '{nombre}' creado. Ya puede iniciar sesión con su correo. "
+        flash(f"Empleado '{nombre}' creado. Ya puede iniciar sesión con su cédula y contraseña. "
               "Completa sus datos de pago en Nómina (Equipo > Nómina).", "exito")
     return volver
 

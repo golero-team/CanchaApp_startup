@@ -48,6 +48,42 @@ def buscar_usuario_por_correo(correo):
     return usuario
 
 
+def normalizar_cedula(texto):
+    """Deja solo los dígitos de una cédula ("1.023.456-7" -> "10234567").
+
+    Devuelve '' si no parece una cédula (entre 5 y 12 dígitos).
+    """
+    digitos = "".join(ch for ch in (texto or "") if ch.isdigit())
+    return digitos if 5 <= len(digitos) <= 12 else ""
+
+
+def buscar_usuario_por_cedula(cedula):
+    """Busca un usuario por su cédula (normalizada a solo dígitos)."""
+    cedula = normalizar_cedula(cedula)
+    if not cedula:
+        return None
+    conexion = obtener_conexion()
+    usuario = conexion.execute(
+        "SELECT * FROM usuarios WHERE cedula = ?",
+        (cedula,),
+    ).fetchone()
+    conexion.close()
+    return usuario
+
+
+def correo_interno_empleado(cedula):
+    """Correo de relleno para empleados sin correo (la columna correo es obligatoria).
+
+    Usa el dominio reservado .invalid: nunca se entrega ningún correo a esa dirección.
+    """
+    return f"{cedula}@empleado.golero.invalid"
+
+
+def es_correo_interno(correo):
+    """True si el correo es el de relleno de un empleado que entra solo con cédula."""
+    return (correo or "").endswith("@empleado.golero.invalid")
+
+
 def buscar_usuario_por_id(usuario_id):
     """Busca un usuario por su identificador."""
     conexion = obtener_conexion()
@@ -247,11 +283,17 @@ def obtener_ids_favoritos(usuario_id):
 
 # ---------------- FASE 4: EMPLEADOS DEL NEGOCIO ----------------
 
-def crear_empleado(negocio_id, dueno_id, nombre, correo, contrasena_hash, telefono=""):
+def crear_empleado(negocio_id, dueno_id, nombre, cedula, contrasena_hash, telefono="", correo=""):
     """Crea una cuenta de empleado vinculada a un negocio del dueño autenticado.
 
-    Devuelve (empleado_id, error). El correo se normaliza y debe ser único.
+    El empleado entra con su cédula y contraseña; el correo es opcional.
+    Devuelve (empleado_id, error). Cédula y correo deben ser únicos.
     """
+    cedula = normalizar_cedula(cedula)
+    if not cedula:
+        return None, "Ingresa una cédula válida (solo números, entre 5 y 12 dígitos)."
+    correo = (correo or "").strip().lower() or correo_interno_empleado(cedula)
+
     conexion = obtener_conexion()
     try:
         negocio = conexion.execute(
@@ -261,27 +303,28 @@ def crear_empleado(negocio_id, dueno_id, nombre, correo, contrasena_hash, telefo
         if not negocio:
             return None, "No puedes vincular empleados a un negocio que no te pertenece."
 
-        correo = (correo or "").strip().lower()
+        if conexion.execute("SELECT id FROM usuarios WHERE cedula = ?", (cedula,)).fetchone():
+            return None, "Esa cédula ya está registrada."
         existente = conexion.execute(
             "SELECT id FROM usuarios WHERE lower(trim(correo)) = ?",
             (correo,),
         ).fetchone()
         if existente:
-            return None, "Ese correo ya está registrado. Usa otro."
+            return None, "Ese correo ya está registrado. Usa otro o déjalo vacío."
 
         cursor = conexion.cursor()
         cursor.execute(
             """
-            INSERT INTO usuarios (nombre, correo, contrasena, tipo_usuario, telefono, negocio_id, activo)
-            VALUES (?, ?, ?, 'empleado', ?, ?, 1)
+            INSERT INTO usuarios (nombre, correo, cedula, contrasena, tipo_usuario, telefono, negocio_id, activo)
+            VALUES (?, ?, ?, ?, 'empleado', ?, ?, 1)
             """,
-            (nombre, correo, contrasena_hash, telefono or "", negocio_id),
+            (nombre, correo, cedula, contrasena_hash, telefono or "", negocio_id),
         )
         conexion.commit()
         return cursor.lastrowid, None
     except sqlite3.IntegrityError:
         conexion.rollback()
-        return None, "Ese correo ya está registrado. Usa otro."
+        return None, "Esa cédula o ese correo ya están registrados."
     finally:
         conexion.close()
 
@@ -291,7 +334,7 @@ def listar_empleados(dueno_id):
     conexion = obtener_conexion()
     filas = conexion.execute(
         """
-        SELECT usuarios.id, usuarios.nombre, usuarios.correo, usuarios.telefono,
+        SELECT usuarios.id, usuarios.nombre, usuarios.correo, usuarios.cedula, usuarios.telefono,
                usuarios.activo, usuarios.negocio_id, negocios.nombre AS negocio_nombre
         FROM usuarios
         JOIN negocios ON usuarios.negocio_id = negocios.id
