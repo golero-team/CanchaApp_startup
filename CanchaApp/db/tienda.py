@@ -80,6 +80,8 @@ def _producto_dict(fila):
         "costo_compra": int(fila["costo_compra"] or 0),
         "stock_actual": int(fila["stock_actual"] or 0),
         "stock_minimo": int(fila["stock_minimo"] or 0),
+        "precio_mayoreo": int(fila["precio_mayoreo"] or 0),
+        "cantidad_mayoreo": int(fila["cantidad_mayoreo"] or 0),
         "activo": int(fila["activo"] or 0),
     }
 
@@ -97,7 +99,7 @@ def listar_productos(administrador_id, negocio_id=None, solo_activos=False):
         filas = conexion.execute(
             f"""
             SELECT id, negocio_id, codigo, nombre, categoria, precio_venta, costo_compra,
-                   stock_actual, stock_minimo, activo
+                   stock_actual, stock_minimo, precio_mayoreo, cantidad_mayoreo, activo
             FROM tienda_productos
             WHERE administrador_id = ?{filtro}
             ORDER BY activo DESC, categoria, nombre
@@ -138,6 +140,16 @@ def _validar_datos_producto(datos):
     precio = _entero(datos.get("precio_venta"), "El precio de venta", minimo=1)
     costo = _entero(datos.get("costo_compra") or 0, "El costo de compra", minimo=0)
     minimo = _entero(datos.get("stock_minimo") or 0, "El stock mínimo", minimo=0, maximo=MAX_CANTIDAD)
+    precio_mayoreo = _entero(datos.get("precio_mayoreo") or 0, "El precio por mayoreo", minimo=0)
+    cantidad_mayoreo = _entero(datos.get("cantidad_mayoreo") or 0, "La cantidad para mayoreo", minimo=0,
+                               maximo=MAX_CANTIDAD)
+    if precio_mayoreo:
+        if precio_mayoreo >= precio:
+            raise TiendaError("El precio por mayoreo debe ser más barato que el precio normal.")
+        if cantidad_mayoreo < 2:
+            raise TiendaError("Indica desde cuántas unidades aplica el precio por mayoreo (mínimo 2).")
+    else:
+        cantidad_mayoreo = 0
     return {
         "codigo": normalizar_codigo(datos.get("codigo")),
         "nombre": nombre,
@@ -145,6 +157,8 @@ def _validar_datos_producto(datos):
         "precio_venta": precio,
         "costo_compra": costo,
         "stock_minimo": minimo,
+        "precio_mayoreo": precio_mayoreo,
+        "cantidad_mayoreo": cantidad_mayoreo,
     }
 
 
@@ -187,11 +201,12 @@ def crear_producto(administrador_id, negocio_id, datos, usuario_id):
             """
             INSERT INTO tienda_productos
                 (administrador_id, negocio_id, codigo, nombre, categoria, precio_venta, costo_compra,
-                 stock_actual, stock_minimo, activo, creado_en)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+                 stock_actual, stock_minimo, precio_mayoreo, cantidad_mayoreo, activo, creado_en)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
             """,
             (administrador_id, negocio_id, valores["codigo"], valores["nombre"], valores["categoria"],
-             valores["precio_venta"], valores["costo_compra"], stock_inicial, valores["stock_minimo"], ahora),
+             valores["precio_venta"], valores["costo_compra"], stock_inicial, valores["stock_minimo"],
+             valores["precio_mayoreo"], valores["cantidad_mayoreo"], ahora),
         )
         producto_id = cursor.lastrowid
         if stock_inicial:
@@ -227,14 +242,18 @@ def editar_producto(administrador_id, producto_id, datos, usuario_id, negocio_id
                                  valores["precio_venta"], usuario_id, motivo)
         _registrar_cambio_precio(conexion, producto, "costo_compra", producto["costo_compra"],
                                  valores["costo_compra"], usuario_id, motivo)
+        _registrar_cambio_precio(conexion, producto, "precio_mayoreo", producto["precio_mayoreo"],
+                                 valores["precio_mayoreo"], usuario_id, motivo)
         conexion.execute(
             """
             UPDATE tienda_productos
-            SET codigo = ?, nombre = ?, categoria = ?, precio_venta = ?, costo_compra = ?, stock_minimo = ?
+            SET codigo = ?, nombre = ?, categoria = ?, precio_venta = ?, costo_compra = ?, stock_minimo = ?,
+                precio_mayoreo = ?, cantidad_mayoreo = ?
             WHERE id = ?
             """,
             (valores["codigo"], valores["nombre"], valores["categoria"], valores["precio_venta"],
-             valores["costo_compra"], valores["stock_minimo"], producto["id"]),
+             valores["costo_compra"], valores["stock_minimo"], valores["precio_mayoreo"],
+             valores["cantidad_mayoreo"], producto["id"]),
         )
         fila = conexion.execute("SELECT * FROM tienda_productos WHERE id = ?", (producto["id"],)).fetchone()
         conexion.commit()
@@ -438,6 +457,26 @@ def _venta_dict(venta, items, pagos):
     }
 
 
+def _aplicar_mayoreo(conexion, venta_id, productos):
+    """Precio por mayoreo: si la cuenta ya suma la cantidad mínima de un producto, todas sus
+    líneas pasan al precio por mayoreo (solo baja; nunca sube un precio ya congelado)."""
+    for producto in productos:
+        precio = int(producto["precio_mayoreo"] or 0)
+        minimo = int(producto["cantidad_mayoreo"] or 0)
+        if not precio or minimo < 2:
+            continue
+        unidades = int(conexion.execute(
+            "SELECT COALESCE(SUM(cantidad), 0) AS n FROM tienda_venta_items WHERE venta_id = ? AND producto_id = ?",
+            (venta_id, producto["id"]),
+        ).fetchone()["n"] or 0)
+        if unidades >= minimo:
+            conexion.execute(
+                "UPDATE tienda_venta_items SET precio_unitario = ? "
+                "WHERE venta_id = ? AND producto_id = ? AND precio_unitario > ?",
+                (precio, venta_id, producto["id"], precio),
+            )
+
+
 def guardar_o_cobrar_venta(administrador_id, usuario_id, items=None, negocio_id=None, venta_id=None,
                            reserva_id=None, etiqueta=None, pagos=None):
     """Registra en una sola transacción una venta de mostrador o una cuenta de cancha.
@@ -445,7 +484,8 @@ def guardar_o_cobrar_venta(administrador_id, usuario_id, items=None, negocio_id=
     - Sin ``venta_id`` crea la venta (ligada a ``reserva_id`` si se indica; si esa reserva ya
       tiene una cuenta abierta, suma a esa cuenta).
     - Con ``venta_id`` agrega ítems y/o cobra una cuenta abierta.
-    - Congela nombre, precio y costo de cada ítem, recalcula el total aquí (nunca desde JS),
+    - Congela nombre, precio y costo de cada ítem (precio por mayoreo si la cuenta alcanza la
+      cantidad mínima de ese producto), recalcula el total aquí (nunca desde JS),
       descuenta stock aunque quede negativo y registra cada pago (pagos mixtos).
     - Si lo pagado cubre el total, la venta queda ``pagada``.
 
@@ -547,6 +587,7 @@ def guardar_o_cobrar_venta(administrador_id, usuario_id, items=None, negocio_id=
                     "UPDATE tienda_productos SET stock_actual = stock_actual - ? WHERE id = ?", (cantidad, producto_id)
                 )
                 stocks[producto_id] = int(producto["stock_actual"] or 0) - cantidad
+            _aplicar_mayoreo(conexion, venta["id"], productos.values())
 
         total = int(conexion.execute(
             "SELECT COALESCE(SUM(cantidad * precio_unitario), 0) AS t FROM tienda_venta_items WHERE venta_id = ?",

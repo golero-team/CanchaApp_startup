@@ -179,7 +179,7 @@
             <div class="fila-encabezado">
                 <span>
                     <strong>{{ p.nombre }}</strong>{% if p.codigo %} <span class="texto-apoyo">· {{ p.codigo }}</span>{% endif %}
-                    <br><span class="texto-apoyo">{{ p.categoria }} · Venta {{ p.precio_venta | precio_cop }} · Costo {{ p.costo_compra | precio_cop }}{% if not p.activo %} · Desactivado{% endif %}</span>
+                    <br><span class="texto-apoyo">{{ p.categoria }} · Venta {{ p.precio_venta | precio_cop }} · Costo {{ p.costo_compra | precio_cop }}{% if p.precio_mayoreo %} · Mayoreo {{ p.precio_mayoreo | precio_cop }} desde {{ p.cantidad_mayoreo }}{% endif %}{% if not p.activo %} · Desactivado{% endif %}</span>
                 </span>
                 <span class="etiqueta {{ 'etiqueta-gris' if p.stock_actual <= p.stock_minimo else 'etiqueta-azul' }}">Stock {{ p.stock_actual }}</span>
             </div>
@@ -313,12 +313,23 @@
                             <input type="number" id="prodCosto" name="costo_compra" min="0" step="1" value="0" inputmode="numeric">
                         </div>
                     </div>
+                    <div class="fila-dos">
+                        <div class="campo">
+                            <label for="prodPrecioMayoreo">Precio por mayoreo (opcional)</label>
+                            <input type="number" id="prodPrecioMayoreo" name="precio_mayoreo" min="0" step="1" value="0" inputmode="numeric" placeholder="Ej: 4500">
+                        </div>
+                        <div class="campo">
+                            <label for="prodCantidadMayoreo">Desde cuántas unidades</label>
+                            <input type="number" id="prodCantidadMayoreo" name="cantidad_mayoreo" min="0" step="1" value="0" inputmode="numeric" placeholder="Ej: 6">
+                        </div>
+                    </div>
+                    <p class="texto-apoyo">Si la cuenta lleva esa cantidad o más del producto, todas sus unidades se cobran al precio por mayoreo. Déjalo en 0 si no aplica.</p>
                     <div class="campo" id="campoStockInicial">
                         <label for="prodStock">Stock inicial</label>
                         <input type="number" id="prodStock" name="stock_actual" min="0" step="1" value="0" inputmode="numeric">
                     </div>
                     <div class="campo" id="campoMotivoPrecio" hidden>
-                        <label for="prodMotivo">Motivo del cambio de precio o costo (opcional)</label>
+                        <label for="prodMotivo">Motivo del cambio de precio, mayoreo o costo (opcional)</label>
                         <input type="text" id="prodMotivo" name="motivo_precio" maxlength="180" placeholder="Ej: subió el proveedor">
                     </div>
                     <button type="submit" class="btn btn-primario btn-ancho">Guardar producto</button>
@@ -448,6 +459,8 @@
                 document.getElementById("prodMinimo").value = producto.stock_minimo;
                 document.getElementById("prodPrecio").value = producto.precio_venta;
                 document.getElementById("prodCosto").value = producto.costo_compra;
+                document.getElementById("prodPrecioMayoreo").value = producto.precio_mayoreo;
+                document.getElementById("prodCantidadMayoreo").value = producto.cantidad_mayoreo;
             } else if (codigo) {
                 document.getElementById("prodCodigo").value = codigo;
             }
@@ -565,6 +578,7 @@
                 var b = el("button", "btn btn-borde btn-sm");
                 b.type = "button";
                 b.appendChild(el("span", "", p.nombre + " · " + cop(p.precio_venta)));
+                if (p.precio_mayoreo) b.appendChild(el("span", "texto-apoyo", " · " + p.cantidad_mayoreo + "+ a " + cop(p.precio_mayoreo)));
                 if (p.stock_actual <= 0) b.appendChild(el("span", "texto-apoyo", " (sin stock)"));
                 b.addEventListener("click", function () { usarProducto(p); });
                 contBotones.appendChild(b);
@@ -584,7 +598,9 @@
             document.getElementById("consultaNombre").textContent = p.nombre;
             document.getElementById("consultaPrecio").textContent = cop(p.precio_venta);
             document.getElementById("consultaDetalle").textContent =
-                (p.codigo ? "Código " + p.codigo + " · " : "") + "Stock " + p.stock_actual + (p.activo ? "" : " · Desactivado");
+                (p.codigo ? "Código " + p.codigo + " · " : "") + "Stock " + p.stock_actual +
+                (p.precio_mayoreo ? " · Mayoreo " + cop(p.precio_mayoreo) + " desde " + p.cantidad_mayoreo : "") +
+                (p.activo ? "" : " · Desactivado");
             document.getElementById("tarjetaConsulta").hidden = false;
         }
         function usarProducto(p) {
@@ -650,8 +666,11 @@
             carrito = carrito.filter(function (i) { return i.cantidad > 0; });
             pintarCarrito();
         }
+        function precioUnitario(p, cantidad) {
+            return (p.precio_mayoreo && p.cantidad_mayoreo >= 2 && cantidad >= p.cantidad_mayoreo) ? p.precio_mayoreo : p.precio_venta;
+        }
         function totalCarrito() {
-            return carrito.reduce(function (s, i) { return s + i.cantidad * porId[i.producto_id].precio_venta; }, 0);
+            return carrito.reduce(function (s, i) { var p = porId[i.producto_id]; return s + i.cantidad * precioUnitario(p, i.cantidad); }, 0);
         }
         function pintarCarrito() {
             var cont = document.getElementById("carritoItems");
@@ -662,7 +681,8 @@
                 var info = el("span");
                 info.appendChild(el("strong", "", p.nombre));
                 info.appendChild(document.createElement("br"));
-                var detalle = cop(p.precio_venta) + " c/u · " + cop(p.precio_venta * item.cantidad);
+                var unitario = precioUnitario(p, item.cantidad);
+                var detalle = cop(unitario) + " c/u" + (unitario < p.precio_venta ? " (mayoreo)" : "") + " · " + cop(unitario * item.cantidad);
                 if (p.stock_actual - item.cantidad < 0) detalle += " · sin stock suficiente";
                 info.appendChild(el("span", "texto-apoyo", detalle));
                 var controles = el("span", "fila-botones");

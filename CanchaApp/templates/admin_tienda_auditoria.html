@@ -115,7 +115,7 @@
             <div class="fila-encabezado">
                 <span>
                     {{ c.fecha }} · {{ c.producto }}{% if negocios | length > 1 %} · {{ c.negocio }}{% endif %}
-                    <br><span class="texto-apoyo">{{ 'Precio de venta' if c.campo == 'precio_venta' else 'Costo de compra' }} · {{ c.usuario or '—' }}{% if c.motivo %} · {{ c.motivo }}{% endif %}</span>
+                    <br><span class="texto-apoyo">{{ {'precio_venta': 'Precio de venta', 'precio_mayoreo': 'Precio por mayoreo'}.get(c.campo, 'Costo de compra') }} · {{ c.usuario or '—' }}{% if c.motivo %} · {{ c.motivo }}{% endif %}</span>
                 </span>
                 <span class="etiqueta etiqueta-azul">{{ c.anterior | precio_cop }} → {{ c.nuevo | precio_cop }}</span>
             </div>

@@ -87,7 +87,7 @@ def test_migracion_idempotente_y_codigo_unico_por_negocio(app):
         with engine.begin() as conn:
             conn.execute(text("UPDATE alembic_version SET version_num = '0009'"))
         upgrade_database(engine)
-    assert _uno(app, "SELECT version_num FROM alembic_version")["version_num"] == "0010"
+    assert _uno(app, "SELECT version_num FROM alembic_version")["version_num"] == "0011"
     insertar = ("INSERT INTO tienda_productos (administrador_id,negocio_id,codigo,nombre,precio_venta,creado_en) "
                 "VALUES (1,?,?,?,1000,'2099-01-01')")
     _sql(app, insertar, (1, "", "Sin código 1"))
@@ -364,3 +364,33 @@ def test_navegacion_tienda_abajo_y_clientes_arriba(app):
     abajo = html[html.index('class="app-bottom-nav"'):]
     assert 'href="/administrador/tienda"' in abajo and 'href="/administrador/caja"' in abajo
     assert 'href="/administrador/clientes"' in html[html.index('class="app-topbar'):html.index("</header>")]
+
+
+def test_precio_por_mayoreo(app):
+    _preparar(app)
+    dueno = _dueno(app)
+    # Mayoreo debe ser más barato y con cantidad mínima >= 2
+    for malo in ({"precio_mayoreo": 5000, "cantidad_mayoreo": 6}, {"precio_mayoreo": 4500, "cantidad_mayoreo": 1}):
+        datos = {"nombre": "X", "categoria": "Cerveza", "precio_venta": 5000, "negocio_id": 1, **malo}
+        assert dueno.post("/administrador/tienda/producto/crear", json=datos, headers=CSRF).status_code == 400
+    cerveza = _crear_producto(dueno, negocio_id=1, precio_mayoreo=4500, cantidad_mayoreo=6)
+    assert (cerveza["precio_mayoreo"], cerveza["cantidad_mayoreo"]) == (4500, 6)
+    # Menos de 6: precio normal. 6 o más: todas a precio por mayoreo.
+    venta = _vender(dueno, {"negocio_id": 1, "items": [{"producto_id": cerveza["id"], "cantidad": 5}]})["venta"]
+    assert venta["total"] == 25000
+    venta = _vender(dueno, {"negocio_id": 1, "items": [{"producto_id": cerveza["id"], "cantidad": 6}],
+                            "pagos": [{"metodo_pago": "Efectivo", "monto": 27000}]})["venta"]
+    assert venta["total"] == 27000 and venta["estado"] == "pagada"
+    # Cuenta abierta: 3 + 3 alcanza el mayoreo y rebaja también las primeras 3
+    reserva_id = _reserva_hoy(app)
+    _vender(dueno, {"reserva_id": reserva_id, "items": [{"producto_id": cerveza["id"], "cantidad": 3}]})
+    venta = _vender(dueno, {"reserva_id": reserva_id, "items": [{"producto_id": cerveza["id"], "cantidad": 3}]})["venta"]
+    assert venta["total"] == 27000
+    # Cambiar el precio por mayoreo queda en el historial
+    r = dueno.post(f"/administrador/tienda/producto/{cerveza['id']}/editar", headers=CSRF, json={
+        "nombre": "Cerveza", "categoria": "Cerveza", "precio_venta": 5000, "costo_compra": 3000,
+        "precio_mayoreo": 4000, "cantidad_mayoreo": 12})
+    assert r.status_code == 200
+    h = _uno(app, "SELECT * FROM tienda_precio_historial WHERE campo = 'precio_mayoreo'")
+    assert (h["valor_anterior"], h["valor_nuevo"]) == (4500, 4000)
+    assert "Precio por mayoreo" in dueno.get("/administrador/tienda/auditoria").get_data(as_text=True)

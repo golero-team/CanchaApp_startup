@@ -115,7 +115,7 @@
             {% endfor %}
             {% for c in caja.cambios_precio_hoy %}
             <div class="fila-encabezado">
-                <span>{{ 'Precio' if c.campo == 'precio_venta' else 'Costo' }} de {{ c.producto }} {{ c.hora | formato_12h }}<br><span class="texto-apoyo">{{ c.usuario }}{% if c.motivo %} · {{ c.motivo }}{% endif %}</span></span>
+                <span>{{ {'precio_venta': 'Precio', 'precio_mayoreo': 'Precio por mayoreo'}.get(c.campo, 'Costo') }} de {{ c.producto }} {{ c.hora | formato_12h }}<br><span class="texto-apoyo">{{ c.usuario }}{% if c.motivo %} · {{ c.motivo }}{% endif %}</span></span>
                 <span class="etiqueta etiqueta-azul">{{ c.anterior | precio_cop }} → {{ c.nuevo | precio_cop }}</span>
             </div>
             {% endfor %}
