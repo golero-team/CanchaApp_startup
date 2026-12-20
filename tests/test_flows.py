@@ -95,7 +95,7 @@ def test_migrations_preserve_rows_on_repeat(app):
     with app.app_context():
         c = obtener_conexion()
         assert c.execute("SELECT COUNT(*) FROM usuarios").fetchone()[0] == 3
-        assert c.execute("SELECT version_num FROM alembic_version").fetchone()[0] == "0004"
+        assert c.execute("SELECT version_num FROM alembic_version").fetchone()[0] == "0005"
         c.close()
 
 

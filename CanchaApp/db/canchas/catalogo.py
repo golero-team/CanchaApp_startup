@@ -93,7 +93,8 @@ def obtener_todas_las_canchas(
         FROM canchas
         JOIN usuarios ON canchas.administrador_id = usuarios.id
         LEFT JOIN negocios ON canchas.negocio_id = negocios.id
-        WHERE 1 = 1
+        WHERE COALESCE(canchas.activa, 1) = 1
+          AND COALESCE(negocios.activo, 1) = 1
     """
     parametros = []
 
@@ -280,6 +281,7 @@ def obtener_cancha_por_id(cancha_id):
         SELECT canchas.*, usuarios.nombre AS nombre_administrador,
                negocios.nombre AS negocio_nombre, negocios.logo AS negocio_logo,
                negocios.color AS negocio_color, negocios.slogan AS negocio_slogan,
+               COALESCE(negocios.activo, 1) AS negocio_activo,
                CASE WHEN negocios.nombre IS NULL OR LOWER(TRIM(negocios.nombre)) = LOWER(TRIM(canchas.nombre)) THEN canchas.nombre ELSE negocios.nombre || ' · ' || canchas.nombre END AS nombre_completo
         FROM canchas
         JOIN usuarios ON canchas.administrador_id = usuarios.id
@@ -468,7 +470,7 @@ def obtener_canchas_activas_sistema():
                END AS nombre_completo
         FROM canchas
         LEFT JOIN negocios ON canchas.negocio_id = negocios.id
-        WHERE COALESCE(canchas.activa, 1) = 1
+        WHERE COALESCE(canchas.activa, 1) = 1 AND COALESCE(negocios.activo, 1) = 1
         ORDER BY negocios.nombre ASC, canchas.nombre ASC
         """
     ).fetchall()

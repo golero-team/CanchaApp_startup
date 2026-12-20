@@ -8,6 +8,7 @@ from .utilidades import _metodo_pago_valido as _metodo_pago_valido
 from .utilidades import _pagos_por_reserva as _pagos_por_reserva
 from .utilidades import _red_flag_de_reserva as _red_flag_de_reserva
 from .utilidades import _solo_digitos as _solo_digitos
+from .utilidades import _turno_dentro_horario as _turno_dentro_horario
 from .utilidades import _valor as _valor
 from .catalogo import actualizar_cancha as actualizar_cancha
 from .catalogo import agregar_foto_cancha as agregar_foto_cancha

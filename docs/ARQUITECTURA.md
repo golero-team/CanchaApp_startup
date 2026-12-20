@@ -15,7 +15,7 @@ CanchaApp/
     connection.py          obtener_conexion() compatible con los repositorios
     adapter.py             SQL histórico '?' y lastrowid sobre SQLAlchemy
     canchas/               Catálogo, agenda, reservas, pagos, tarifas
-migrations/                Alembic (0001 esquema, 0002 índices, 0003 RLS)
+migrations/                Alembic (0001 esquema, 0002 índices, 0003 RLS, 0004 caja, 0005 intentos de recuperación)
   legacy_sqlite.py         Esquema histórico congelado, solo para 0001
 tests/                     Pruebas de flujos y concurrencia
 ```

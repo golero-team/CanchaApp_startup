@@ -7,7 +7,7 @@ from CanchaApp.db.canchas.catalogo import cargar_catalogo
 
 
 def enriquecer_canchas(canchas, fecha_hoy, favoritos_ids, deporte_contexto=None):
-    from CanchaApp.db.canchas import _hora_dentro, enriquecer_cancha
+    from CanchaApp.db.canchas import _turno_dentro_horario, enriquecer_cancha
 
     canchas = list(canchas)
     ahora = ahora_colombia()
@@ -17,7 +17,7 @@ def enriquecer_canchas(canchas, fecha_hoy, favoritos_ids, deporte_contexto=None)
     for cancha in canchas:
         dato = datos[cancha["id"]]
         apertura, cierre = dato["horario"]
-        horas = [h for h in HORAS_DISPONIBLES if not (apertura and cierre) or _hora_dentro(h, apertura, cierre)]
+        horas = [h for h in HORAS_DISPONIBLES if _turno_dentro_horario(h, apertura, cierre)]
         disponibles = []
         for fecha in fechas:
             disponibles.append(sum(

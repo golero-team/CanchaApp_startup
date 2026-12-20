@@ -8,7 +8,7 @@ from CanchaApp.config import (
     fecha_hora_colombia,
 )
 from CanchaApp.db.connection import obtener_conexion
-from .utilidades import _cobrado_de_reserva, _hora_dentro, _mapa_red_flags_negocio, _pagos_por_reserva, _red_flag_de_reserva, construir_enlace_comprobante_whatsapp
+from .utilidades import _cobrado_de_reserva, _turno_dentro_horario, _mapa_red_flags_negocio, _pagos_por_reserva, _red_flag_de_reserva, construir_enlace_comprobante_whatsapp
 from .tarifas import calcular_precios_turnos
 
 
@@ -44,7 +44,7 @@ def obtener_agenda_dia(cancha_id, fecha_iso):
         _ap = (_n["hora_apertura"] or "") if _n else ""
         _ci = (_n["hora_cierre"] or "") if _n else ""
         if _ap and _ci:
-            horas_rango = [h for h in HORAS_DISPONIBLES if _hora_dentro(h, _ap, _ci)]
+            horas_rango = [h for h in HORAS_DISPONIBLES if _turno_dentro_horario(h, _ap, _ci)]
 
     bloqueos = {
         h["hora"]: h["id"]
@@ -186,7 +186,7 @@ def obtener_parrilla_horaria(administrador_id, fecha_iso, negocio_id=None, canch
         cierre = c["hora_cierre"] or ""
         if apertura and cierre:
             for h in HORAS_DISPONIBLES:
-                if _hora_dentro(h, apertura, cierre) and h not in horas:
+                if _turno_dentro_horario(h, apertura, cierre) and h not in horas:
                     horas.append(h)
     if not horas:
         horas = list(HORAS_DISPONIBLES)

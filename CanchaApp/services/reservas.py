@@ -6,7 +6,13 @@ import logging
 from CanchaApp.config import HORAS_DISPONIBLES, ahora_colombia
 from CanchaApp.db import errors
 from CanchaApp.db.connection import obtener_conexion
-from CanchaApp.db.canchas.reservas import estado_turno, insertar_pago, insertar_turno
+from CanchaApp.db.canchas.reservas import (
+    MENSAJE_CANCHA_NO_DISPONIBLE,
+    cancha_recibe_reservas,
+    estado_turno,
+    insertar_pago,
+    insertar_turno,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -29,6 +35,9 @@ def _reservar(usuario_id, cancha, fecha, inicio, duracion, nombre, telefono, *,
     conexion = obtener_conexion()
     try:
         conexion.begin_atomic(f"cancha:{cancha['id']}")
+        if not cancha_recibe_reservas(conexion, cancha["id"]):
+            conexion.rollback()
+            return False, MENSAJE_CANCHA_NO_DISPONIBLE, [], 0
         precios = []
         for hora in horas:
             if not hora_dentro_horario_negocio(hora, cancha_id=cancha["id"], conexion_externa=conexion):

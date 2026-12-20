@@ -138,6 +138,11 @@ def detalle_cancha(cancha_id):
     if not cancha:
         flash("La cancha que buscas no existe.", "error")
         return redirect(url_for("canchas.ver_canchas"))
+    cancha_activa = cancha["activa"] if cancha["activa"] is not None else 1
+    if (not int(cancha_activa) or not int(cancha["negocio_activo"])) and \
+            session.get("usuario_id") != cancha["administrador_id"]:
+        flash("Esta cancha no está recibiendo reservas por ahora.", "error")
+        return redirect(url_for("canchas.ver_canchas"))
 
     # Aseguramos que las reservas fijas estén generadas antes de mostrar disponibilidad al jugador
     generar_reservas_fijas_pendientes(cancha_id=cancha_id)
