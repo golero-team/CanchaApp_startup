@@ -12,6 +12,7 @@ from CanchaApp.db.agenda import (
     obtener_recordatorios_admin,
 )
 from CanchaApp.db.canchas import perdonar_red_flag
+from CanchaApp.db.personal import crear_ficha_para_empleado, reflejar_activo_de_usuario
 from CanchaApp.db.usuarios import alternar_activo_empleado, crear_empleado
 from CanchaApp.security import requiere_dueno, requiere_rol
 
@@ -93,7 +94,7 @@ def crear_empleado_admin():
             flash("Si ingresas celular, debe ser colombiano válido (10 dígitos, empieza por 3).", "error")
             return volver
 
-    _empleado_id, error = crear_empleado(
+    empleado_id, error = crear_empleado(
         int(negocio_id),
         session["usuario_id"],
         nombre,
@@ -104,7 +105,10 @@ def crear_empleado_admin():
     if error:
         flash(error, "error")
     else:
-        flash(f"Empleado '{nombre}' creado. Ya puede iniciar sesión con su correo.", "exito")
+        # Aparece de una vez en Nómina; los datos de pago se completan allá.
+        crear_ficha_para_empleado(empleado_id, session["usuario_id"])
+        flash(f"Empleado '{nombre}' creado. Ya puede iniciar sesión con su correo. "
+              "Completa sus datos de pago en Nómina (Equipo > Nómina).", "exito")
     return volver
 
 
@@ -112,7 +116,9 @@ def crear_empleado_admin():
 @requiere_dueno(destino_error="inicio.inicio")
 def alternar_empleado_admin(empleado_id):
     """Activa o desactiva una cuenta de empleado del dueño."""
-    ok, _estado, msg = alternar_activo_empleado(empleado_id, session["usuario_id"])
+    ok, estado, msg = alternar_activo_empleado(empleado_id, session["usuario_id"])
+    if ok:
+        reflejar_activo_de_usuario(empleado_id, session["usuario_id"], estado)
     flash(msg, "exito" if ok else "error")
     return redirect(url_for("admin.panel_administrador", tab="equipo"))
 

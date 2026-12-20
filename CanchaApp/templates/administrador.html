@@ -25,7 +25,11 @@
         <a href="/administrador/recordatorios" class="btn-texto-barra {% if recordatorios_pend > 0 %}naranja{% endif %}">
             Recordatorios{% if recordatorios_pend > 0 %} ({{ recordatorios_pend }}){% endif %}
         </a>
+    {% elif tab_activo == "agenda" and es_empleado %}
+        <a href="/administrador/mi-horario" class="btn-texto-barra">Mi horario</a>
     {% elif tab_activo == "equipo" %}
+        <a href="/administrador/nomina" class="btn-texto-barra">Nómina</a>
+        <a href="/administrador/horarios" class="btn-texto-barra">Horarios</a>
         <button type="button" class="btn-texto-barra naranja" onclick="abrirSheet('sheetNuevoEmpleado')">
             + Empleado
         </button>
@@ -817,6 +821,10 @@
                 </div>
                 <button type="button" class="btn btn-primario btn-sm" onclick="abrirSheet('sheetNuevoEmpleado')">+ Empleado</button>
             </div>
+            <div class="tab-acciones-rapidas">
+                <a href="/administrador/nomina" class="btn btn-borde btn-sm">Nómina (datos de pago)</a>
+                <a href="/administrador/horarios" class="btn btn-borde btn-sm">Horarios del personal</a>
+            </div>
             {% if empleados %}
             <div class="lista-empleados">
                 {% for emp in empleados %}
@@ -829,6 +837,7 @@
                             {{ 'Activo' if emp.activo else 'Desactivado' }}
                         </span>
                     </div>
+                    <a href="/administrador/nomina?usuario_id={{ emp.id }}" class="btn btn-borde btn-sm">Datos en Nómina</a>
                     <form method="POST" action="/administrador/equipo/{{ emp.id }}/toggle">
                         {{ csrf_input() }}
                         <button type="submit" class="btn btn-borde btn-sm">
