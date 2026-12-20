@@ -62,6 +62,19 @@ NOMBRES_DIA = {idx: nombre for idx, nombre, _ in DIAS_SEMANA}
 ABREV_DIA = {idx: abrev for idx, _, abrev in DIAS_SEMANA}
 
 
+def _error_turno_futuro(fecha_iso, hora_hm):
+    """Valida en el servidor que el turno tenga fecha real y no haya empezado. None si está bien."""
+    from CanchaApp.config import ahora_colombia, fecha_hora_colombia
+
+    try:
+        inicio = fecha_hora_colombia(fecha_iso, hora_hm)
+    except (TypeError, ValueError):
+        return "La fecha del turno no es válida."
+    if inicio <= ahora_colombia():
+        return "Ese turno ya pasó o ya empezó. Elige una fecha y hora futuras."
+    return None
+
+
 def _contexto_operador():
     """Resuelve (dueno_id, negocio_id, es_empleado) según la sesión actual.
 
@@ -530,7 +543,7 @@ def _horas_operativas_negocio(apertura, cierre):
     """Franjas de HORAS_DISPONIBLES dentro del horario del negocio (sin rango -> todas)."""
     if not apertura or not cierre:
         return list(HORAS_DISPONIBLES)
-    return [h for h in HORAS_DISPONIBLES if apertura <= h <= cierre]
+    return [h for h in HORAS_DISPONIBLES if apertura <= h < cierre]
 
 
 def _construir_analisis_canchas(admin_id, canchas, modo, periodo, cancha_sel_id):

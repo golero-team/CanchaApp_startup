@@ -172,8 +172,11 @@ def obtener_clientes_frecuentes(administrador_id, busqueda="", negocio_id=None):
     return lista
 
 
-def obtener_detalle_cliente(administrador_id, clave_cliente):
-    """Devuelve los datos y el historial completo de reservas de un cliente en las canchas del admin."""
+def obtener_detalle_cliente(administrador_id, clave_cliente, negocio_id=None):
+    """Devuelve los datos y el historial de reservas de un cliente en las canchas del admin.
+
+    Con negocio_id (empleados), solo se miran las reservas de ese negocio.
+    """
     conexion = obtener_conexion()
     filas = conexion.execute(
         """
@@ -186,9 +189,10 @@ def obtener_detalle_cliente(administrador_id, clave_cliente):
         LEFT JOIN negocios ON canchas.negocio_id = negocios.id
         JOIN usuarios ON reservas.usuario_id = usuarios.id
         WHERE canchas.administrador_id = ?
+          AND (CAST(? AS INTEGER) IS NULL OR canchas.negocio_id = ?)
         ORDER BY reservas.fecha DESC, reservas.hora DESC
         """,
-        (administrador_id,),
+        (administrador_id, negocio_id, negocio_id),
     ).fetchall()
     conexion.close()
 
@@ -257,8 +261,11 @@ def sugerir_clientes_admin(administrador_id, negocio_id=None):
 
 # ---------------- FASE 5: RESERVAS FIJAS SEMANALES ----------------
 
-def fechas_ventana_fija(dia_semana, fecha_inicio_iso, semanas=SEMANAS_VENTANA_FIJAS):
-    """Calcula las fechas semanales dentro de la ventana móvil desde max(hoy, fecha_inicio)."""
+def fechas_ventana_fija(dia_semana, fecha_inicio_iso, semanas=SEMANAS_VENTANA_FIJAS, hora_hm=None):
+    """Calcula las fechas semanales dentro de la ventana móvil desde max(hoy, fecha_inicio).
+
+    Con hora_hm, hoy solo cuenta si ese turno aún no ha empezado (no se crean turnos pasados).
+    """
     hoy = hoy_colombia()
     try:
         inicio = date.fromisoformat(fecha_inicio_iso)
@@ -273,12 +280,18 @@ def fechas_ventana_fija(dia_semana, fecha_inicio_iso, semanas=SEMANAS_VENTANA_FI
     while actual <= hasta:
         fechas.append(actual.isoformat())
         actual += timedelta(days=7)
+    if hora_hm and fechas and fechas[0] == hoy.isoformat():
+        try:
+            if fecha_hora_colombia(fechas[0], hora_hm) <= ahora_colombia():
+                fechas = fechas[1:]
+        except ValueError:
+            pass
     return fechas
 
 
 def verificar_choques_reserva_fija(cancha_id, dia_semana, hora_hm, fecha_inicio_iso):
     """Devuelve la lista de fechas de la ventana que ya están ocupadas o bloqueadas."""
-    fechas = fechas_ventana_fija(dia_semana, fecha_inicio_iso)
+    fechas = fechas_ventana_fija(dia_semana, fecha_inicio_iso, hora_hm=hora_hm)
     if not fechas:
         return []
 
@@ -339,7 +352,7 @@ def generar_reservas_fijas_pendientes(administrador_id=None, cancha_id=None):
     generadas = 0
     for rf in fijas:
         excs = excepciones_por_fija.get(rf["id"], set())
-        fechas = fechas_ventana_fija(rf["dia_semana"], rf["fecha_inicio"])
+        fechas = fechas_ventana_fija(rf["dia_semana"], rf["fecha_inicio"], hora_hm=rf["hora"])
         usuario_destino = rf["usuario_id"] or rf["administrador_id"]
         origen_res = "web" if rf["usuario_id"] and rf["usuario_id"] != rf["administrador_id"] else "admin"
 

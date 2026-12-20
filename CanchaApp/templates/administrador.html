@@ -1082,10 +1082,22 @@
                 item.setAttribute('data-nombre', c.nombre);
                 item.setAttribute('data-tel', c.telefono || '');
                 var ini = (c.nombre || '?').slice(0, 2).toUpperCase();
-                var alerta = (c.red_flag || parseInt(c.inasistencias, 10) > 0)
-                    ? '<span class="cc-red">⚠ ' + (parseInt(c.inasistencias, 10) || 1) + ' falla' + ((parseInt(c.inasistencias, 10) || 1) === 1 ? '' : 's') + '</span>'
-                    : '';
-                item.innerHTML = '<span class="cc-avatar">' + ini + '</span><span class="cc-nombre">' + c.nombre + '</span>' + alerta;
+                // Los nombres los escriben los jugadores: se insertan como texto, nunca como HTML.
+                var avatar = document.createElement('span');
+                avatar.className = 'cc-avatar';
+                avatar.textContent = ini;
+                var nombre = document.createElement('span');
+                nombre.className = 'cc-nombre';
+                nombre.textContent = c.nombre || '';
+                item.appendChild(avatar);
+                item.appendChild(nombre);
+                if (c.red_flag || parseInt(c.inasistencias, 10) > 0) {
+                    var fallas = parseInt(c.inasistencias, 10) || 1;
+                    var alerta = document.createElement('span');
+                    alerta.className = 'cc-red';
+                    alerta.textContent = '⚠ ' + fallas + ' falla' + (fallas === 1 ? '' : 's');
+                    item.appendChild(alerta);
+                }
                 item.addEventListener('mousedown', function (ev) { ev.preventDefault(); elegirClienteDropdown(c); });
                 d.appendChild(item);
             });

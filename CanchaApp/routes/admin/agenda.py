@@ -28,6 +28,7 @@ from CanchaApp.security import requiere_rol
 
 from .common import (
     NOMBRES_DIA,
+    _error_turno_futuro,
     _cancha_del_operador,
     _canchas_activas,
     _contexto_operador,
@@ -83,6 +84,11 @@ def agendar_manual():
     if not cancha_id.isdigit() or not fecha or hora not in HORAS_DISPONIBLES:
         flash("Datos de turno no válidos.", "error")
         return redirect(url_for("admin.panel_administrador"))
+
+    error_fecha = _error_turno_futuro(fecha, hora)
+    if error_fecha:
+        flash(error_fecha, "error")
+        return redirect(url_for("admin.panel_administrador", cancha_id=int(cancha_id)))
 
     cancha_id_num = int(cancha_id)
     cancha = _cancha_del_operador(cancha_id_num, dueno_id, negocio_empleado_id)
@@ -146,7 +152,7 @@ def agendar_manual():
 @requiere_rol("administrador", destino_error="inicio.inicio", permitir_empleado=True)
 def cambiar_estado_pago_admin(reserva_id):
     """Registra un abono o el saldo final con su método de pago real."""
-    dueno_id, _negocio_empleado_id, _es_empleado = _contexto_operador()
+    dueno_id, negocio_empleado_id, _es_empleado = _contexto_operador()
     monto = request.form.get("monto", request.form.get("monto_abonado", "")).strip()
     metodo_pago = request.form.get("metodo_pago", "Efectivo").strip()
     concepto = request.form.get("concepto", "").strip()
@@ -160,6 +166,7 @@ def cambiar_estado_pago_admin(reserva_id):
         metodo_pago=metodo_pago,
         concepto=concepto,
         registrado_por=session["usuario_id"],
+        negocio_id=negocio_empleado_id,
     )
     flash(msg, "exito" if ok else "error")
     return redirect(url_for("admin.panel_administrador", cancha_id=cancha_id or None, fecha=fecha or None))
@@ -223,6 +230,11 @@ def bloquear_turno_agenda():
     if not _cancha_del_operador(int(cancha_id), dueno_id, negocio_empleado_id):
         flash("No puedes bloquear turnos de una cancha que no te pertenece.", "error")
         return redirect(url_for("admin.panel_administrador"))
+
+    error_fecha = _error_turno_futuro(fecha, hora)
+    if error_fecha:
+        flash(error_fecha, "error")
+        return redirect(url_for("admin.panel_administrador", cancha_id=int(cancha_id)))
 
     motivo = request.form.get("motivo", "").strip()[:60]
     ok, msg = alternar_bloqueo_turno(int(cancha_id), fecha, hora, dueno_id, motivo=motivo)
@@ -396,6 +408,14 @@ def crear_fija_admin():
     if not cancha_id.isdigit() or not dia_semana.isdigit():
         flash("Datos inválidos para la reserva fija.", "error")
         return redirect(url_for("admin.panel_administrador"))
+
+    try:
+        inicio_dt = date.fromisoformat(fecha_inicio)
+    except ValueError:
+        flash("La fecha de inicio de la reserva fija no es válida.", "error")
+        return redirect(url_for("admin.panel_administrador", cancha_id=int(cancha_id)))
+    # Una fija no puede empezar en el pasado: arranca hoy como muy pronto.
+    fecha_inicio = max(inicio_dt, hoy_colombia()).isoformat()
 
     telefono = ""
     if telefono_raw:

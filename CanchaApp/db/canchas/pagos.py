@@ -4,15 +4,18 @@ from CanchaApp.db import errors as sqlite3
 from CanchaApp.config import (
     METODOS_PAGO,
     ahora_colombia,
+    fecha_hora_colombia,
 )
 from CanchaApp.db.connection import obtener_conexion
 from .utilidades import _solo_digitos
 
 
-def registrar_pago_reserva(reserva_id, administrador_id, monto, metodo_pago="Efectivo", concepto="", registrado_por=None):
+def registrar_pago_reserva(reserva_id, administrador_id, monto, metodo_pago="Efectivo", concepto="",
+                          registrado_por=None, negocio_id=None):
     """Registra un movimiento real en reserva_pagos y recalcula el estado de pago.
 
     administrador_id es el dueño del negocio (para empleados se resuelve en la ruta).
+    negocio_id limita la operación a las canchas de ese negocio (empleados).
     Devuelve (ok, mensaje, datos) con total_pagado y saldo_pendiente.
     """
     try:
@@ -34,8 +37,9 @@ def registrar_pago_reserva(reserva_id, administrador_id, monto, metodo_pago="Efe
             FROM reservas
             JOIN canchas ON reservas.cancha_id = canchas.id
             WHERE reservas.id = ? AND canchas.administrador_id = ?
+              AND (CAST(? AS INTEGER) IS NULL OR canchas.negocio_id = ?)
             """,
-            (reserva_id, administrador_id),
+            (reserva_id, administrador_id, negocio_id, negocio_id),
         ).fetchone()
         if not reserva:
             conexion.rollback()
@@ -147,6 +151,14 @@ def marcar_no_asistio(reserva_id, actor_rol, actor_id):
         if reserva["estado"] not in ("confirmada", "pendiente"):
             conexion.rollback()
             return False, "Esta reserva ya no está activa.", {}
+
+        try:
+            turno_empezo = fecha_hora_colombia(reserva["fecha"], reserva["hora"]) <= ahora_colombia()
+        except ValueError:
+            turno_empezo = False
+        if not turno_empezo:
+            conexion.rollback()
+            return False, "Solo puedes marcar «No asistió» cuando el turno ya empezó.", {}
 
         ahora_iso = ahora_colombia().isoformat()
         cursor.execute(
