@@ -43,7 +43,7 @@ def test_two_hours_rollback_if_second_taken(app):
 def test_admin_two_hours_payment_distribution(app):
     with app.app_context():
         result = crear_reservas_agenda(1, obtener_cancha_por_id(1), FECHA, "10:00", 2,
-                                      "Cliente", "3001234567", None, "abonado", 150000, "Nequi", 1)
+                                      "Cliente", "3001234567", None, "abonado", 150000, "Transferencia", 1)
         assert result[0] and result[3] == 200000
         c = obtener_conexion()
         rows = c.execute("SELECT monto_abonado,estado_pago FROM reservas ORDER BY hora").fetchall()

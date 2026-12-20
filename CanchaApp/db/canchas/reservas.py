@@ -201,7 +201,7 @@ def _metodo_principal_pago(cursor, reserva_id):
         """,
         (reserva_id,),
     ).fetchone()
-    return fila["metodo_pago"] if fila else "Efectivo"
+    return _metodo_pago_valido(fila["metodo_pago"]) if fila else "Efectivo"
 
 
 def _aplicar_destino_abono(cursor, reserva_id, abono, destino, actor_id, ahora_iso):

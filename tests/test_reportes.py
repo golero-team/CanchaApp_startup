@@ -95,7 +95,8 @@ def test_abono_de_hoy_para_reserva_futura_entra_en_la_caja_de_hoy(app):
 
     assert enero["total_alquileres"] == 0
     assert enero["caja"]["ingresos"] == 30000
-    assert {m["metodo"]: m["total"] for m in enero["desglose_metodos"]}["Nequi"] == 30000
+    # Los pagos viejos con Nequi se muestran como Transferencia.
+    assert {m["metodo"]: m["total"] for m in enero["desglose_metodos"]}["Transferencia"] == 30000
     assert next(x for x in enero["serie"] if x["clave"] == "2099-01-20")["ingresos"] == 30000
 
     assert febrero["total_alquileres"] == 1
@@ -225,13 +226,13 @@ def test_excel_y_pdf_usan_los_mismos_filtros_que_la_pantalla(app):
 def test_gastos_desde_el_cierre_de_caja(app):
     client = _dueno(app)
     r = client.post("/administrador/gastos", data={
-        "csrf_token": "t", "fecha": "2099-08-01", "concepto": "Luz", "monto": "45000", "metodo_pago": "Nequi",
+        "csrf_token": "t", "fecha": "2099-08-01", "concepto": "Luz", "monto": "45000", "metodo_pago": "Tarjeta",
         "negocio_id": "1",
     })
     assert r.status_code == 302
     with app.app_context():
         gastos = obtener_gastos(1, "2099-08-01", "2099-08-01")
-    assert [(g["concepto"], g["monto"], g["metodo"]) for g in gastos] == [("Luz", 45000, "Nequi")]
+    assert [(g["concepto"], g["monto"], g["metodo"]) for g in gastos] == [("Luz", 45000, "Tarjeta")]
 
     pagina = client.get("/administrador/caja?fecha=2099-08-01")
     assert pagina.status_code == 200
@@ -254,3 +255,34 @@ def test_gastos_desde_el_cierre_de_caja(app):
     client.post(f"/administrador/gastos/{gastos[0]['id']}/eliminar", data={"csrf_token": "t"})
     with app.app_context():
         assert obtener_gastos(1, "2099-08-01", "2099-08-01") == []
+
+
+def test_metodos_de_pago_actuales_y_anteriores(app):
+    from CanchaApp.config import METODOS_PAGO, metodo_pago_normalizado
+    from CanchaApp.db.caja import obtener_cierre_caja
+
+    assert METODOS_PAGO == ["Efectivo", "Transferencia", "Tarjeta"]
+    assert [metodo_pago_normalizado(m) for m in ("Nequi", "Daviplata", "Tarjeta", "", "Bitcoin")] == [
+        "Transferencia", "Transferencia", "Tarjeta", "No especificado", "No especificado"]
+
+    rid = _reserva(app, "2099-09-01", estado_pago="pagado")
+    _pago(app, rid, 40000, "2099-09-01T10:00:00", "Nequi")
+    _pago(app, rid, 30000, "2099-09-01T11:00:00", "Daviplata")
+    _pago(app, rid, 30000, "2099-09-01T12:00:00", "Tarjeta")
+    with app.app_context():
+        r = obtener_reporte(1, "2099-09-01", "2099-09-30")
+        caja = obtener_cierre_caja(1, "2099-09-01")
+        c = obtener_conexion()
+        guardados = sorted(f[0] for f in c.execute("SELECT metodo_pago FROM reserva_pagos").fetchall())
+        c.close()
+    assert [(m["metodo"], m["total"]) for m in r["desglose_metodos"]] == [
+        ("Efectivo", 0), ("Transferencia", 70000), ("Tarjeta", 30000)]
+    assert [(m["metodo"], m["total"]) for m in caja["por_metodo"]] == [
+        ("Efectivo", 0), ("Transferencia", 70000), ("Tarjeta", 30000)]
+    # Lo guardado no se toca.
+    assert guardados == ["Daviplata", "Nequi", "Tarjeta"]
+
+    # En la agenda solo se ofrecen los tres métodos.
+    pagina = _dueno(app).get("/administrador?cancha_id=1")
+    assert pagina.status_code == 200
+    assert b"Nequi" not in pagina.data and b"Daviplata" not in pagina.data

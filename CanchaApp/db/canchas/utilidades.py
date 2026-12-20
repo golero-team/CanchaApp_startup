@@ -3,8 +3,7 @@
 from CanchaApp.horas import formato_12h
 from urllib.parse import quote
 from CanchaApp.config import (
-    METODOS_PAGO,
-    METODO_PAGO_HISTORICO,
+    metodo_pago_normalizado,
     telefono_whatsapp_co,
 )
 
@@ -14,7 +13,7 @@ def _solo_digitos(valor):
 
 
 def _metodo_pago_valido(metodo):
-    return metodo if metodo in METODOS_PAGO else METODO_PAGO_HISTORICO
+    return metodo_pago_normalizado(metodo)
 
 
 def construir_enlace_comprobante_whatsapp(
@@ -163,7 +162,9 @@ def _pagos_por_reserva(conexion, reserva_ids):
         list(reserva_ids),
     ).fetchall()
     return {
-        f["reserva_id"]: {"total": int(f["total"] or 0), "metodos": f["metodos"] or ""}
+        f["reserva_id"]: {"total": int(f["total"] or 0), "metodos": ",".join(dict.fromkeys(
+            metodo_pago_normalizado(m) for m in (f["metodos"] or "").split(",") if m
+        ))}
         for f in filas
     }
 
