@@ -1,8 +1,11 @@
 """Acceso y reglas de canchas: agenda."""
 
+from datetime import timedelta
+
 from CanchaApp.horas import formato_12h
 from CanchaApp.db import errors as sqlite3
 from CanchaApp.config import (
+    GRACIA_AGENDAR_MIN,
     HORAS_DISPONIBLES,
     ahora_colombia,
     fecha_hora_colombia,
@@ -87,6 +90,8 @@ def obtener_agenda_dia(cancha_id, fecha_iso):
         precio_turno = precios[hora]
         dt_turno = fecha_hora_colombia(fecha_iso, hora)
         pasado = dt_turno <= ahora
+        # El operador puede agendar un turno que empezó hace poco (cliente sin reserva).
+        en_gracia = pasado and ahora <= dt_turno + timedelta(minutes=GRACIA_AGENDAR_MIN)
 
         reserva_activa = activas.get(hora)
         bloqueo_id = bloqueos.get(hora)
@@ -142,6 +147,8 @@ def obtener_agenda_dia(cancha_id, fecha_iso):
             "estado": estado,
             "precio": precio_turno,
             "pasado": pasado,
+            "en_gracia": en_gracia,
+            "agendable_operador": estado in ("libre", "cancelado", "no_asistio") and (not pasado or en_gracia),
             "disponible_jugador": disponible_jugador,
             "bloqueo_id": bloqueo_id,
             "reserva": reserva_activa,

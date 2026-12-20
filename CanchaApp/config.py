@@ -82,6 +82,10 @@ def telefono_whatsapp_co(telefono):
     return f"57{norm}" if norm else ""
 
 # Horarios estándar (turnos de 1 hora)
+# Minutos después del inicio de un turno en los que el dueño o el empleado aún
+# pueden agendarlo (cliente que llega sin reserva). El jugador no tiene gracia.
+GRACIA_AGENDAR_MIN = 20
+
 HORAS_DISPONIBLES = [
     "07:00", "08:00", "09:00", "10:00", "11:00", "12:00",
     "13:00", "14:00", "15:00", "16:00", "17:00", "18:00",
