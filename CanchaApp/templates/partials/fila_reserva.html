@@ -9,15 +9,15 @@
 
         <div style="flex: 1; min-width: 0;">
             <div class="fila-registro-top">
-                <a href="/cancha/{{ reserva.cancha_id }}" class="fila-registro-titulo" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                <a href="/cancha/{{ reserva.cancha_id }}" class="fila-registro-titulo">
                     {{ reserva.nombre_cancha }}
                 </a>
                 <span class="etiqueta estado-{{ reserva.estado }}">{{ reserva.estado | capitalize }}</span>
             </div>
-            <p class="texto-apoyo" style="margin-top: 2px;">
+            <p class="texto-apoyo con-separacion">
                 {{ reserva.hora | formato_12h }} · {{ reserva.deporte_reserva }} ({{ reserva.modalidad_reserva }})
             </p>
-            <div style="display: flex; align-items: center; gap: 6px; margin-top: 4px; flex-wrap: wrap;">
+            <div class="datos-fila con-separacion">
                 <span class="precio-destacado" style="font-size: 13px;">{{ reserva.precio_cancha | precio_cop }}</span>
                 <span class="etiqueta estado-{{ 'confirmada' if reserva.estado_pago == 'pagado' else ('pendiente' if reserva.estado_pago == 'pendiente' else 'azul') }}">
                     Pago: {{ reserva.estado_pago | capitalize }}
@@ -61,7 +61,7 @@
         </div>
         {% endif %}
     {% elif reserva.motivo_cancelacion %}
-        <p class="texto-apoyo" style="margin-top: 6px;">Motivo: {{ reserva.motivo_cancelacion }}</p>
+        <p class="texto-apoyo con-separacion">Motivo: {{ reserva.motivo_cancelacion }}</p>
     {% endif %}
 
     {% if reserva.calificacion_id %}
@@ -74,7 +74,7 @@
                 <span class="texto-apoyo">{{ reserva.calificacion_estrellas }}/5</span>
             </div>
             {% if reserva.calificacion_comentario %}
-            <p class="texto-apoyo" style="margin-top: 4px;">{{ reserva.calificacion_comentario }}</p>
+            <p class="texto-apoyo con-separacion">{{ reserva.calificacion_comentario }}</p>
             {% endif %}
         </div>
     {% elif reserva.puede_calificar %}
