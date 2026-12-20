@@ -25,6 +25,9 @@
         <a href="/administrador/recordatorios" class="btn-texto-barra {% if recordatorios_pend > 0 %}naranja{% endif %}">
             Recordatorios{% if recordatorios_pend > 0 %} ({{ recordatorios_pend }}){% endif %}
         </a>
+        {% if puede_gestionar %}
+        <a href="/administrador?tab=equipo" class="btn-texto-barra">Empleados</a>
+        {% endif %}
     {% elif tab_activo == "agenda" and es_empleado %}
         <a href="/administrador/clientes" class="btn-texto-barra">Clientes</a>
         <a href="/administrador/mi-horario" class="btn-texto-barra">Mi horario</a>
@@ -739,6 +742,8 @@
         {% if puede_gestionar %}
         <div class="tab-acciones-rapidas">
             <a href="/administrador?tab=equipo" class="btn btn-borde btn-sm">Equipo / Empleados</a>
+            <a href="/administrador/nomina" class="btn btn-borde btn-sm">Nómina</a>
+            <a href="/administrador/horarios" class="btn btn-borde btn-sm">Horarios del personal</a>
         </div>
         {% endif %}
         {% if negocios_detalle %}
