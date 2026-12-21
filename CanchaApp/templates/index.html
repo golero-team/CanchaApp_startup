@@ -3,8 +3,7 @@
 {% block titulo %}Golero{% endblock %}
 
 {% block estilos_externos %}
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-    <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+    {% include "partials/mapa_estilos.html" %}
 {% endblock %}
 
 {% block header_izq %}
@@ -107,6 +106,7 @@
                     <div class="negocio-cards-grid carrusel-destacadas" id="gridDestacadas" tabindex="0" aria-label="Canchas, desliza para ver más">
                         {% for neg in negocios_destacados %}
                         <a href="/negocio/{{ neg.id }}" class="negocio-destacada" aria-label="{{ neg.nombre }}"
+                           data-id="{{ neg.id }}" data-ciudad="{{ neg.ciudad or '' }}"
                            data-lat="{{ neg.latitud if neg.latitud is not none else '' }}" data-lng="{{ neg.longitud if neg.longitud is not none else '' }}">
                             <div class="nd-portada-wrap">
                                 {% if neg.portada %}
@@ -151,268 +151,45 @@
             <aside id="contenedor-mapa-zona" aria-label="Canchas en tu zona">
                 <button type="button" id="mapaCerrar" class="mapa-cerrar-x" aria-label="Cerrar mapa">&times;</button>
                 <div id="mapaNegocios" class="mapa-negocios"></div>
-                <button type="button" id="btnCercaDeMi" class="btn btn-borde btn-sm btn-ancho" hidden>📍 Ver canchas cerca de mí</button>
-                <p id="mapaAviso" class="texto-apoyo" role="status"></p>
+                <div class="mapa-controles">
+                    <select id="mapaCiudad" class="mapa-ciudad" aria-label="Elegir ciudad" hidden></select>
+                    <button type="button" id="btnCercaDeMi" class="btn btn-borde btn-sm" hidden>Usar mi ubicación</button>
+                    <p id="mapaAviso" class="texto-apoyo mapa-aviso" role="status"></p>
+                </div>
             </aside>
         </div>
     </section>
 
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-    <script src="https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.1.4/leaflet-maplibre-gl.js"></script>
+    {% include "partials/mapa_scripts.html" %}
     <script>
     (() => {
         const datos = {{ negocios_mapa_json | tojson }};
         const btn = document.getElementById('btnVerZona');
         const panel = document.getElementById('contenedor-mapa-zona');
         const aviso = document.getElementById('mapaAviso');
-        const lienzo = document.getElementById('mapaNegocios');
-        const btnCerca = document.getElementById('btnCercaDeMi');
-        const RADIO_KM = 10;        // canchas que salen en la tira de arriba
-        const RADIO_MAPA_KM = 5;    // lo que se ve en el mapa al centrarse en la persona
         const gridDestacadas = document.getElementById('gridDestacadas');
         const tituloDestacadas = document.getElementById('tituloDestacadas');
-        const negocios = datos.filter(n => n.latitud != null && n.longitud != null &&
-            Math.abs(n.latitud) <= 90 && Math.abs(n.longitud) <= 180);
-        let mapa, ubicacion, encuadre, puntos, marcaUsuario, circuloPrecision;
-        let buscando = false;
-        let explorando = false;
-
-        function haversine(lat1, lng1, lat2, lng2) {
-            var R = 6371, dLat = (lat2 - lat1) * Math.PI / 180, dLng = (lng2 - lng1) * Math.PI / 180;
-            var a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
-            return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-        }
-
-        // Pin Golero con los colores semánticos del tema.
-        // Pin verde para las sintéticas; mitad verde y mitad rojo claro si también hay voleibol.
-        function pin(n) {
-            const deportes = (n && n.deportes || []).map(d => String(d).toLowerCase());
-            const voleibol = deportes.some(d => d.includes('voleibol') || d.includes('vóleibol'));
-            return L.divIcon({
-                className: 'rm-pin ' + (voleibol ? 'rm-pin-mixto' : 'rm-pin-verde'),
-                html: '<span></span>',
-                iconSize: [18, 18], iconAnchor: [9, 20], popupAnchor: [0, -20]
-            });
-        }
-
-        // Marcador azul brillante tipo GPS con halo "Tu ubicación"
-        function pinUsuario() {
-            return L.divIcon({
-                className: 'rm-pin-user',
-                // El halo va primero para que el punto quede encima y se vea bien.
-                html: '<span class="rm-pin-user-halo"></span><span class="rm-pin-user-dot"></span>',
-                iconSize: [44, 44], iconAnchor: [22, 22]
-            });
-        }
-
-        function ficha(n) {
-            const contenido = document.createElement('div');
-            contenido.className = 'map-ficha';
-            const nombre = document.createElement('strong');
-            nombre.textContent = n.nombre;
-            contenido.append(nombre);
-            if (ubicacion) {
-                const distancia = document.createElement('span');
-                distancia.className = 'map-distance';
-                distancia.textContent = `A ${haversine(...ubicacion, n.latitud, n.longitud).toFixed(1)} km de ti`;
-                contenido.append(distancia);
-            }
-            const enlace = document.createElement('a');
-            enlace.className = 'btn btn-primario btn-sm map-cta';
-            enlace.href = `/negocio/${n.id}`;
-            enlace.textContent = 'Ver canchas';
-            contenido.append(enlace);
-            return contenido;
-        }
-
-        // ---- Fondo del mapa: estilo limpio (OpenFreeMap, gratis y sin clave) pintado con los
-        // colores del tema de Golero. Si el navegador no puede (sin WebGL), se usa OpenStreetMap.
-        const ESTILOS_FONDO = {
-            claro: 'https://tiles.openfreemap.org/styles/positron',
-            oscuro: 'https://tiles.openfreemap.org/styles/dark'
-        };
-        const ATRIBUCION_FONDO = '<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> ' +
-            '&copy; <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> ' +
-            'Datos de <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
-        const estilosDescargados = {};
-        let capaFondo = null;
-
-        const temaOscuro = () => document.documentElement.getAttribute('data-theme') === 'dark';
-
-        function coloresTema() {
-            const css = getComputedStyle(document.documentElement);
-            const v = (nombre, respaldo) => css.getPropertyValue(nombre).trim() || respaldo;
-            const oscuro = temaOscuro();
-            return {
-                fondo: v('--bg', oscuro ? '#1B1D1F' : '#EEEAE2'),
-                via: v('--surface', oscuro ? '#26292C' : '#F8F6F1'),
-                edificio: v('--support', oscuro ? '#2B2E31' : '#E4DFD4'),
-                borde: v('--border', oscuro ? '#3A3E42' : '#BDB6A7'),
-                verde: v('--ok-bg', oscuro ? '#253D2D' : '#D9E9D9'),
-                texto: v('--muted', oscuro ? '#B5B2AA' : '#5A5C58'),
-                agua: oscuro ? '#1E2B31' : '#CADDE0'
-            };
-        }
-
-        function pintarEstilo(original) {
-            const c = coloresTema();
-            const estilo = JSON.parse(JSON.stringify(original));
-            estilo.layers.forEach(capa => {
-                const id = capa.id.toLowerCase();
-                const p = capa.paint = capa.paint || {};
-                if (capa.type === 'background') {
-                    p['background-color'] = c.fondo;
-                } else if (/water|ocean|river|lake/.test(id)) {
-                    if (capa.type === 'fill') p['fill-color'] = c.agua;
-                    if (capa.type === 'line') p['line-color'] = c.agua;
-                } else if (capa.type === 'fill' && /park|grass|wood|forest|pitch|garden|landcover|golf|cemetery/.test(id)) {
-                    p['fill-color'] = c.verde;
-                } else if (capa.type === 'fill' && /building/.test(id)) {
-                    p['fill-color'] = c.edificio;
-                    p['fill-outline-color'] = c.borde;
-                } else if (capa.type === 'fill' && /landuse|residential|aeroway|industrial/.test(id)) {
-                    p['fill-color'] = c.fondo;
-                } else if (capa.type === 'line' && /road|highway|street|bridge|tunnel|path|motorway|aeroway/.test(id)) {
-                    p['line-color'] = /casing|outline/.test(id) ? c.borde : c.via;
-                } else if (capa.type === 'line' && /boundary|admin/.test(id)) {
-                    p['line-color'] = c.borde;
-                } else if (capa.type === 'symbol') {
-                    p['text-color'] = c.texto;
-                    p['text-halo-color'] = c.fondo;
-                }
-            });
-            return estilo;
-        }
-
-        function fondoRespaldo() {
-            if (capaFondo) mapa.removeLayer(capaFondo);
-            capaFondo = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-            }).addTo(mapa);
-        }
-
-        function ponerFondo() {
-            const puedeVector = window.maplibregl && L.maplibreGL &&
-                (!maplibregl.supported || maplibregl.supported());
-            if (!puedeVector) { fondoRespaldo(); return; }
-            const tema = temaOscuro() ? 'oscuro' : 'claro';
-            const pedido = estilosDescargados[tema] ||
-                (estilosDescargados[tema] = fetch(ESTILOS_FONDO[tema]).then(r => {
-                    if (!r.ok) throw new Error('estilo');
-                    return r.json();
-                }));
-            pedido.then(original => {
-                const estilo = pintarEstilo(original);
-                if (capaFondo && capaFondo.getMaplibreMap) {
-                    capaFondo.getMaplibreMap().setStyle(estilo);
-                    return;
-                }
-                if (capaFondo) mapa.removeLayer(capaFondo);
-                capaFondo = L.maplibreGL({ style: estilo, attribution: ATRIBUCION_FONDO }).addTo(mapa);
-            }).catch(() => {
-                delete estilosDescargados[tema];
-                fondoRespaldo();
-            });
-        }
-
-        // Al cambiar entre tema claro y oscuro, el mapa cambia de colores también.
-        new MutationObserver(() => { if (mapa) ponerFondo(); })
-            .observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-
-        function ajustarMapa() {
-            if (panel.hidden) return;
-            mapa.invalidateSize();
-            if (!explorando) {
-                mapa.fitBounds(encuadre, {
-                    paddingTopLeft: [56, 84], paddingBottomRight: [56, 40], maxZoom: 15, animate: false
-                });
-            }
-        }
-
-        function iniciar() {
-            if (!window.L) {
-                lienzo.hidden = true;
-                aviso.textContent = 'No se pudo cargar el mapa.';
-                return;
-            }
-            mapa = L.map(lienzo, { scrollWheelZoom: false, zoomSnap: 0.5 });
-            ponerFondo();
-            puntos = negocios.map(n => [+n.latitud, +n.longitud]);
-            // Sin canchas con ubicación todavía: se muestra Bogotá mientras llega la ubicación.
-            encuadre = puntos.length ? puntos : L.latLng(4.6486, -74.0817).toBounds(20000);
-            ajustarMapa();
-            mapa.on('dragstart popupopen', () => { explorando = true; });
-            lienzo.addEventListener('pointerdown', () => { explorando = true; });
-            lienzo.addEventListener('keydown', () => { explorando = true; });
-            negocios.forEach((n, i) => {
-                L.marker(puntos[i], { icon: pin(n), title: n.nombre, alt: n.nombre })
-                    .addTo(mapa).bindPopup(() => ficha(n), {
-                        maxWidth: 180, autoPanPaddingTopLeft: [12, 60], autoPanPaddingBottomRight: [12, 24]
-                    });
-            });
-            new ResizeObserver(ajustarMapa).observe(lienzo);
-            // La ubicación se pide al entrar a la página y otra vez al tocar "Ver canchas cerca
-            // de mí" (por si la persona la negó o no respondió). Si la da, el mapa se centra en
-            // ella y arriba salen las canchas a menos de 10 km.
-            btnCerca.hidden = false;
-            btnCerca.addEventListener('click', ubicarme);
-            ubicarme();
-        }
-
-        function mostrarUbicacion(pos) {
-            ubicacion = [pos.coords.latitude, pos.coords.longitude];
-            if (marcaUsuario) {
-                marcaUsuario.setLatLng(ubicacion);
-            } else {
-                marcaUsuario = L.marker(ubicacion, {
-                    icon: pinUsuario(), zIndexOffset: 1000, title: 'Tu ubicación', alt: 'Tu ubicación', keyboard: false
-                }).addTo(mapa).bindTooltip('Estás aquí', {
-                    permanent: true, direction: 'bottom', offset: [0, 14], className: 'rm-pin-user-etiqueta'
-                });
-            }
-            const precision = Math.min(pos.coords.accuracy || 0, 2000);
-            if (circuloPrecision) mapa.removeLayer(circuloPrecision);
-            circuloPrecision = precision > 30
-                ? L.circle(ubicacion, { radius: precision, weight: 1, fillOpacity: 0.08, interactive: false }).addTo(mapa)
-                : null;
-
-            // Vista encuadrada en un radio de 5 km alrededor de la persona (la tira usa 10 km).
-            // Zoom y arrastre quedan libres para alejarse o moverse.
-            const radioM = RADIO_MAPA_KM * 1000;
-            const caja = L.latLng(ubicacion).toBounds(radioM * 2);
-            encuadre = [caja.getSouthWest(), caja.getNorthEast()];
-
-            const conDistancia = puntos.map((punto, indice) => ({ punto, indice, km: haversine(...ubicacion, ...punto) }))
-                .sort((a, b) => a.km - b.km);
-            const cercanas = conDistancia.filter(c => c.km <= RADIO_KM);
-            ordenarDestacadas();
-            if (!conDistancia.length) {
-                aviso.textContent = 'Aún no hay canchas con ubicación en el mapa.';
-            } else if (cercanas.length) {
-                aviso.textContent = cercanas.length === 1
-                    ? `Hay 1 cancha a menos de ${RADIO_KM} km de ti.`
-                    : `Hay ${cercanas.length} canchas a menos de ${RADIO_KM} km de ti.`;
-            } else {
-                aviso.textContent = `No hay canchas a menos de ${RADIO_KM} km. Aléjate en el mapa para ver las demás ` +
-                    `(la más cercana está a ${conDistancia[0].km.toFixed(1)} km).`;
-            }
-            explorando = false;
-            ajustarMapa();
-        }
+        const RADIO_KM = 10;        // canchas que salen en la tira de arriba
+        const RADIO_MAPA_KM = 5;    // lo que se ve en el mapa al centrarse en la persona
+        let controlador = null;
 
         // Ordena las tarjetas de "Canchas destacadas" de la más cercana a la más lejana y les
         // pone la distancia. Las que no tienen ubicación quedan al final.
-        function ordenarDestacadas() {
+        function ordenarDestacadas(ubicacion, distancias) {
             if (!gridDestacadas || !ubicacion) return;
             const tarjetas = [...gridDestacadas.querySelectorAll('.negocio-destacada')].map(t => {
-                const lat = parseFloat(t.dataset.lat), lng = parseFloat(t.dataset.lng);
-                const km = isNaN(lat) || isNaN(lng) ? Infinity : haversine(...ubicacion, lat, lng);
+                const id = t.dataset.id;
+                let km = distancias && distancias[id] !== undefined ? distancias[id] : NaN;
+                if (!Number.isFinite(km)) {
+                    const lat = parseFloat(t.dataset.lat);
+                    const lng = parseFloat(t.dataset.lng);
+                    km = isNaN(lat) || isNaN(lng) ? Infinity
+                        : GoleroMapa.haversine(ubicacion[0], ubicacion[1], lat, lng);
+                }
                 const dato = t.querySelector('[data-distancia]');
                 if (dato) {
                     dato.hidden = km === Infinity;
-                    dato.textContent = km === Infinity ? '' : `📍 A ${km.toFixed(1)} km de ti`;
+                    dato.textContent = km === Infinity ? '' : `A ${km.toFixed(1)} km de ti`;
                 }
                 return { t, km };
             });
@@ -422,13 +199,39 @@
             if (tituloDestacadas && tarjetas.some(x => x.km <= RADIO_KM)) tituloDestacadas.textContent = 'Canchas cerca de ti';
         }
 
+        // Filtra las tarjetas del carrusel cuando se elige una ciudad en el mapa.
+        function filtrarDestacadas(ciudad) {
+            if (!gridDestacadas) return;
+            gridDestacadas.querySelectorAll('.negocio-destacada').forEach(t => {
+                t.hidden = !!ciudad && (t.dataset.ciudad || '') !== ciudad;
+            });
+            gridDestacadas.scrollLeft = 0;
+            if (window.__actualizarCarrusel) window.__actualizarCarrusel();
+        }
+
+        // Al abrir un pin, muestra su tarjeta en el carrusel; al pasar el foco por una tarjeta,
+        // resalta su pin en el mapa.
+        function resaltarTarjeta(id, activo) {
+            if (!gridDestacadas) return;
+            const tarjeta = [...gridDestacadas.querySelectorAll('.negocio-destacada')]
+                .find(t => String(t.dataset.id) === String(id));
+            if (!tarjeta) return;
+            tarjeta.classList.toggle('resaltada', !!activo);
+            if (activo && !tarjeta.hidden) {
+                const caja = gridDestacadas.getBoundingClientRect();
+                const pos = tarjeta.getBoundingClientRect();
+                const destino = gridDestacadas.scrollLeft + (pos.left - caja.left) - 8;
+                gridDestacadas.scrollTo({ left: Math.max(0, destino), behavior: 'smooth' });
+            }
+        }
+
         // Carrusel: en celular se desliza con el dedo; en computador, con las flechas.
         (function carrusel() {
             const atras = document.getElementById('carruselAtras');
             const adelante = document.getElementById('carruselAdelante');
             if (!gridDestacadas || !atras || !adelante) return;
             const paso = () => {
-                const tarjeta = gridDestacadas.querySelector('.negocio-destacada');
+                const tarjeta = gridDestacadas.querySelector('.negocio-destacada:not([hidden])');
                 const gap = parseFloat(getComputedStyle(gridDestacadas).columnGap) || 16;
                 return tarjeta ? tarjeta.getBoundingClientRect().width + gap : gridDestacadas.clientWidth;
             };
@@ -445,35 +248,31 @@
             window.__actualizarCarrusel = actualizar;
         })();
 
-        function errorUbicacion(err) {
-            if (err && err.code === 1) {
-                aviso.textContent = 'No diste permiso de ubicación. Para activarlo, toca el candado junto a la ' +
-                    'dirección de la página, permite "Ubicación" y recarga. Mientras tanto ves todas las canchas.';
-            } else {
-                aviso.textContent = 'No pudimos obtener tu ubicación. Revisa que el GPS esté encendido e intenta de nuevo. ' +
-                    'Mientras tanto ves todas las canchas.';
+        function iniciarMapa() {
+            if (controlador) return;
+            controlador = GoleroMapa.crear({
+                contenedor: 'mapaNegocios',
+                selectorCiudad: 'mapaCiudad',
+                botonUbicacion: 'btnCercaDeMi',
+                estado: aviso,
+                puntos: datos,
+                radioKm: RADIO_KM,
+                radioMapaKm: RADIO_MAPA_KM,
+                alUbicar: (ubicacion, distancias) => ordenarDestacadas(ubicacion, distancias),
+                alAbrirPunto: (punto) => resaltarTarjeta(punto.id, true),
+                alCerrarPunto: (punto) => resaltarTarjeta(punto.id, false),
+                alCambiarCiudad: (ciudad) => filtrarDestacadas(ciudad),
+            });
+            if (gridDestacadas) {
+                gridDestacadas.querySelectorAll('.negocio-destacada').forEach(tarjeta => {
+                    const encender = () => controlador && controlador.marcarPunto(tarjeta.dataset.id, true);
+                    const apagar = () => controlador && controlador.marcarPunto(tarjeta.dataset.id, false);
+                    tarjeta.addEventListener('mouseenter', encender);
+                    tarjeta.addEventListener('mouseleave', apagar);
+                    tarjeta.addEventListener('focus', encender);
+                    tarjeta.addEventListener('blur', apagar);
+                });
             }
-        }
-
-        function ubicarme() {
-            if (buscando) return;
-            if (!navigator.geolocation || !window.isSecureContext) {
-                aviso.textContent = 'Tu navegador no permite usar la ubicación aquí. Se muestran todas las canchas.';
-                return;
-            }
-            buscando = true;
-            btnCerca.disabled = true;
-            aviso.textContent = 'Buscando tu ubicación…';
-            navigator.geolocation.getCurrentPosition(pos => {
-                buscando = false;
-                btnCerca.disabled = false;
-                btnCerca.textContent = '📍 Centrar en mí';
-                mostrarUbicacion(pos);
-            }, err => {
-                buscando = false;
-                btnCerca.disabled = false;
-                errorUbicacion(err);
-            }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
         }
 
         function alternar() {
@@ -481,20 +280,21 @@
             btn.setAttribute('aria-expanded', String(!panel.hidden));
             btn.querySelector('span').textContent = panel.hidden ? 'Mostrar mapa' : 'Ocultar mapa';
             if (panel.hidden) {
-                if (mapa) mapa.closePopup();
+                if (controlador && controlador.mapa) controlador.mapa.closePopup();
                 btn.focus();
                 return;
             }
-            if (!mapa) iniciar();
-            else ajustarMapa();
+            iniciarMapa();
+            if (controlador) controlador.redimensionar();
             if (panel.getBoundingClientRect().bottom > window.innerHeight - 96) {
                 btn.closest('.fila-encabezado').scrollIntoView({ block: 'start' });
             }
         }
         btn.addEventListener('click', alternar);
         document.getElementById('mapaCerrar').addEventListener('click', alternar);
-        // El mapa se ve abierto desde que carga la página (centrado en la persona).
-        if (!panel.hidden) iniciar();
+        // El mapa se ve abierto desde que carga la página, pero NO pide ubicación hasta que
+        // la persona lo autoriza con el botón (o ya la había aceptado antes).
+        if (!panel.hidden) iniciarMapa();
     })();
     </script>
 {% endblock %}

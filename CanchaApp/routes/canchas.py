@@ -98,6 +98,29 @@ def ver_canchas():
 
     canchas = enriquecer_canchas(canchas_bd, fecha_hoy, favoritos_ids, deporte_contexto=deporte_sel or None)
 
+    puntos_mapa = []
+    for cancha in canchas:
+        lat, lng = cancha.get("negocio_latitud"), cancha.get("negocio_longitud")
+        if lat is None or lng is None:
+            continue
+        try:
+            lat, lng = float(lat), float(lng)
+        except (TypeError, ValueError):
+            continue
+        if abs(lat) > 90 or abs(lng) > 180:
+            continue
+        puntos_mapa.append({
+            "id": cancha["id"],
+            "nombre": cancha["nombre"],
+            "latitud": lat,
+            "longitud": lng,
+            "ciudad": cancha.get("negocio_ciudad") or "",
+            "direccion": cancha["direccion"],
+            "etiqueta": f"{cancha['deporte']} · {cancha['direccion']}",
+            "deportes": cancha.get("deportes_ofrecidos") or [cancha.get("deporte") or "Fútbol"],
+            "url": url_for("canchas.detalle_cancha", cancha_id=cancha["id"]),
+        })
+
     filtros_activos = sum(1 for v in [
         deporte_sel,
         tipo_sel,
@@ -128,6 +151,7 @@ def ver_canchas():
         horas_disponibles=HORAS_DISPONIBLES,
         fecha_hoy=fecha_hoy,
         vista_mapa=vista_mapa,
+        puntos_mapa_json=puntos_mapa,
         filtros_activos=filtros_activos,
     )
 

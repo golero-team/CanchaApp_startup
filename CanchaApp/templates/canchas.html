@@ -2,6 +2,9 @@
 
 {% block titulo %}Canchas - Golero{% endblock %}
 {% block encabezado_titulo %}Canchas{% endblock %}
+{% block estilos_externos %}
+    {% include "partials/mapa_estilos.html" %}
+{% endblock %}
 
 {% block header_accion %}
     <a
@@ -87,16 +90,14 @@
 
     {% if canchas %}
         {% if vista_mapa %}
-            <div>
-                <iframe
-                    id="iframeMapa"
-                    class="mapa-iframe"
-                    loading="lazy"
-                    referrerpolicy="no-referrer-when-downgrade"
-                    title="Mapa de canchas"
-                    src="https://maps.google.com/maps?q={{ canchas[0].direccion | urlencode }}&output=embed"
-                ></iframe>
-                <div class="fila-registro" style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+            <div class="mapa-vista">
+                <div id="mapaCanchas" class="mapa-negocios mapa-cancha"></div>
+                <div class="mapa-controles">
+                    <select id="mapaCiudadCanchas" class="mapa-ciudad" aria-label="Elegir ciudad" hidden></select>
+                    <button type="button" id="btnUbicacionCanchas" class="btn btn-borde btn-sm" hidden>Usar mi ubicación</button>
+                    <p id="mapaAvisoCanchas" class="texto-apoyo mapa-aviso" role="status"></p>
+                </div>
+                <div id="mapaSeleccion" class="fila-registro" style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">
                     <div style="min-width: 0;">
                         <strong id="mapaTitulo" class="fila-registro-titulo">{{ canchas[0].nombre }}</strong>
                         <p id="mapaDir" class="texto-apoyo">{{ canchas[0].direccion }}</p>
@@ -108,10 +109,11 @@
                     <button
                         type="button"
                         class="ajuste-item"
-                        data-id="{{ cancha.id }}"
+                        data-mapa-cancha="{{ cancha.id }}"
                         data-nombre="{{ cancha.nombre }}"
                         data-dir="{{ cancha.direccion }}"
-                        onclick="verEnMapa(this)"
+                        data-url="/cancha/{{ cancha.id }}"
+                        aria-pressed="false"
                     >
                         <div style="min-width: 0;">
                             <span class="ajuste-titulo">{{ cancha.nombre }}</span>
@@ -122,16 +124,56 @@
                     {% endfor %}
                 </div>
             </div>
+            {% include "partials/mapa_scripts.html" %}
             <script>
-                function verEnMapa(btn) {
-                    var id = btn.getAttribute("data-id");
-                    var nombre = btn.getAttribute("data-nombre");
-                    var dir = btn.getAttribute("data-dir");
-                    document.getElementById("iframeMapa").src = "https://maps.google.com/maps?q=" + encodeURIComponent(dir) + "&output=embed";
-                    document.getElementById("mapaTitulo").textContent = nombre;
-                    document.getElementById("mapaDir").textContent = dir;
-                    document.getElementById("mapaLink").href = "/cancha/" + id;
+            (() => {
+                const puntos = {{ puntos_mapa_json | tojson }};
+                const botones = [...document.querySelectorAll('[data-mapa-cancha]')];
+                const titulo = document.getElementById('mapaTitulo');
+                const dir = document.getElementById('mapaDir');
+                const enlace = document.getElementById('mapaLink');
+                const aviso = document.getElementById('mapaAvisoCanchas');
+                const MSG_SIN_UBICACION = 'Esta cancha aún no tiene ubicación en el mapa.';
+                let controlador = null;
+
+                function seleccionar(id, centrar) {
+                    const btn = botones.find(b => b.dataset.mapaCancha === String(id));
+                    if (!btn) return;
+                    botones.forEach(b => {
+                        const activo = b === btn;
+                        b.classList.toggle('activo', activo);
+                        b.setAttribute('aria-pressed', String(activo));
+                    });
+                    titulo.textContent = btn.dataset.nombre;
+                    dir.textContent = btn.dataset.dir;
+                    enlace.href = btn.dataset.url;
+                    if (!centrar || !controlador) return;
+                    const encontrada = controlador.enfocarPunto(String(id));
+                    if (encontrada) {
+                        if (aviso.textContent === MSG_SIN_UBICACION) aviso.textContent = '';
+                    } else {
+                        aviso.textContent = MSG_SIN_UBICACION;
+                    }
                 }
+
+                controlador = GoleroMapa.crear({
+                    contenedor: 'mapaCanchas',
+                    selectorCiudad: 'mapaCiudadCanchas',
+                    botonUbicacion: 'btnUbicacionCanchas',
+                    estado: aviso,
+                    puntos,
+                    textoBoton: 'Reservar',
+                    alAbrirPunto: (punto) => seleccionar(punto.id, false),
+                });
+
+                botones.forEach(btn => {
+                    btn.addEventListener('click', () => seleccionar(btn.dataset.mapaCancha, true));
+                });
+
+                // La primera cancha con ubicación se muestra en el mapa; si no, la primera de la lista.
+                const inicial = puntos.length ? String(puntos[0].id) : (botones[0] && botones[0].dataset.mapaCancha);
+                if (inicial) seleccionar(inicial, false);
+            })();
             </script>
         {% else %}
             <div class="lista-tarjetas-app lista-stagger">

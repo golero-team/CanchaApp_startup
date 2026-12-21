@@ -1,6 +1,6 @@
 """Blueprint de la pantalla de Inicio (limpia: saludo, deportes, destacadas y ver todas)."""
 
-from flask import Blueprint, render_template, session
+from flask import Blueprint, render_template, session, url_for
 
 from CanchaApp.config import DEPORTES_CATALOGO, hoy_colombia
 from CanchaApp.db.canchas import obtener_todas_las_canchas
@@ -45,6 +45,8 @@ def _negocio_mapa_json(n):
         "logo": foto,
         "precio_minimo": n.get("precio_minimo"),
         "deportes": n.get("deportes") or [],
+        "etiqueta": (n.get("direccion") or "").strip(),
+        "url": url_for("negocios.ver_negocio", negocio_id=n.get("id")),
     }
 
 

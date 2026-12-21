@@ -2,6 +2,11 @@
 {% from "partials/negocio_macros.html" import logo_negocio %}
 
 {% block titulo %}{{ negocio.nombre }} - Golero{% endblock %}
+{% block estilos_externos %}
+    {% if publica is defined and publica and negocio.latitud is not none and negocio.longitud is not none %}
+        {% include "partials/mapa_estilos.html" %}
+    {% endif %}
+{% endblock %}
 
 {# ===================== BARRA SUPERIOR ===================== #}
 {% block volver %}
@@ -48,6 +53,17 @@
         {% if negocio.hora_apertura or negocio.hora_cierre %} · {{ negocio.hora_apertura | formato_12h }}{% if negocio.hora_cierre %}–{{ negocio.hora_cierre | formato_12h }}{% endif %}{% endif %}
     </p>
 </section>
+
+{% if negocio.latitud is not none and negocio.longitud is not none %}
+{% set maps_fallback_pub = 'https://www.google.com/maps/search/?api=1&query=' ~ ((negocio.nombre ~ ' ' ~ negocio.direccion ~ ' ' ~ (negocio.ciudad or '')) | urlencode) %}
+<section class="nd-mapa-publico" aria-label="Ubicación de {{ negocio.nombre }}">
+    <div id="mapaNegocio" class="mapa-negocios"></div>
+    <div class="mapa-controles">
+        <a class="btn btn-borde btn-sm" href="{{ negocio.maps_url or maps_fallback_pub }}" target="_blank" rel="noopener">Ver en Google Maps</a>
+        <a class="btn btn-borde btn-sm" href="https://www.google.com/maps/dir/?api=1&destination={{ negocio.latitud }},{{ negocio.longitud }}" target="_blank" rel="noopener">Cómo llegar</a>
+    </div>
+</section>
+{% endif %}
 
 <h2 class="subtitulo public-paso">1. Elige una cancha</h2>
 <p class="texto-apoyo">Toca la foto o la tarjeta de una cancha para ver su perfil completo, o usa <strong>Ver horarios / Reservar</strong> para desplegar su agenda.</p>
@@ -1510,6 +1526,27 @@
     {% for item in canchas_detalle %}
     inicializarPreviewCancha(document.getElementById("formEditarCancha-{{ item.cancha.id }}"));
     {% endfor %}
+</script>
+{% endif %}
+
+{% if publica is defined and publica and negocio.latitud is not none and negocio.longitud is not none %}
+{% include "partials/mapa_scripts.html" %}
+<script>
+(() => {
+    GoleroMapa.crear({
+        contenedor: 'mapaNegocio',
+        puntos: [{
+            id: {{ negocio.id | tojson }},
+            nombre: {{ negocio.nombre | tojson }},
+            latitud: {{ negocio.latitud | tojson }},
+            longitud: {{ negocio.longitud | tojson }},
+            ciudad: {{ (negocio.ciudad or '') | tojson }},
+            etiqueta: {{ (negocio.direccion or '') | tojson }},
+            deportes: [],
+        }],
+        permitirUbicacion: false,
+    });
+})();
 </script>
 {% endif %}
 {% endblock %}

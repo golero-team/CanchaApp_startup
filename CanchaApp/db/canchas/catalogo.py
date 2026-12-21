@@ -89,7 +89,9 @@ def obtener_todas_las_canchas(
     consulta = """
         SELECT canchas.*, usuarios.nombre AS nombre_administrador,
                negocios.nombre AS negocio_nombre, negocios.logo AS negocio_logo,
-               negocios.color AS negocio_color
+               negocios.color AS negocio_color, negocios.latitud AS negocio_latitud,
+               negocios.longitud AS negocio_longitud, negocios.ciudad AS negocio_ciudad,
+               negocios.maps_url AS negocio_maps_url
         FROM canchas
         JOIN usuarios ON canchas.administrador_id = usuarios.id
         LEFT JOIN negocios ON canchas.negocio_id = negocios.id
@@ -233,6 +235,10 @@ def enriquecer_cancha(cancha, fecha_hoy, favoritos_ids, deporte_contexto=None, *
         "negocio_nombre": negocio_nombre,
         "negocio_logo": _valor(cancha, "negocio_logo"),
         "negocio_color": _valor(cancha, "negocio_color", "#0066EE"),
+        "negocio_latitud": _valor(cancha, "negocio_latitud", None),
+        "negocio_longitud": _valor(cancha, "negocio_longitud", None),
+        "negocio_ciudad": _valor(cancha, "negocio_ciudad", ""),
+        "negocio_maps_url": _valor(cancha, "negocio_maps_url", ""),
         "mostrar_negocio": bool(negocio_nombre) and not mismo_nombre,
         "direccion": cancha["direccion"],
         "precio": cancha["precio"],

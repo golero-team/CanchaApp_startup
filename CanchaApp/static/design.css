@@ -508,3 +508,24 @@ body[data-page^="auth."] .app-screen > .seccion { background: var(--surface); pa
 /* Mapa de inicio: pines verdes; mitad verde y mitad rojo claro si el negocio tiene voleibol (pedido de Jhoans). */
 .rm-pin.rm-pin-verde span { background: #12853B; border-color: #FFFFFF; }
 .rm-pin.rm-pin-mixto span { background: linear-gradient(135deg, #12853B 50%, #FF8A80 50%); border-color: #FFFFFF; }
+
+/* Mapa unificado (mapa.js): controles, vista mapa de Canchas y mapas del negocio. */
+.mapa-controles { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; background: var(--surface); border-top: 1px solid var(--border); }
+.mapa-controles .mapa-ciudad[hidden], .mapa-controles .btn[hidden] { display: none !important; }
+.mapa-controles .mapa-ciudad { flex: 1 1 160px; min-width: 0; min-height: 38px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); font: inherit; font-size: 13px; }
+.mapa-controles .mapa-aviso { flex: 1 1 100%; margin: 0; }
+#contenedor-mapa-zona .mapa-controles { border-top: 1px solid var(--border); }
+#contenedor-mapa-zona .mapa-controles #mapaAviso { padding: 0; min-height: 0; flex-basis: 100%; }
+.mapa-vista { display: grid; gap: 10px; }
+.mapa-vista .mapa-negocios { border-radius: 14px; }
+.mapa-cancha { height: clamp(280px, 48dvh, 460px); }
+.mapa-vista .ajuste-item.activo { border-color: var(--action); }
+.carrusel-destacadas > .negocio-destacada[hidden] { display: none; }
+.negocio-destacada.resaltada { outline: 2px solid var(--action); outline-offset: -2px; }
+.rm-pin.mapa-punto-activo span { box-shadow: 0 0 0 4px rgba(18, 133, 59, .28), 0 2px 6px rgba(13, 27, 52, .35); }
+.nd-mapa-publico { margin: 14px 16px 0; border: 1px solid var(--border); border-radius: 16px; overflow: hidden; background: var(--surface); box-shadow: var(--shadow-card); }
+.nd-mapa-publico .mapa-negocios { height: 220px; border: none; border-radius: 0; }
+.nd-mapa-publico .mapa-controles { border-top: 1px solid var(--border); }
+@media (min-width: 900px) {
+    .nd-mapa-publico { max-width: 760px; }
+}
