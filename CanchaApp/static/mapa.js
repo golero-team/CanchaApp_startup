@@ -250,6 +250,10 @@
                     autoPanPaddingTopLeft: [12, 60],
                     autoPanPaddingBottomRight: [12, 24],
                 });
+                const elementoMarcador = marcador.getElement();
+                if (elementoMarcador) {
+                    elementoMarcador.setAttribute('aria-label', `Ver ficha de ${punto.nombre || 'la cancha'}`);
+                }
                 marcador.on('popupopen', () => {
                     marcarPunto(punto.id, true);
                     if (opts.alAbrirPunto) opts.alAbrirPunto(punto);
@@ -410,14 +414,14 @@
             }
             buscando = true;
             if (botonUbicacion) {
-                botonUbicacion.disabled = true;
+                botonUbicacion.setAttribute('aria-busy', 'true');
                 botonUbicacion.textContent = 'Buscando tu ubicación…';
             }
             if (estado) estado.textContent = 'Buscando tu ubicación…';
             navigator.geolocation.getCurrentPosition(pos => {
                 buscando = false;
                 if (botonUbicacion) {
-                    botonUbicacion.disabled = false;
+                    botonUbicacion.removeAttribute('aria-busy');
                     botonUbicacion.textContent = 'Centrar en mí';
                 }
                 guardarClave(CLAVE_UBICACION, 'aceptada');
@@ -425,7 +429,7 @@
             }, err => {
                 buscando = false;
                 if (botonUbicacion) {
-                    botonUbicacion.disabled = false;
+                    botonUbicacion.removeAttribute('aria-busy');
                     botonUbicacion.textContent = opts.textoBotonCerca;
                 }
                 errorUbicacion(err);

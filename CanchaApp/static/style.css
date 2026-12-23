@@ -3005,18 +3005,6 @@ textarea {
 .map-ficha { display: grid; gap: 6px; overflow-wrap: anywhere; }
 .explorar-zona { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); }
 .resultados-zona { min-width: 0; }
-@media (min-width: 900px) {
-    .explorar-zona:has(aside:not([hidden])) { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
-    #contenedor-mapa-zona {
-        position: sticky;
-        top: calc(var(--topbar-h) + 16px);
-        grid-column: 2;
-        grid-row: 1;
-        align-self: start;
-    }
-    #contenedor-mapa-zona .mapa-negocios { height: clamp(280px, 55dvh, 540px); }
-    .resultados-zona { grid-column: 1; grid-row: 1; }
-}
 .mapa-cerrar-x{position:absolute;top:8px;right:8px;z-index:500;width:32px;height:32px;border-radius:50%;border:none;background:rgba(7,13,26,.65);color:#fff;font-size:18px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;}
 .ver-zona-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;}
 

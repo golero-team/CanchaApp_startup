@@ -116,6 +116,12 @@ button:not(:disabled), summary { cursor: pointer; }
 .theme-toggle[hidden] { display: none; }
 .skip-link { position: fixed; top: -100px; left: 16px; z-index: 9999; padding: 12px 20px; background: var(--action); color: var(--action-text); border-radius: 12px; }
 .skip-link:focus { top: 12px; }
+.sr-only {
+    position: absolute !important; width: 1px !important; height: 1px !important;
+    padding: 0 !important; margin: -1px !important; overflow: hidden !important;
+    clip: rect(0, 0, 0, 0) !important; clip-path: inset(50%) !important;
+    white-space: nowrap !important; border: 0 !important;
+}
 .workspace-heading { padding: 12px 0 30px; max-width: 780px; }
 .eyebrow, .workspace-heading .eyebrow {
     font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase;
@@ -485,12 +491,21 @@ body[data-page^="auth."] .app-screen > .seccion { background: var(--surface); pa
 }
 
 
-/* Inicio: canchas destacadas / cerca de ti en carrusel horizontal y el mapa debajo (pedido de Jhoans, 20 dic). */
-.destacadas .explorar-zona.zona-apilada { grid-template-columns: minmax(0, 1fr); }
-.destacadas .explorar-zona.zona-apilada #contenedor-mapa-zona { position: relative; top: auto; grid-column: auto; grid-row: auto; }
-.destacadas .explorar-zona.zona-apilada .resultados-zona { grid-column: auto; grid-row: auto; position: relative; }
+/* Inicio: canchas destacadas / cerca de ti en carrusel horizontal y el mapa siempre debajo. */
+.destacadas .explorar-zona.zona-apilada { grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+.destacadas .explorar-zona.zona-apilada .resultados-zona { grid-column: 1; grid-row: 1; min-width: 0; }
+.destacadas .explorar-zona.zona-apilada #contenedor-mapa-zona {
+    position: relative;
+    inset: auto;
+    grid-column: 1;
+    grid-row: 2;
+    align-self: stretch;
+    width: 100%;
+}
+.destacadas .explorar-zona.zona-apilada #contenedor-mapa-zona .mapa-negocios { height: clamp(260px, 44dvh, 380px); }
 .carrusel-destacadas { display: flex; gap: 16px; overflow-x: auto; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; padding: 4px 2px 14px; scrollbar-width: none; }
 .carrusel-destacadas::-webkit-scrollbar { display: none; }
+.carrusel-destacadas:focus-visible { outline: 3px solid var(--action); outline-offset: 4px; border-radius: 18px; }
 .carrusel-destacadas > .negocio-destacada { flex: 0 0 min(300px, 84%); scroll-snap-align: start; }
 .carrusel-flechas { display: none; justify-content: flex-end; gap: 8px; margin-bottom: 10px; }
 .carrusel-btn { width: 40px; min-width: 40px; padding: 0; font-size: 22px; line-height: 1; }
@@ -514,6 +529,13 @@ body[data-page^="auth."] .app-screen > .seccion { background: var(--surface); pa
 .mapa-controles .mapa-ciudad[hidden], .mapa-controles .btn[hidden] { display: none !important; }
 .mapa-controles .mapa-ciudad { flex: 1 1 160px; min-width: 0; min-height: 38px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); font: inherit; font-size: 13px; }
 .mapa-controles .mapa-aviso { flex: 1 1 100%; margin: 0; }
+.mapa-controles .btn[aria-busy="true"] { opacity: .7; cursor: progress; }
+@media (pointer: coarse), (max-width: 699px) {
+    .mapa-controles .mapa-ciudad { min-height: 44px; }
+}
+.mapa-cerrar-x:hover, .mapa-cerrar-x:focus-visible { background: rgba(7, 13, 26, .85); }
+.leaflet-marker-icon:focus-visible { outline: 3px solid var(--action); outline-offset: 4px; border-radius: 50%; }
+.leaflet-control-zoom a:focus-visible, .leaflet-popup-close-button:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
 #contenedor-mapa-zona .mapa-controles { border-top: 1px solid var(--border); }
 #contenedor-mapa-zona .mapa-controles #mapaAviso { padding: 0; min-height: 0; flex-basis: 100%; }
 .mapa-vista { display: grid; gap: 10px; }
